@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { paymentProvider } from "./activeProvider";
 import type { Quote } from "./quote";
 import { isTerminal } from "./attemptStates";
+import { ABANDONED_REASON } from "./providerFailure";
 
 export { isTerminal };
 
@@ -252,7 +253,30 @@ export async function settleAttempt(orderId: string): Promise<SettleOutcome> {
       console.error(`payment mismatch on attempt ${attempt.id}: ${result.message}`);
       return { ok: false, reason: "mismatch", message: result.message };
     }
-    if (result.reason === "rejected") {
+    // PayPal no longer has the order. For an attempt the customer never
+    // approved, that is an abandoned checkout and belongs with the two
+    // neighbouring cases reconcile.ts already files as `expired` — not with
+    // refused payments. Writing it as `failed` is what turned a 64% checkout
+    // abandonment rate into an apparent 64% payment failure rate for six
+    // weeks; providerFailure.ts has the numbers.
+    //
+    // The status filter is the guard, and it is doing real work: `approved`
+    // is deliberately NOT in it. An order that vanished AFTER the customer
+    // approved it is a genuine anomaly about real money, so it falls through
+    // to `failed` below and stays visible to a person.
+    if (result.reason === "gone") {
+      const { data: moved } = await supabase
+        .from("payment_attempts")
+        .update({ status: "expired", failed_reason: ABANDONED_REASON, updated_at: now })
+        .eq("id", attempt.id)
+        .in("status", ["created", "pending"])
+        .select("id");
+      if (moved && moved.length > 0) {
+        return { ok: false, reason: "provider", message: result.message };
+      }
+      // Approved and then gone. Fall through so it is recorded as a failure.
+    }
+    if (result.reason === "rejected" || result.reason === "gone") {
       await supabase
         .from("payment_attempts")
         .update({ status: "failed", failed_reason: result.message, updated_at: now })

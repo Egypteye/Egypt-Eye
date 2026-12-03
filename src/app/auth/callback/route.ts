@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/http/safeNext";
 
 // Landing point for every Supabase Auth email link — signup confirmation,
 // password recovery, and (if ever enabled) magic links all redirect here
@@ -9,7 +10,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") || "/account";
+  // Narrowed to a path on this site. Concatenated onto `origin`, which has
+  // no trailing slash, an unchecked value could change the host outright:
+  // "@evil.example.com" and ".evil.example.com" both do. See safeNext.ts.
+  const next = safeNextPath(searchParams.get("next"));
 
   if (code) {
     const supabase = await createServerSupabaseClient();

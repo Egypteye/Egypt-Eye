@@ -9168,6 +9168,40 @@ for (const pkg of packages) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// THE BRAND'S *.vercel.app HOSTNAMES MUST NOT BE INDEXABLE.
+//
+// Measured on 3 December 2026: https://flying-dresses-egypt.vercel.app/
+// robots.txt answered 200, publicly, with `Allow: /` and NO x-robots-tag —
+// cached, so crawlers had already had it. Egypt Eye tags its own deployment
+// hostnames `noindex, nofollow` near the bottom of src/proxy.ts; this brand
+// returns from its branch before reaching that line, so its three generated
+// hostnames were a complete, crawlable second copy of the site, competing
+// with a domain that is new and has the least authority to win.
+//
+// Asserted on the code rather than over the network because the guard has to
+// run offline. Comments are stripped first: this file's own note above
+// contains every phrase a naive grep would match.
+{
+  const proxySource = withoutComments(read("src/proxy.ts"));
+  const brandBranch = /isFlyingDressesHost\(host\)\)\s*\{([\s\S]{0,900}?)\n  \}/.exec(proxySource);
+  ok(
+    "could not find the Flying Dresses branch in src/proxy.ts to check its noindex header",
+    brandBranch !== null
+  );
+  if (brandBranch) {
+    const branch = brandBranch[1];
+    ok(
+      "the Flying Dresses branch no longer sets x-robots-tag on its *.vercel.app hostnames — the whole brand becomes a crawlable duplicate on a second hostname",
+      /x-robots-tag/i.test(branch) && /noindex/i.test(branch)
+    );
+    ok(
+      "the noindex is not restricted to .vercel.app hosts — tagging the real domain noindex would remove the brand from Google entirely",
+      /\.vercel\.app/.test(branch)
+    );
+  }
+}
+
 if (errors.length > 0) {
   console.error("check-flying-dresses: FAILED\n");
   for (const error of errors) console.error(`  ✗ ${error}`);
