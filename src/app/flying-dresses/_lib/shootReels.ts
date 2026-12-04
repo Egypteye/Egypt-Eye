@@ -5,26 +5,40 @@ import type { ReelClip } from "../_components/ProductionReel";
  *
  * TWO KINDS, AND THEY ARE NOT MIXED IN ONE STRIP.
  *
- * `shootReels` are vertical clips the owner supplied on 5 November 2026. Every
- * one of them carries a C2PA manifest reading `c2pa.created` with
- * digitalsourcetype/trainedAlgorithmicMedia and the generator "Runway" — the
- * yacht files still have "Gen-4 Turbo … Runway (Photo to Video)" in their
- * original filenames. They are generated motion, so they live under
- * /video/flying-dresses/shoots/generated/ and every caption says so.
+ * TWO ORIGINS, AND THE FILE PATH IS WHICH ONE.
  *
- * `shootAerial` is the opposite and is kept apart for that reason: a real DJI
- * drone pass over Fayoum, 4K HEVC in the original, no C2PA and no generator
- * anywhere in its bytes. It is the only genuine video this brand has, and
- * putting it in the same strip as the generated clips would blur exactly the
- * line the captions are there to hold.
+ * Clips under /video/flying-dresses/shoots/generated/ are the ones the owner
+ * supplied on 5 November 2026. Every one carries a C2PA manifest reading
+ * `c2pa.created` with digitalsourcetype/trainedAlgorithmicMedia and the
+ * generator "Runway". They are generated motion and are marked as such.
  *
- * All of it is silent. None of the sources carried an audio stream, which is
- * what makes muted autoplay honest here rather than a workaround: there is no
- * soundtrack being withheld, and no third party's music to clear.
+ * Clips under /video/flying-dresses/shoots/photo/ are filmed. The Ain Sokhna
+ * yacht clips arrived on 4 December 2026 as five HEVC camera originals
+ * (IMG_4033, IMG_4098, IMG_4173, IMG_4190, IMG_4218), 1920x1080 at 29.97fps,
+ * with no C2PA, no JUMBF and no generator string anywhere in their bytes.
+ * Four are used; the fifth was composed for landscape with both subjects low
+ * in frame and no 3:4 crop kept them, so it was left out rather than
+ * published badly cropped.
+ *
+ * `shootAerial` is filmed too: a DJI drone pass over Fayoum. It stays in its
+ * own structure because it is a single landscape plate rather than a strip.
+ *
+ * EVERYTHING HERE IS SILENT, AND THE REASON IS NO LONGER THE SAME FOR ALL OF
+ * IT. That sentence used to read "none of the sources carried an audio
+ * stream", which was true of the Runway files and is NOT true of the yacht
+ * footage: those five .mov files each carry audio. It was dropped at encode
+ * (`-an`), deliberately, because the strip autoplays muted and a track nobody
+ * can hear is weight on a phone connection for nothing. Wind and engine
+ * noise, not music, so there is no third party's recording being withheld.
+ * Said plainly because a comment that is true of half the files is worse than
+ * no comment.
  */
 
 const G = "/video/flying-dresses/shoots/generated";
 const P = "/photos/flying-dresses/shoots/generated";
+/** Filmed footage and its posters, kept apart from the generated paths. */
+const RV = "/video/flying-dresses/shoots/photo";
+const RP = "/photos/flying-dresses/shoots/photo";
 
 /**
  * The clips print no caption. The owner decided on 5 November 2026 that
@@ -38,6 +52,8 @@ const P = "/photos/flying-dresses/shoots/generated";
  */
 const GENERATED_PROVENANCE = "Generated motion, art-directed by the owner";
 const GENERATED_CAPTION = "";
+/** What the yacht clips are. Read by the check script, never printed. */
+const FILMED_PROVENANCE = "Filmed on the Ain Sokhna yacht session, supplied by the owner";
 
 function reel(slug: string, n: number, alt: string): ReelClip & { provenance: string } {
   const id = `${slug}-reel-${n}`;
@@ -54,6 +70,30 @@ function reel(slug: string, n: number, alt: string): ReelClip & { provenance: st
   };
 }
 
+/**
+ * A filmed clip. Same shape, different paths and a different provenance
+ * string, so that nothing about where a file came from is inferred from
+ * anything but where it sits on disk.
+ *
+ * 720x960 rather than 720x1280: brand.css crops every reel to 3/4 with
+ * object-fit, so encoding at 3/4 is the frame the visitor actually sees and
+ * spends no bytes on strips that get cropped away.
+ */
+function filmedReel(slug: string, n: number, alt: string): ReelClip & { provenance: string } {
+  const id = `${slug}-reel-${n}`;
+  return {
+    id,
+    mp4: `${RV}/${id}.mp4`,
+    webm: `${RV}/${id}.webm`,
+    poster: `${RP}/poster-${id}.jpg`,
+    width: 720,
+    height: 960,
+    alt,
+    caption: "",
+    provenance: FILMED_PROVENANCE,
+  };
+}
+
 export const shootReels: Record<string, (ReelClip & { provenance: string })[]> = {
   "white-desert": [1, 2, 3, 4].map((n) =>
     reel("white-desert", n, "A flying dress moving among the white chalk formations")
@@ -61,9 +101,12 @@ export const shootReels: Record<string, (ReelClip & { provenance: string })[]> =
   fayoum: [1, 2, 3, 4, 5, 6].map((n) =>
     reel("fayoum", n, "A flying dress moving on the pale dunes of Fayoum")
   ),
-  "red-sea-yacht": [1, 2, 3, 4].map((n) =>
-    reel("red-sea-yacht", n, "A flying dress moving on the deck of a yacht at sea")
-  ),
+  "red-sea-yacht": [
+    filmedReel("red-sea-yacht", 1, "A turquoise flying dress moving on the bow of a yacht at sea"),
+    filmedReel("red-sea-yacht", 2, "A pink flying dress moving on the bow of a yacht at sea"),
+    filmedReel("red-sea-yacht", 3, "A pink flying dress and its train moving along a yacht's railing"),
+    filmedReel("red-sea-yacht", 4, "A pink flying dress lifting in the wind on the bow of a yacht"),
+  ],
 };
 
 /**

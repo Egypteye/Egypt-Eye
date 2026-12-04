@@ -59,9 +59,13 @@ export const shootArt: Record<string, ShootArt> = {
     detail: shootPhoto.fayoumGroup,
   },
   "red-sea-yacht": {
-    card: shootGenerated.redSeaYachtHero,
-    hero: shootGenerated.redSeaYachtHero,
-    detail: shootGenerated.redSeaYachtDetail,
+    // Real photography since 4 December 2026. This was the last shoot on the
+    // site whose card, hero and detail were all generated; the owner supplied
+    // the Ain Sokhna session and asked for it to be used instead. See the
+    // note on redSeaYachtCover in _lib/assets.ts.
+    card: shootPhoto.redSeaYachtCover,
+    hero: shootPhoto.redSeaYachtCover,
+    detail: shootPhoto.redSeaYachtDetail,
   },
   "white-desert": {
     // Cover chosen by the owner, 9 November 2026. Generated, like the one it

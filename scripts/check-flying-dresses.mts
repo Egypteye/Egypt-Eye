@@ -662,6 +662,42 @@ const AGENCY_WORK = new Set([
   // /generated/. One message, two destinations, decided by the bytes.
   "/photos/flying-dresses/shoots/photo/fayoum-cover.jpg",
   "/photos/flying-dresses/shoots/photo/pyramids-rooftop-cover.jpg",
+
+  // THE AIN SOKHNA YACHT SESSION, supplied by the owner 4 December 2026 and
+  // installed the same day, replacing the thirteen generated yacht scenes
+  // that stood in for a shoot that had not happened yet. The generated files
+  // are deleted, not parked: nothing in /generated/ is named red-sea-yacht
+  // any more.
+  //
+  // Admitted here because their bytes carry no generative claim: 4284x5712
+  // JPEGs with an EXIF block and an Adobe APP14 marker, no C2PA manifest, no
+  // JUMBF box, no trainedAlgorithmicMedia, no named generator. Checked on the
+  // Drive originals before conversion; the byte guard below re-checks the
+  // published files on every run.
+  //
+  // WHAT THESE DO NOT PROVE, said plainly: the Adobe export stripped the
+  // camera tags, so unlike the Fayoum frames there is no Make, Model or
+  // DateTimeOriginal in them. They are photographs of a real session exported
+  // through Adobe software. The capture device is not provable from the
+  // files, and this list should not be read as claiming otherwise.
+  //
+  // The same Drive folder also held 13 OpenAI-signed PNGs of imagined yacht
+  // scenes, sitting beside the real work with titles like "Golden Gown on
+  // Turquoise Seas". None of them is here and none was installed. One folder,
+  // two kinds of file, decided by the bytes rather than by the folder.
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-cover.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-detail.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-1.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-2.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-3.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-4.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-5.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-6.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-7.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-8.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-9.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-10.jpg",
+
   "/photos/flying-dresses/wardrobe-lineup.jpg",
   "/photos/flying-dresses/fayoum-black.jpg",
 
@@ -8451,32 +8487,92 @@ for (const pkg of packages) {
   // label, so the caption is now empty by design and asserting on it would
   // just be asserting on a styling choice.
   //
-  // What still has to be true is the record: every clip declares its
-  // provenance, is served from the generated directory, and never claims in
-  // its alt text that a session happened. The first two are what stop a
-  // generated clip being mistaken for footage later; the third is what stops
-  // it being described as one to a screen reader or to Google, which is a
-  // claim rather than a design decision and is not covered by the owner's
-  // call on captions.
+  // THE STRIP IS NO LONGER ALL GENERATED, which is what this loop had assumed
+  // since it was written. On 4 December 2026 the four Runway yacht clips were
+  // replaced by filmed footage from the owner's Ain Sokhna session, and the
+  // old assertions — "provenance must match /generated/i" and "mp4 must be
+  // under /shoots/generated/" — would have forced real footage to either lie
+  // about itself or sit in the generated folder. Both are the exact confusion
+  // the guard exists to prevent, so it now checks the PAIRING instead:
   //
-  // Proven by blanking a provenance string (red), by pointing a clip at the
-  // photo directory (red), and by putting "session" in an alt (red).
+  //   generated provenance  <->  served from /shoots/generated/
+  //   filmed provenance     <->  served from /shoots/photo/ AND its bytes
+  //                              carry no generative marker
+  //
+  // A clip that records neither is still a failure: silence about what a file
+  // is remains the thing this is here to catch.
+  //
+  // The alt-text rule changed with it. "This generated motion may not claim a
+  // session" is right for a Runway clip and wrong for footage of an actual
+  // session, so it now applies only to the generated ones.
+  //
+  // Proven by blanking a provenance string (red), by swapping the two
+  // directories over (red both ways), by giving a filmed clip the generated
+  // provenance string (red), and by putting "session" in a generated alt
+  // (red).
   for (const [slug, clips] of Object.entries(shootReels)) {
     for (const clip of clips) {
+      const saysGenerated = /generated/i.test(clip.provenance);
+      const saysFilmed = /^Filmed\b/.test(clip.provenance);
       ok(
         `reel "${clip.id}" on ${slug} records no provenance, so nothing in the repo ` +
           "says what the file is",
-        /generated/i.test(clip.provenance)
+        saysGenerated || saysFilmed
       );
       ok(
-        `reel "${clip.id}" records generated provenance but is not served from the ` +
-          "generated directory, so the record and the file disagree",
-        clip.mp4.includes("/shoots/generated/")
+        `reel "${clip.id}" records both generated and filmed provenance, which cannot both be true`,
+        !(saysGenerated && saysFilmed)
       );
-      ok(
-        `reel "${clip.id}" claims a session in its alt text, which generated motion may not`,
-        !/\bshoot\b|\bsession\b|client/i.test(clip.alt)
-      );
+      if (saysGenerated) {
+        ok(
+          `reel "${clip.id}" records generated provenance but is not served from the ` +
+            "generated directory, so the record and the file disagree",
+          clip.mp4.includes("/shoots/generated/")
+        );
+        ok(
+          `reel "${clip.id}" claims a session in its alt text, which generated motion may not`,
+          !/\bshoot\b|\bsession\b|client/i.test(clip.alt)
+        );
+      }
+      if (saysFilmed) {
+        ok(
+          `reel "${clip.id}" records filmed provenance but is served from the generated ` +
+            "directory, so the record and the file disagree",
+          clip.mp4.includes("/shoots/photo/") && clip.webm.includes("/shoots/photo/")
+        );
+        ok(
+          `reel "${clip.id}" records filmed provenance but its poster sits in the generated directory`,
+          clip.poster.includes("/shoots/photo/")
+        );
+        // THE FILE EXISTS. That is all that can be checked here, and the
+        // reason is worth writing down because the obvious stronger check
+        // was written, run, and deleted.
+        //
+        // It scanned each filmed clip's bytes for "c2pa", "jumbf",
+        // "trainedAlgorithmicMedia", "Runway" and "Gen-4", on the reasoning
+        // that a generated clip in a filmed slot is the one failure a
+        // directory name cannot catch. It was then break-tested the only way
+        // that means anything: by copying a genuinely generated clip
+        // (white-desert-reel-1.mp4, Runway output) over a filmed one and
+        // re-running. The check stayed GREEN.
+        //
+        // Every published clip in this repo, generated and filmed alike, went
+        // through ffmpeg, and the transcode drops the C2PA manifest with the
+        // rest of the source metadata — all four files report encoder
+        // "Lavf60.16.100" and carry no marker at all. So the scan could never
+        // fire on a published file. A check that passes on the broken version
+        // checks nothing (CLAUDE.md section 4), and leaving it in would be
+        // worse than not having it: it reads like protection.
+        //
+        // What actually carries video provenance here is the record beside
+        // the file, which is why `provenance` is a field and why the pairing
+        // above is asserted. The bytes are checked at the point they still
+        // say something, which is on the ORIGINALS before conversion, by the
+        // person installing them.
+        for (const file of [clip.mp4, clip.webm]) {
+          ok(`reel "${clip.id}" points at ${file}, which does not exist`, existsSync(`public${file}`));
+        }
+      }
     }
   }
 

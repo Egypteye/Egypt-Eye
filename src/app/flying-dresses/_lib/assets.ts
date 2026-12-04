@@ -927,6 +927,150 @@ export const shootPhoto = {
     height: 933,
     credit: "Fayoum session, supplied by the owner November 2026",
   }),
+
+  /**
+   * THE AIN SOKHNA YACHT SESSION, supplied by the owner on 4 December 2026,
+   * and the reason there are no generated yacht scenes left in this file.
+   *
+   * ---------------------------------------------------------------------
+   * WHAT THESE REPLACE
+   * ---------------------------------------------------------------------
+   * This shoot was the last one on the site carried entirely by generated
+   * imagery: thirteen stills and four Runway clips, art-directed rather than
+   * photographed, because in November there was no real yacht session to
+   * show. There is one now. The owner shot it at Ain Sokhna and asked for it
+   * to be used instead, so every generated yacht asset was deleted rather
+   * than left in the registry to be picked up again by accident.
+   *
+   * ---------------------------------------------------------------------
+   * PROVENANCE, CHECKED BEFORE INSTALL
+   * ---------------------------------------------------------------------
+   * The originals are 4284x5712 JPEGs carrying an EXIF block and an Adobe
+   * APP14 marker, which is what a Lightroom or Photoshop export writes. No
+   * C2PA manifest, no JUMBF box, no trainedAlgorithmicMedia and no named
+   * generator anywhere in their bytes.
+   *
+   * One caveat, recorded rather than glossed: the export stripped the camera
+   * tags, so there is no Make, Model or DateTimeOriginal to read. These are
+   * photographs of a real session, exported through Adobe software, and the
+   * capture device is not provable from the files alone. That is a weaker
+   * claim than the Fayoum frames support and it is the correct one here.
+   *
+   * A first scan flagged "DALL" in one file. It was a case-INSENSITIVE search
+   * matching chance bytes inside 8.8MB of entropy-coded data; a
+   * case-sensitive search finds nothing, in that file or any other. Written
+   * down because the next person to run a byte scan will see the same thing
+   * and should not have to re-derive that it means nothing.
+   *
+   * ---------------------------------------------------------------------
+   * WHY THE ALT TEXT NAMES COLOURS AND NOT DRESSES
+   * ---------------------------------------------------------------------
+   * Three dress colours appear across the session and they look close to
+   * Aqua, Hot Pink and Orchid from the wardrobe. They have NOT been matched
+   * against the collection, and hard midday sea light is exactly the
+   * condition under which a colour name goes wrong, so the alt text says
+   * what is visible instead of asserting a catalogue name. Naming them is a
+   * job for whoever can hold the garment next to the frame.
+   *
+   * Every frame carries the business's own "Egypt_eye_" watermark, bottom
+   * right, exactly as supplied. It has not been removed.
+   */
+  redSeaYachtCover: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-cover.jpg",
+    alt: "Two flying dresses, turquoise and pink, their trains thrown across the bow of a yacht on the Red Sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYachtDetail: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-detail.jpg",
+    alt: "Two women in turquoise and pink flying dresses on the bow of a yacht, the fabric gathered between them",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht1: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-1.jpg",
+    alt: "A turquoise flying dress with its train running the length of a yacht's bow at sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht2: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-2.jpg",
+    alt: "A turquoise flying dress on the bow of a yacht on the open Red Sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht3: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-3.jpg",
+    alt: "A turquoise flying dress on a yacht bow with a cargo ship on the horizon",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht4: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-4.jpg",
+    alt: "A pink flying dress with its train filling the bow of a yacht at sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht5: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-5.jpg",
+    alt: "A pink flying dress spread wide across the bow of a yacht on the Red Sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht6: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-6.jpg",
+    alt: "Two flying dresses, turquoise and pink, side by side on a yacht bow",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht7: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-7.jpg",
+    alt: "Two women in turquoise and pink flying dresses with both trains thrown out at sea",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht8: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-8.jpg",
+    alt: "A turquoise flying dress on the side deck of a yacht, the Ain Sokhna shoreline behind",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht9: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-9.jpg",
+    alt: "A magenta flying dress against the white hull of a yacht, the Ataqa mountains behind",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
+  redSeaYacht10: slot({
+    kind: "agency",
+    src: "/photos/flying-dresses/shoots/photo/red-sea-yacht-10.jpg",
+    alt: "A magenta flying dress on the side deck of a yacht off Ain Sokhna",
+    width: 1200,
+    height: 1600,
+    credit: "Ain Sokhna yacht session, supplied by the owner December 2026",
+  }),
 };
 
 /**
@@ -1109,22 +1253,6 @@ export const shootGenerated = {
     height: 1400,
     credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
   }),
-  redSeaYachtHero: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-hero.jpg",
-    alt: "A golden flying dress on the deck of a yacht on the Red Sea",
-    width: 1500,
-    height: 1000,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYachtDetail: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-detail.jpg",
-    alt: "Four flying dresses on the bow of a yacht on the Red Sea",
-    width: 1500,
-    height: 1000,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
   whiteDesert1: slot({
     kind: "reference",
     src: "/photos/flying-dresses/shoots/generated/white-desert-1.jpg",
@@ -1162,94 +1290,6 @@ export const shootGenerated = {
     src: "/photos/flying-dresses/shoots/generated/white-desert-5.jpg",
     alt: "A flying dress among the white chalk formations of the White Desert",
     width: 900,
-    height: 1200,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht1: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-1.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 800,
-    height: 1200,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht2: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-2.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 900,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht3: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-3.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht4: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-4.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht5: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-5.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht6: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-6.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 900,
-    height: 1200,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht7: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-7.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht8: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-8.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 800,
-    height: 1200,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht9: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-9.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht10: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-10.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 1200,
-    height: 800,
-    credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
-  }),
-  redSeaYacht11: slot({
-    kind: "reference",
-    src: "/photos/flying-dresses/shoots/generated/red-sea-yacht-11.jpg",
-    alt: "A flying dress on a yacht on the Red Sea at Ain Sokhna",
-    width: 800,
     height: 1200,
     credit: "Generated scene, art-directed by the owner. Not a photograph of a client session.",
   }),
