@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { safeNextPath } from "@/lib/http/safeNext";
 import { createClient } from "@/lib/supabase/client";
 import { AuthInput } from "@/components/AuthCard";
 import { useTr } from "@/i18n/LocaleProvider";
@@ -11,7 +12,10 @@ export function SignupForm() {
   const tr = useTr();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/account";
+  // router.push() hard-navigates to a foreign origin, so an unchecked
+  // value here is a phishing lure that wears this domain and this login
+  // form. Narrowed to a path on this site — see safeNext.ts.
+  const next = safeNextPath(searchParams.get("next"));
 
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");

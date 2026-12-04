@@ -307,8 +307,27 @@ export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
 
   // The second brand is handled entirely on its own and never falls through.
+  //
+  // THE noindex HAS TO BE APPLIED HERE, NOT FURTHER DOWN.
+  //
+  // Egypt Eye tags its *.vercel.app hostnames `noindex, nofollow` near the
+  // bottom of this function, so that a deployment URL serving the identical
+  // site cannot become a duplicate of the whole domain. Flying Dresses never
+  // reached that line: it returns from this branch first. Measured on
+  // 3 December 2026 — https://flying-dresses-egypt.vercel.app/robots.txt
+  // answered 200 with `Allow: /` and no x-robots-tag, cached, so the brand's
+  // three generated hostnames were a crawlable second copy of a site whose
+  // own domain is new and has the least authority to win that contest.
+  //
+  // Wrapping the branch rather than editing each of its five return paths:
+  // the header must be on whatever it produces — redirect, rewrite, 404 or
+  // pass-through — and a per-return edit is five chances to miss one.
   if (isFlyingDressesHost(host)) {
-    return flyingDressesProxy(request);
+    const brandResponse = flyingDressesProxy(request);
+    if (hostname(host).endsWith(".vercel.app")) {
+      brandResponse.headers.set("x-robots-tag", "noindex, nofollow");
+    }
+    return brandResponse;
   }
 
   // THE BRAND HAS ONE HOME NOW.

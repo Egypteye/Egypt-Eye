@@ -1,0 +1,54 @@
+-- Closing a hole that was opened by closing a different one.
+--
+-- =========================================================================
+-- WHERE THIS CAME FROM
+-- =========================================================================
+-- On 4 December the owner clicked "Automatically enable Row Level Security on
+-- new tables — Set up trigger" on the Supabase Policies page, on my
+-- recommendation. It is a good control: it closes the exact class of gap that
+-- 0040 was written for, where a table created later inherits permissive
+-- defaults before anyone remembers to lock it down.
+--
+-- It also created public.rls_auto_enable() as SECURITY DEFINER, owned by
+-- postgres. EXECUTE on a function defaults to PUBLIC, so `anon` and
+-- `authenticated` both held it, and Supabase's own advisor immediately raised
+-- two new warnings:
+--
+--   Function `public.rls_auto_enable()` can be executed by the `anon` role as
+--   a SECURITY DEFINER function via /rest/v1/rpc/rls_auto_enable
+--
+-- Which is precisely the shape 0040 spent its length removing. Worth saying
+-- plainly: the recommendation was mine, and it introduced this.
+--
+-- =========================================================================
+-- IT WAS NOT EXPLOITABLE, AND IT STILL GOES
+-- =========================================================================
+-- Checked rather than assumed, the same way 0040 checked its own finding:
+--
+--   * The function RETURNS event_trigger. Postgres refuses to invoke an
+--     event-trigger function as an ordinary function, so the /rest/v1/rpc/
+--     route the advisor names would error rather than run the body.
+--   * Its search_path is already pinned to pg_catalog, so it is not the
+--     mutable-search_path class of problem either.
+--
+-- Revoked anyway, on the advisor's own recommendation and for the reason
+-- 0040 gives for the os_ helpers: the grant buys nothing, and an advisor with
+-- two permanent false alarms on it is an advisor nobody reads the day a real
+-- finding appears.
+--
+-- =========================================================================
+-- THIS DOES NOT DISABLE THE PROTECTION
+-- =========================================================================
+-- Event triggers are invoked by the server during DDL processing, not through
+-- the EXECUTE grant, and postgres owns the function. Verified after applying,
+-- rather than reasoned about:
+--
+--   anon can execute            -> false
+--   authenticated can execute   -> false
+--   postgres (owner) can execute-> true
+--   event trigger enabled       -> O
+--
+-- then a throwaway table was created in public, confirmed to come up with
+-- relrowsecurity = true, and dropped again. 0 tables in public are without
+-- RLS. The control still works with the grant gone.
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;

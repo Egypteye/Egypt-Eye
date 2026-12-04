@@ -77,7 +77,14 @@ export type ApprovalResult =
         /** The payment is real but belongs to another booking, or is for another amount. */
         | "mismatch"
         /** PayPal has it but has not completed it — not money in the account. */
-        | "pending";
+        | "pending"
+        /**
+         * PayPal no longer has the order at all, because the customer never
+         * approved it and it lapsed. An abandoned checkout, NOT a refused
+         * payment — see src/lib/booking/providerFailure.ts for the six weeks
+         * of production rows that were mislabelled before this existed.
+         */
+        | "gone";
       message: string;
     };
 

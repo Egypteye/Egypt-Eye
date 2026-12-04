@@ -1,6 +1,7 @@
 import "server-only";
 
 import { payPalRequest } from "./paypalClient";
+import { orderIsGone } from "./providerFailure";
 import {
   hasWebhookSignatureHeaders,
   moneyModeFor,
@@ -139,6 +140,16 @@ export function payPalProvider(config: PayPalConfig): PaymentProvider {
       }
 
       if (!response.ok) {
+        // An order PayPal cannot find is an abandoned checkout, not a refused
+        // payment. Classified here rather than at the call site because this
+        // is the only place PayPal's own error names are still in hand —
+        // further up, all that survives is a sentence. Checked against
+        // response.body as well as the assembled message, since which of
+        // RESOURCE_NOT_FOUND and INVALID_RESOURCE_ID reaches `message`
+        // depends on how PayPal nested the error.
+        if (response.status !== 0 && (orderIsGone(response.message) || orderIsGone(response.body))) {
+          return { ok: false, reason: "gone", message: response.message };
+        }
         return {
           ok: false,
           reason: response.status === 0 ? "unavailable" : "rejected",
