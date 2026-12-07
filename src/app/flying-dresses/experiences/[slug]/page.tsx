@@ -616,7 +616,7 @@ export default async function ExperiencePage({
             </table>
           </div>
           <p className="fd-note" style={{ marginTop: "1.5rem" }}>
-            Nothing here is charged by this website. {payment.note}
+            None of these extras is charged by this website. {payment.note}
           </p>
         </div>
       </section>

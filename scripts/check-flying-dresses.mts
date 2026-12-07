@@ -1504,9 +1504,20 @@ ok(
 //
 // Three properties, each of which fails on its own.
 // ---------------------------------------------------------------------------
-const fdCheckout = read("src/app/flying-dresses/secure/[type]/[slug]/page.tsx");
+// READ DEFENSIVELY, because these two files disappearing is a thing this
+// section is supposed to REPORT and not a thing it should die on. The first
+// version called read() straight away, so deleting the checkout route threw
+// ENOENT out of the whole run: every later assertion, including the payment
+// note's own "is the checkout still there" guard, never executed. A crash is
+// not a finding; it is the absence of all of them.
+const FD_CHECKOUT_PAGE = "src/app/flying-dresses/secure/[type]/[slug]/page.tsx";
+const FD_CHECKOUT_FORM = "src/app/flying-dresses/_components/SecureBookingFields.tsx";
+for (const file of [FD_CHECKOUT_PAGE, FD_CHECKOUT_FORM]) {
+  ok(`${file} is missing, so this brand has no checkout of its own`, existsSync(file));
+}
+const fdCheckout = existsSync(FD_CHECKOUT_PAGE) ? read(FD_CHECKOUT_PAGE) : "";
 const fdCheckoutCode = stripComments(fdCheckout);
-const fdForm = read("src/app/flying-dresses/_components/SecureBookingFields.tsx");
+const fdForm = existsSync(FD_CHECKOUT_FORM) ? read(FD_CHECKOUT_FORM) : "";
 const fdFormCode = stripComments(fdForm);
 
 // 1. THE GATE. Without it, /secure/photoshoot/<any-egypt-eye-slug> on this
@@ -3427,6 +3438,62 @@ for (const section of ["celebrations", "creative"]) {
   ok(
     "settings seed would publish a cancellation policy nobody has written",
     merged.cancellation.published === false
+  );
+
+  // ---------------------------------------------------------------------
+  // THE PAYMENT NOTE MUST NOT DENY A CHECKOUT THAT EXISTS.
+  //
+  // This is asserted on `merged`, not on the content file, because `merged`
+  // is what a visitor reads: the Studio holds a `paymentNote` field and a
+  // value typed there REPLACES the repository's string outright (CLAUDE.md
+  // section 3). Checking the content file alone would have passed happily
+  // while the live site said the opposite.
+  //
+  // The sentence it is guarding against is a real one that shipped. Until
+  // December 2026 this note read "No payment is taken on this website.
+  // Nothing on these pages charges a card, and we will never ask you to type
+  // card details into a form here", and it was rendered on five surfaces:
+  // /packages, every /rentals page, two blocks of every /experiences page,
+  // and the FAQ. It was true when written and false from the moment the
+  // deposit checkout at app/flying-dresses/secure/[type]/[slug] was given
+  // PayPal credentials — a change made in a dashboard, by one person, with
+  // nothing in the repository that would have noticed.
+  //
+  // So the guard is a PAIRING, like the reel and route guards: if the
+  // checkout route exists, the note may not claim that payments do not
+  // happen. The first assertion is what stops this becoming a check that
+  // passes because the thing it guards has quietly been deleted.
+  //
+  // Proven by restoring the old sentence to the fixture (red on three of the
+  // denials), by blanking the card-details clause (red), and by renaming the
+  // checkout route (red on the first assertion).
+  // ---------------------------------------------------------------------
+  const fdCheckoutRoute = "src/app/flying-dresses/secure/[type]/[slug]/page.tsx";
+  ok(
+    `${fdCheckoutRoute} is gone, so the payment-note guard below is checking nothing`,
+    existsSync(fdCheckoutRoute)
+  );
+  const denials: [RegExp, string][] = [
+    [/\bno payment is taken\b/i, "no payment is taken"],
+    [/\bnothing (?:on these pages|here) charges a card\b/i, "nothing here charges a card"],
+    [/\bthere is no checkout\b/i, "there is no checkout"],
+    [/\bwe do not take payment\b/i, "we do not take payment"],
+  ];
+  for (const [pattern, label] of denials) {
+    ok(
+      `the published payment note says "${label}" while this domain has a deposit checkout: ` +
+        `"${merged.payment.note}"`,
+      !pattern.test(merged.payment.note)
+    );
+  }
+  // And the half that is still true has to survive. Deleting the whole
+  // sentence would pass every assertion above and lose the one reassurance
+  // worth printing.
+  ok(
+    "the payment note no longer tells anyone where card details are typed, which is the part that " +
+      "stayed true and is the reason the sentence exists",
+    /card details are never typed/i.test(merged.payment.note) &&
+      /paypal/i.test(merged.payment.note)
   );
 
   // THE FALLBACK. No document means the content file, unchanged.
