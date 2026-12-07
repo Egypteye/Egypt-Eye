@@ -1670,12 +1670,44 @@ ok(
     "one answering it is a second thing that can double-settle a payment",
   !proxyCode.includes('pathname === "/api/bookings/reconcile"')
 );
+// THE WEBHOOK ANSWERS HERE, AND THIS ASSERTION USED TO SAY IT MUST NOT.
+//
+// It read: "a second PayPal webhook endpoint answers on the Flying Dresses
+// domain ... the Egypt Eye webhook already settles orders started here; a
+// second endpoint needs a second registration and a second PAYPAL_WEBHOOK_ID
+// and buys nothing." That was correct while both brands shared ONE PayPal
+// app. The owner created a second app for this brand on 7 December 2026, and
+// with two apps the old arrangement strands money: PayPal signs each event
+// for the webhook id of the app that created the order, verifyWebhook checks
+// against the one id its deployment holds, and an app 2 event delivered to
+// the Egypt Eye domain fails verification and is refused. Capture taken,
+// booking never settled. See the long note in src/proxy.ts.
+//
+// So the assertion inverts, and gains the pairing that makes two endpoints
+// safe rather than merely two.
 ok(
-  "a second PayPal webhook endpoint answers on the Flying Dresses domain. PayPal resolves a booking by " +
-    "order id in the shared Supabase, so the Egypt Eye webhook already settles orders started here; a " +
-    "second endpoint needs a second registration and a second PAYPAL_WEBHOOK_ID and buys nothing",
-  !proxyCode.includes('pathname === "/api/webhooks/paypal"')
+  "the PayPal webhook does not answer on the Flying Dresses domain, so events for this brand's own " +
+    "PayPal app have nowhere to be delivered and its captures never settle",
+  proxyCode.includes('pathname === "/api/webhooks/paypal"')
 );
+// The property that keeps two endpoints from being two ways to settle one
+// payment: an endpoint with no webhook id configured refuses everything, and
+// verification is against ONE id, so neither domain can act on the other's
+// events. If this ever became "accept when unverified", two open endpoints
+// would be exactly the hazard the old assertion feared.
+{
+  const provider = read("src/lib/booking/paypalProvider.ts");
+  ok(
+    "verifyWebhook no longer refuses outright when no webhook id is set, which is what stops an " +
+      "endpoint accepting events signed for another PayPal app",
+    /if \(!config\.webhookId\)[\s\S]{0,200}?return false;/.test(provider)
+  );
+  ok(
+    "verifyWebhook no longer sends the configured webhook id to PayPal, so it is not checking which " +
+      "app an event was signed for",
+    provider.includes("webhook_id: config.webhookId")
+  );
+}
 
 ok(
   "the Flying Dresses enquiry endpoint is not reachable on the brand's own domain, so its form cannot submit",

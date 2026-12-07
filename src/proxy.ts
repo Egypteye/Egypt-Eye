@@ -56,9 +56,10 @@ const FLYING_DRESSES_BASE = "/flying-dresses";
  * actually matters is which URLs the HOSTNAME answers.
  *
  * So the brand's domain answers its own pages, its own two form endpoints,
- * the one booking route its own checkout posts to, and static assets.
- * Everything else is 404 — including /admin, /account, /api/migrate,
- * /api/bookings/reconcile, /api/webhooks/paypal and the purge routes. Those
+ * the one booking route its own checkout posts to, the PayPal webhook for
+ * its own PayPal app, and static assets. Everything else is 404 — including
+ * /admin, /account, /api/migrate, /api/bookings/reconcile and the purge
+ * routes. Those
  * are guarded by their own secrets and by Sanity's login as well, but a URL
  * that should not exist on this domain should not answer on this domain,
  * secret or no secret. Defence in depth, and one less domain to think about
@@ -66,7 +67,7 @@ const FLYING_DRESSES_BASE = "/flying-dresses";
  *
  * Deliberately NOT allowed, and why each one matters:
  *   /auth/*         Egypt Eye's Supabase auth callback
- *   /api/* (others) reconcile, webhooks, CMS writes, admin
+ *   /api/* (others) reconcile, CMS writes, admin
  *
  * /studio is allowed, decided separately and further down this file; the
  * three booking routes are allowed and argued for inside the function.
@@ -123,25 +124,57 @@ function isFlyingDressesAllowed(pathname: string): boolean {
     //   the webhook on the Egypt Eye domain against the shared Supabase.
     //   The browser on this domain never captures anything.
     //
-    // THREE STAY OUT, and they are worth naming because they look like
-    // omissions:
+    // /api/webhooks/paypal ANSWERS HERE NOW, AND THIS NOTE USED TO ARGUE THE
+    // OPPOSITE. The reversal is deliberate and the reason is a decision the
+    // owner made on 7 December 2026, so the old argument is left below rather
+    // than quietly deleted.
     //
-    //   /api/bookings/rail and /api/bookings/paypal/capture — above.
+    // What it said: both brands run on one PayPal app, so an order started on
+    // this domain is settled by the webhook already registered on the Egypt
+    // Eye domain, because the handler finds the booking by ORDER ID in the
+    // shared Supabase and does not care which deployment created it. A second
+    // endpoint needed a second registration and a second PAYPAL_WEBHOOK_ID
+    // and bought nothing. All of that was true OF ONE APP.
     //
-    //   /api/bookings/reconcile — the cron sweep that captures stragglers. It
-    //   belongs to one deployment, runs on a schedule with CRON_SECRET, and a
-    //   second domain answering it is a second thing that can double-settle.
+    // The owner has created a second PayPal REST app for this brand, under
+    // the same PayPal business account, and asked for it to be used. That
+    // changes the settlement path, and not using a second endpoint would
+    // strand money:
     //
-    //   /api/webhooks/paypal — PayPal delivers to the URLs registered on the
-    //   app, and the handler finds the booking by ORDER ID in Supabase, not
-    //   by which deployment created it. Both projects share one Supabase, so
-    //   an order started here is settled by the webhook already registered on
-    //   the Egypt Eye domain. A second endpoint needs a second registration
-    //   and a second PAYPAL_WEBHOOK_ID, and buys nothing. This is the reason
-    //   a deposit taken on this domain settles correctly with no webhook of
-    //   its own: one PayPal app, one Supabase, one settlement path.
+    //   1. An order is created here with app 2's credentials.
+    //   2. PayPal delivers the capture event to the URL registered on APP 2.
+    //   3. verifyWebhook (lib/booking/paypalProvider.ts) checks the signature
+    //      by calling /v1/notifications/verify-webhook-signature with ONE
+    //      webhook id — whichever the answering deployment has — and with
+    //      that deployment's own client credentials.
+    //   4. Delivered to the Egypt Eye domain, an app 2 event is checked
+    //      against app 1's webhook id and app 1's credentials. It does not
+    //      verify, and an unverified event is refused outright.
+    //   5. PayPal has the customer's money and the booking is never settled.
+    //
+    // So each app gets the endpoint on its own domain, with its own
+    // PAYPAL_WEBHOOK_ID. That is isolation rather than duplication: an
+    // endpoint only ever accepts events signed for the webhook id it holds,
+    // so neither can act on the other's events even if one were delivered to
+    // the wrong place. The old worry about "a second thing that can settle"
+    // is answered twice over — by that verification, and by the unique index
+    // on payment_events.event_id, which makes a duplicate delivery a no-op.
+    //
+    // TWO STILL STAY OUT:
+    //
+    //   /api/bookings/rail and /api/bookings/paypal/capture — above. Still no
+    //   caller on this domain, so still shut.
+    //
+    //   /api/bookings/reconcile — the nightly sweep. It belongs to one
+    //   deployment, runs on a schedule with CRON_SECRET, and reconcilePayments
+    //   reads EVERY row of payment_attempts with whatever provider the
+    //   deployment is configured with. Two deployments sweeping one table
+    //   with two different apps' credentials is the one place the two-app
+    //   split genuinely bites, and it is not fixed by opening a route. It
+    //   stays shut here and is written up in the checkout plan doc.
     // ---------------------------------------------------------------------
     pathname === "/api/bookings" ||
+    pathname === "/api/webhooks/paypal" ||
     // Framework and static assets, which carry no authority.
     pathname.startsWith("/_next") ||
     pathname.startsWith("/photos/") ||
