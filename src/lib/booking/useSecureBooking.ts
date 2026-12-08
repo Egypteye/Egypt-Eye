@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PaymentMode } from "./wording";
+import { slotLabelFor, slotReady } from "./slots";
 
 /**
  * THE BOOKING FORM'S BEHAVIOUR, WITH NO MARKUP IN IT.
@@ -74,30 +75,80 @@ export type SecureBookingResult =
 
 export type SecureBookingFields = {
   startsAt: string;
-  slotLabel: string;
+  /**
+   * Which listed slot was picked, or CUSTOM_TIME for "none of these".
+   *
+   * Empty on a product with no slots, where the only answer possible is the
+   * free-text one below.
+   */
+  slotChoice: string;
+  /** A time the customer typed, used when slotChoice is CUSTOM_TIME. */
+  customTime: string;
   people: number;
   guestName: string;
   guestEmail: string;
   guestPhone: string;
   notes: string;
+  /**
+   * Outfit id -> how many, by the SAME contract the Egypt Eye booking dialog
+   * already uses. The request carries ids and counts; the names, photographs
+   * and availability are read off the product on the server, so a crafted
+   * body cannot write its own wording onto a booking. A map rather than a
+   * list because a group of three really does order two Cherry and one Navy,
+   * and OutfitPicker has been taking that shape since it was written.
+   * See lib/booking/outfits.ts.
+   */
+  outfits: Record<string, number>;
+  /**
+   * Extra label -> how many. Priced on the server from the product, never
+   * from here: route.ts rebuilds every line from the quote rather than from
+   * the request, so a tampered price cannot reach a total.
+   * CLAUDE.md section 5.
+   */
+  extras: Record<string, number>;
 };
+
+/**
+ * A count map as the pairs the wire shape wants, dropping anything zero or
+ * negative. Sorted so two identical selections produce an identical body,
+ * which makes the request diffable when a booking is being chased down.
+ */
+function countsToList(counts: Record<string, number>): [string, number][] {
+  return Object.entries(counts)
+    .filter(([, n]) => Number.isFinite(n) && n > 0)
+    .map(([name, n]): [string, number] => [name, Math.floor(n)])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
 
 const EMPTY: SecureBookingFields = {
   startsAt: "",
-  slotLabel: "",
+  slotChoice: "",
+  customTime: "",
   people: 1,
   guestName: "",
   guestEmail: "",
   guestPhone: "",
   notes: "",
+  outfits: {},
+  extras: {},
 };
 
 export function useSecureBooking({
   productType,
   productSlug,
+  slots = [],
 }: {
   productType: "photoshoot" | "experience";
   productSlug: string;
+  /**
+   * The product's listed times, already normalised by the caller.
+   *
+   * Defaulted to empty so a form that does not offer slots — Egypt Eye's
+   * /secure page, today — keeps its free-text behaviour untouched: with no
+   * slots, slotLabelFor returns whatever was typed and slotReady is
+   * satisfied, which is exactly what it did before this argument existed.
+   */
+  slots?: readonly string[];
 }) {
   const [form, setForm] = useState<SecureBookingFields>(EMPTY);
   const [submitting, setSubmitting] = useState(false);
@@ -126,9 +177,38 @@ export function useSecureBooking({
   const set = <K extends keyof SecureBookingFields>(key: K, value: SecureBookingFields[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  /**
+   * Set one count. Zero removes the key rather than storing a zero, so the
+   * wire shape never carries a line nobody ordered.
+   *
+   * Clamped here rather than trusted from the control, because a negative
+   * quantity on an extra is a negative line on a bill.
+   */
+  const setCount = (key: "outfits" | "extras", name: string, quantity: number) =>
+    setForm((f) => {
+      const next = { ...f[key] };
+      const n = Math.floor(quantity);
+      if (!Number.isFinite(n) || n <= 0) delete next[name];
+      else next[name] = n;
+      return { ...f, [key]: next };
+    });
+
+  /** On becomes one, off becomes absent. */
+  const toggleCount = (key: "outfits" | "extras", name: string) =>
+    setForm((f) => {
+      const next = { ...f[key] };
+      if ((next[name] ?? 0) > 0) delete next[name];
+      else next[name] = 1;
+      return { ...f, [key]: next };
+    });
+
   // An empty phone is fine: it is offered, not demanded.
   const ready =
     form.startsAt.trim() !== "" &&
+    // A product that lists times needs one of them answered, and "another
+    // time" needs the time. Without this the button sends a booking whose
+    // only time information is that the customer wanted a different one.
+    slotReady({ slots, choice: form.slotChoice, customTime: form.customTime }) &&
     form.guestName.trim() !== "" &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guestEmail.trim()) &&
     !phoneProblem;
@@ -142,7 +222,25 @@ export function useSecureBooking({
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productType, productSlug, ...form }),
+        // The wire shape the route already accepts. outfitIds and extraLabels
+        // are translated here rather than held in the route's shape, so the
+        // form's state stays about what the customer picked and the request
+        // stays what the server validates.
+        body: JSON.stringify({
+          productType,
+          productSlug,
+          startsAt: form.startsAt,
+          // Derived, never typed straight through: slotLabelFor is what marks
+          // a time we do not offer as a request rather than a slot.
+          slotLabel: slotLabelFor({ slots, choice: form.slotChoice, customTime: form.customTime }),
+          people: form.people,
+          guestName: form.guestName,
+          guestEmail: form.guestEmail,
+          guestPhone: form.guestPhone,
+          notes: form.notes,
+          outfits: countsToList(form.outfits).map(([id, quantity]) => ({ id, quantity })),
+          extras: countsToList(form.extras).map(([label, quantity]) => ({ label, quantity })),
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -190,6 +288,10 @@ export function useSecureBooking({
   return {
     form,
     set,
+    setCount,
+    toggleCount,
+    /** The time as it will be written onto the booking, for the summary. */
+    slotLabel: slotLabelFor({ slots, choice: form.slotChoice, customTime: form.customTime }),
     submitting,
     error,
     phoneProblem,

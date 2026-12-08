@@ -1547,13 +1547,57 @@ ok(
   "the Flying Dresses checkout page computes its own figures instead of asking productRail",
   fdCheckoutCode.includes("productRail(")
 );
-for (const forbidden of ["productRail", "quoteDeposit", "resolveDeposit", "payPalConfig"]) {
+//
+//    NARROWED, AND THE REASON MATTERS. This list used to include
+//    quoteDeposit, which was wrong in a way that only showed up when the
+//    owner asked for a running total on the form.
+//
+//    The rule is not "a component may not mention money". It is CLAUDE.md
+//    section 5: there is ONE authority and no second answer computed beside
+//    it. quoteDeposit IS that authority — a pure function, the same one the
+//    booking route runs — so calling it is obeying the rule, not breaking it.
+//    Forbidding the call left anyone who needed a live figure with exactly
+//    one option: multiply the price by the headcount in the component. The
+//    guard's letter was pushing code toward the thing its spirit forbids, and
+//    the note in check-quote.mts spells out why that is the dangerous one:
+//    "every figure comes from quoteDeposit; a multiplication written in the
+//    component is a second answer".
+//
+//    So what stays forbidden is the server's own decisions — whether this can
+//    be booked at all, down which rail, with which credentials — and what is
+//    newly forbidden is arithmetic.
+for (const forbidden of ["productRail", "resolveDeposit", "payPalConfig"]) {
   ok(
-    `the Flying Dresses booking form imports ${forbidden} — a client component must not be a second ` +
-      "authority on money",
+    `the Flying Dresses booking form imports ${forbidden} — a client component must not decide ` +
+      "whether or how money is taken",
     !fdFormCode.includes(forbidden)
   );
 }
+
+// Every figure on the form is a field of a quote, so there is nothing for a
+// component to get wrong. These patterns are the ways a second answer gets
+// written: each was in the file at some point in this change, and the
+// extras row ("$45 each · $90 for 2") really did multiply before this guard
+// existed.
+for (const arithmetic of [
+  /priceUsd\s*[*+]/,
+  /[*+]\s*extra\.priceUsd/,
+  /\*\s*form\.people/,
+  /form\.people\s*\*/,
+  /amountCents\s*[*+]/,
+  /cents\s*\/\s*100/,
+]) {
+  ok(
+    `the Flying Dresses booking form computes money itself (${arithmetic.source}) instead of reading a quote line`,
+    !arithmetic.test(fdFormCode)
+  );
+}
+// And it must actually be reading one, or the guards above pass on a form
+// that shows no figures at all and the owner's running total is simply gone.
+ok(
+  "the Flying Dresses booking form shows no running total, so the quote is not reaching the customer",
+  fdFormCode.includes("quoteDeposit(") && fdFormCode.includes("quote.lines") && fdFormCode.includes("formatCents(")
+);
 
 // 3. ONE IMPLEMENTATION OF THE BEHAVIOUR. The form is markup over the shared
 //    hook and the shared copy; a form holding its own fetch to /api/bookings

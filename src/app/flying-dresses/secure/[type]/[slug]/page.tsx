@@ -7,6 +7,9 @@ import { HUMAN_CONFIRMS } from "@/lib/booking/wording";
 import { whatsappHref } from "@/content/flyingDresses";
 import { fdMetadata, fdPath } from "../../../_lib/seo";
 import { packageByEyeSlug } from "@/content/flyingDresses";
+import { normaliseSlots } from "@/lib/booking/slots";
+import { normaliseExtras } from "@/lib/booking/extras";
+import { normaliseOutfits } from "@/lib/booking/outfits";
 import { SecureBookingFields } from "../../../_components/SecureBookingFields";
 
 /**
@@ -112,6 +115,25 @@ export default async function FlyingDressesSecurePage({ params }: { params: Prom
   const depositPercent = offer.depositPercent;
   const paymentMode = rail.moneyMode;
 
+  /**
+   * WHAT THE FORM MAY OFFER, READ OFF THE PRODUCT AND NOTHING ELSE.
+   *
+   * Each of these is the same normaliser the booking route runs on the way
+   * in, so the form cannot show a time, an extra or a dress that the server
+   * would then drop. They are cleaners, not sources: a product with no times
+   * typed into the Studio gets no time buttons, and an editor who empties the
+   * list empties the buttons. Nothing here supplies a default, because a
+   * default would be this file inventing a business fact.
+   *
+   * `outfits` is the one that falls back, and it falls back in sanityShape.ts
+   * rather than here: a product that has never had an outfit typed into it
+   * projects the shared Cairo wardrobe, because there is one physical rail of
+   * dresses and all three shoots draw from it. See content/outfitCollection.ts.
+   */
+  const slots = normaliseSlots(product.timeSlots);
+  const extras = normaliseExtras(product.extras);
+  const outfits = normaliseOutfits(product.outfits);
+
   return (
     <div className="fd-section">
       <div className="fd-shell fd-shell-narrow">
@@ -185,6 +207,21 @@ export default async function FlyingDressesSecurePage({ params }: { params: Prom
           productTitle={product.title}
           depositPercent={depositPercent}
           paymentMode={paymentMode}
+          slots={slots}
+          extras={extras}
+          outfits={outfits}
+          // Prices only, and only the fields quoteDeposit reads. The form
+          // shows a live total from this; the booking route re-quotes from
+          // the Sanity document and THAT is the price. CLAUDE.md section 5.
+          quotable={{
+            slug: product.slug,
+            title: product.title,
+            bookable: product.bookable,
+            price: product.price,
+            depositPercent: product.depositPercent,
+            extras,
+          }}
+          sitePercent={settings.defaultDepositPercent}
         />
 
         {/* The other door stays visible the whole way through. Someone who

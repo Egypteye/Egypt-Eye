@@ -45,6 +45,17 @@ import {
 } from "../src/lib/booking/secureResultCopy";
 import { shapeReturnView, missingBookingCopy } from "../src/lib/booking/returnView";
 import { bookingRedirects, bookingReturnOrigin, FLYING_DRESSES_ORIGIN } from "../src/lib/brand/bookingOrigin";
+import {
+  CUSTOM_TIME,
+  cairoToday,
+  markCustomTime,
+  normaliseSlots,
+  slotHasPassed,
+  slotLabelFor,
+  slotMinutes,
+  slotReady,
+  formatBookingDate,
+} from "../src/lib/booking/slots";
 
 const errors: string[] = [];
 const ok = (label: string, condition: boolean) => {
@@ -1703,6 +1714,243 @@ for (const file of [
     `${file} writes its own confirmation heading instead of reading the shared one`,
     text.includes("booking.heading")
   );
+}
+
+// ---------------------------------------------------------------------------
+// N. The time on a booking says whether it is a slot or an ask.
+//
+// THE BUG THIS REPLACES. Both brands' forms used to compute:
+//
+//     slotLabel = choice === OTHER_TIME ? otherTime.trim() : choice
+//
+// so a customer who typed "7:30 AM" because none of the listed times suited
+// them produced a booking whose time field read "7:30 AM" — indistinguishable
+// from a booking that had picked 7:30 AM off the page, which no product
+// offers. The desk cannot confirm what it cannot tell apart.
+//
+// Every assertion below was watched fail against that version.
+// ---------------------------------------------------------------------------
+{
+  const slots = ["6:00 AM", "9:00 AM", "1:00 PM"];
+
+  // A listed slot goes through untouched: it IS what the business offered.
+  ok(
+    "a listed slot is rewritten instead of passed through",
+    slotLabelFor({ slots, choice: "9:00 AM", customTime: "ignored" }) === "9:00 AM"
+  );
+
+  // The one that matters. A typed time must not read like a listed one.
+  const asked = slotLabelFor({ slots, choice: CUSTOM_TIME, customTime: " 7:30 AM " });
+  ok("a time we do not offer is recorded as though we offered it", asked !== "7:30 AM");
+  ok("a requested time does not say it is a request", /request/i.test(asked));
+  ok("a requested time loses the time that was asked for", asked.includes("7:30 AM"));
+  ok("markCustomTime and slotLabelFor disagree", asked === markCustomTime("7:30 AM"));
+
+  // A product listing no times has nothing for a preference to be "other"
+  // than, so the preference is not marked as a request against an empty list.
+  ok(
+    "a free-text preference on a product with no slots is marked as a refused request",
+    slotLabelFor({ slots: [], choice: "", customTime: "sunset" }) === "sunset"
+  );
+
+  // An empty ask produces an empty label, not the suffix on its own.
+  ok(
+    "an unanswered custom time still writes the request suffix",
+    slotLabelFor({ slots, choice: CUSTOM_TIME, customTime: "   " }) === ""
+  );
+
+  // The gate: a product that lists times needs one answered.
+  ok("a product with slots lets an unanswered time through", !slotReady({ slots, choice: "", customTime: "" }));
+  ok(
+    "choosing 'another time' without typing one is accepted",
+    !slotReady({ slots, choice: CUSTOM_TIME, customTime: " " })
+  );
+  ok("a listed slot is refused by the gate", slotReady({ slots, choice: "6:00 AM", customTime: "" }));
+  ok("a product with no slots is blocked by the gate", slotReady({ slots: [], choice: "", customTime: "" }));
+
+  // The live rooftop product really does hold all three times in ONE Studio
+  // row, tab included. A filter passed that through as a single button.
+  ok(
+    "a comma-pasted Studio row is not split into separate times",
+    normaliseSlots(["\t6:00 AM, 9:00 AM, 1:00 PM"]).join("|") === "6:00 AM|9:00 AM|1:00 PM"
+  );
+  ok("normaliseSlots keeps a duplicate time", normaliseSlots(["9:00 AM", "9:00 am"]).length === 1);
+  ok("normaliseSlots trusts a non-array", normaliseSlots("6:00 AM").length === 0);
+  ok("normaliseSlots keeps an empty entry", normaliseSlots(["", "  ", "6:00 AM"]).length === 1);
+}
+
+// ---------------------------------------------------------------------------
+// N+1. NO SLOT IS EVER SHOWN UNAVAILABLE FOR A REASON WE CANNOT NAME.
+//
+// There is no capacity, booking-limit or availability system in this
+// codebase: `timeSlots` is a list of strings and nothing counts against it.
+// So the only honest unavailable state is a time that has already gone in
+// Cairo today. These assertions exist because the tempting next commit is a
+// `disabled` that means "probably busy", which costs a real booking and tells
+// a customer something nobody knows.
+// ---------------------------------------------------------------------------
+{
+  ok("slotMinutes misreads a morning time", slotMinutes("6:00 AM") === 360);
+  ok("slotMinutes misreads an afternoon time", slotMinutes("1:00 PM") === 780);
+  ok("slotMinutes misreads noon", slotMinutes("12:00 PM") === 720);
+  ok("slotMinutes misreads midnight", slotMinutes("12:00 AM") === 0);
+  ok("slotMinutes misreads a 24-hour time", slotMinutes("17:30") === 1050);
+  // The business writes "Sunrise" and "Golden hour" into this field. An
+  // unreadable label must never be hidden, at any hour of the day.
+  ok("slotMinutes invents a time for a worded slot", slotMinutes("Sunrise") === null);
+
+  const now = new Date("2026-12-08T12:00:00Z"); // 14:00 in Cairo
+  ok("cairoToday reads the wrong day", cairoToday(now) === "2026-12-08");
+
+  ok(
+    "a time already past today is still offered",
+    slotHasPassed({ slot: "6:00 AM", dateIso: "2026-12-08", now })
+  );
+  ok(
+    "a time still to come today is hidden",
+    !slotHasPassed({ slot: "6:00 PM", dateIso: "2026-12-08", now })
+  );
+  // The grace window: at 14:00 Cairo the 1:00 PM slot is 30 minutes gone and
+  // is the boundary case, so it is asserted rather than assumed.
+  ok(
+    "the grace window does not expire",
+    slotHasPassed({ slot: "1:00 PM", dateIso: "2026-12-08", now })
+  );
+  ok(
+    "a slot inside the grace window is already withdrawn",
+    !slotHasPassed({ slot: "1:45 PM", dateIso: "2026-12-08", now })
+  );
+  // The three that would each silently cost bookings.
+  ok(
+    "a slot on a FUTURE date is disabled",
+    !slotHasPassed({ slot: "6:00 AM", dateIso: "2026-12-09", now })
+  );
+  ok(
+    "a slot is disabled before a date is even chosen",
+    !slotHasPassed({ slot: "6:00 AM", dateIso: "", now })
+  );
+  ok(
+    "a worded slot is disabled by the clock",
+    !slotHasPassed({ slot: "Sunrise", dateIso: "2026-12-08", now })
+  );
+}
+
+{
+  // The booking summary prints the date back to the customer. Parsing a
+  // date-only string gives midnight UTC, so formatting it in any timezone
+  // west of Greenwich prints the DAY BEFORE the one in the date field — for
+  // every customer in the Americas, on the screen where they check their
+  // booking before paying.
+  ok("a date is printed back as the raw input", formatBookingDate("2027-01-20") === "20 January 2027");
+  ok("the first of a month is printed with a leading zero", formatBookingDate("2027-03-01") === "1 March 2027");
+  ok("an unset date is printed as Invalid Date", formatBookingDate("") === "");
+  ok("a malformed date is printed as Invalid Date", formatBookingDate("not-a-date") === "");
+  ok("an impossible date is accepted", formatBookingDate("2027-13-45") === "");
+}
+
+// ---------------------------------------------------------------------------
+// N+2. Both brands derive the time the same way, and the form sends no money.
+// ---------------------------------------------------------------------------
+{
+  const hook = readFileSync("src/lib/booking/useSecureBooking.ts", "utf8");
+  const dialog = readFileSync("src/components/SecureDateButton.tsx", "utf8");
+  const fdForm = readFileSync("src/app/flying-dresses/_components/SecureBookingFields.tsx", "utf8");
+
+  for (const [file, text] of [
+    ["useSecureBooking.ts", hook],
+    ["SecureDateButton.tsx", dialog],
+  ] as const) {
+    ok(`${file} computes its own slot label instead of using slotLabelFor`, text.includes("slotLabelFor("));
+    ok(`${file} has its own readiness rule for the time`, text.includes("slotReady("));
+  }
+
+  // The request carries WHICH extra and WHICH dress, never what they cost.
+  // A price in the body is a price a crafted request could change.
+  //
+  // Asserted first: that the slice reaches the END of the body. Without this
+  // the loop below reads whatever prefix bodyOf happened to return and finds
+  // nothing wrong in it, which is how it passed on a body containing
+  // amountCents. "extras" is the last field in the object.
+  const requestBody = bodyOf(hook);
+  ok("the request-body slice stops before the end of the body", requestBody.includes("extras:"));
+  ok("the request-body slice stops before the guest fields", requestBody.includes("guestEmail:"));
+  for (const field of ["amountCents", "priceUsd", "totalCents", "bookingTotalCents"]) {
+    ok(
+      `the booking request body carries ${field}, which the server must own`,
+      !new RegExp(`${field}\\s*[:,]`).test(requestBody)
+    );
+  }
+
+  // The honest-availability rule, as text. If a later change wants to say one
+  // of these, it needs a real availability system first — and this guard is
+  // where it should fail until there is one.
+  // withoutComments, because the first version of this guard failed on the
+  // comment at the top of that file EXPLAINING that no slot is ever shown as
+  // booked out. A guard that reads prose about the rule rather than the code
+  // implementing it is the trap CLAUDE.md section 4 describes, pointing the
+  // other way: it must read what a visitor could actually be shown.
+  const fdVisible = withoutComments(fdForm);
+  ok("stripping comments left nothing to check", fdVisible.includes("fd-swatch"));
+  ok(
+    "stripping comments did not remove the explanatory prose",
+    !fdVisible.includes("WHY NO SLOT IS EVER SHOWN")
+  );
+  for (const claim of ["sold out", "fully booked", "booked out", "no longer available"]) {
+    ok(
+      `the Flying Dresses form claims "${claim}", which nothing in this codebase knows`,
+      !fdVisible.toLowerCase().includes(claim)
+    );
+  }
+}
+
+/**
+ * Source with its comments removed, so a guard reads code and not the note
+ * above it. Crude on purpose: a "//" inside a string literal would be cut
+ * too, which costs nothing here because every assertion using this checks for
+ * the ABSENCE of a phrase, and cutting more can only make it pass. The two
+ * assertions beside the call prove the stripping did something and did not
+ * strip everything.
+ */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
+}
+
+/**
+ * The request body literal, found by MATCHING BRACES rather than by hunting
+ * for the first "})," after it.
+ *
+ * The first version did the latter, and the first "})," in that body is
+ * inside `slotLabelFor({ ... })` on its fourth line — so it read three fields
+ * and declared the other nine clean. It passed with `amountCents: 4975`
+ * sitting in the middle of the body, which is the precise failure CLAUDE.md
+ * section 4 is about: a check that passes on the broken code checks nothing.
+ * It was found by breaking the code on purpose and noticing the check did not
+ * care.
+ *
+ * Returning "" rather than a sentinel on failure would make every caller pass
+ * vacuously, so a missing body is itself reported.
+ */
+function bodyOf(hookSource: string): string {
+  const marker = "body: JSON.stringify(";
+  const start = hookSource.indexOf(marker);
+  ok("the booking hook no longer posts a JSON body this guard can read", start !== -1);
+  if (start === -1) return "amountCents:";
+
+  const open = hookSource.indexOf("{", start + marker.length);
+  ok("the booking request body is not an object literal", open !== -1);
+  if (open === -1) return "amountCents:";
+
+  let depth = 0;
+  for (let i = open; i < hookSource.length; i += 1) {
+    const ch = hookSource[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return hookSource.slice(open, i + 1);
+    }
+  }
+  ok("the booking request body has unbalanced braces", false);
+  return "amountCents:";
 }
 
 if (errors.length > 0) {

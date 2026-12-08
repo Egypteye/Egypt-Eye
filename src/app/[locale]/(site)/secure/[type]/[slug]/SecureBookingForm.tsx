@@ -109,8 +109,11 @@ export function SecureBookingForm({
         <Field label="Time of day" hint="Sunrise, morning, sunset — if you have a preference.">
           <input
             type="text"
-            value={form.slotLabel}
-            onChange={(e) => set("slotLabel", e.target.value)}
+            // customTime, not a slot: this page lists no times, so the field
+            // is the free-text preference it always was. slotLabelFor sends
+            // it through unmarked when there are no slots to be other than.
+            value={form.customTime}
+            onChange={(e) => set("customTime", e.target.value)}
             maxLength={120}
             className={inputClass}
           />
