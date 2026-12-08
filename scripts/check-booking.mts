@@ -1505,40 +1505,126 @@ for (const copy of everyResult) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// EVERY VALUE THE ROUTE CAN SEND MUST BE HANDLED BY THE HOOK.
+//
+// THIS IS THE ASSERTION THAT WOULD HAVE CAUGHT THE WORST BUG IN THIS FILE'S
+// HISTORY, and it did not exist until after that bug reached a customer.
+//
+// /api/bookings answers with a `next` field. The form's hook branches on it.
+// Nothing tied the two together, so the form could branch on a value the
+// route never sends while silently missing the one it does — and that is
+// exactly what happened. The hook handled "payDeposit", which the route has
+// never returned, and had no case for "payPal", which is the SUCCESS answer.
+// Every successful booking fell through the final else and told the customer
+// "your request is with our team. Nothing has been charged", on a booking
+// where a real PayPal order had just been created.
+//
+// It reached production on Egypt Eye's /secure page, went unnoticed because
+// the dialog on the product pages handles payPal correctly and is the path
+// almost everyone uses, and was then copied into Flying Dresses. Found on
+// 7 December 2026 by the owner's first live test: EE-09A7C71C, PayPal order
+// 108160489P543715A, $49.75, no way to pay.
+//
+// So the route's own literals are read out of its source and every one of
+// them must appear in the hook. Adding a `next` value to the route now fails
+// this until the hook handles it.
+//
+// Proven by adding `next: "somethingNew" as const` to the route (red) and by
+// deleting the payPal branch from the hook (red).
+// ---------------------------------------------------------------------------
+{
+  const routeSource = await readFile("src/app/api/bookings/route.ts", "utf8");
+  const hookSource = await readFile("src/lib/booking/useSecureBooking.ts", "utf8");
+  const sent = [...routeSource.matchAll(/next: "([a-zA-Z]+)" as const/g)].map((m) => m[1]!);
+  ok("the bookings route sends no next value at all, so this guard reads nothing", sent.length >= 3);
+  for (const value of [...new Set(sent)]) {
+    ok(
+      `/api/bookings can answer next:"${value}" and lib/booking/useSecureBooking.ts does not handle it, ` +
+        "so that answer falls through to \"nothing has been charged\"",
+      hookSource.includes(`data.next === "${value}"`) || value === "awaitingTeam"
+    );
+  }
+  // awaitingTeam is the else, so it is exempt above — but only because it IS
+  // the else. If the fallback ever stops being awaitingTeam this is wrong.
+  ok(
+    "the hook's fallback is no longer the awaiting-team result, so an unknown answer now means something else",
+    /else \{\s*setResult\(\{ kind: "awaitingTeam"/.test(hookSource)
+  );
+  // And nothing may branch on a value the route cannot send. A dead branch is
+  // what disguised the missing one.
+  for (const dead of ["payDeposit"]) {
+    ok(
+      `the hook still branches on next:"${dead}", which /api/bookings never sends — a branch for an ` +
+        "answer that cannot arrive is what made the page look like it handled success",
+      !hookSource.includes(`"${dead}"`)
+    );
+  }
+}
+
 // EVERY RESULT THAT WANTS MONEY MUST OFFER SOMEWHERE TO PAY.
 //
-// The bug this replaces: Egypt Eye's form branched on the result in markup, so
-// a "payLink" result rendered "your request is with our team" and no link at
-// all. The link was in state and never shown. Dormant only because no product
-// in the Studio carries a paypalLink.
-const paying = [
-  resultCopy(
-    { kind: "payDeposit", reference: "EE-1", approvalUrl: "https://paypal.test/a" },
-    { productTitle: "a shoot", depositPercent: 25 }
-  ),
-  resultCopy(
-    { kind: "payLink", reference: "EE-1", paymentLink: "https://paypal.test/b", amountUsd: 50 },
-    { productTitle: "a shoot", depositPercent: 25 }
-  ),
-];
+// "Somewhere" is not the same thing for both. payLink hands over a URL, so it
+// needs an action. payPal mounts PayPal's own buttons under the copy, so it
+// must NOT have an action: a button of ours beside PayPal's would be a second
+// thing to press that does nothing.
+const payLink = resultCopy(
+  { kind: "payLink", reference: "EE-1", paymentLink: "https://paypal.test/b", amountUsd: 50 },
+  { productTitle: "a shoot" }
+);
+const payPal = resultCopy(
+  {
+    kind: "payPal",
+    reference: "EE-1",
+    orderId: "ORDER1",
+    clientId: "CLIENT1",
+    amountUsd: 50,
+    moneyMode: "paid",
+    sandbox: false,
+  },
+  { productTitle: "a shoot" }
+);
 ok(
   "the paying-result list no longer covers every paying kind",
-  paying.length === PAYING_RESULT_KINDS.length
+  PAYING_RESULT_KINDS.length === 2 &&
+    PAYING_RESULT_KINDS.includes("payPal") &&
+    PAYING_RESULT_KINDS.includes("payLink")
 );
-for (const copy of paying) {
-  ok(
-    `a result that needs paying offers no link to pay: ${copy.heading}`,
-    copy.action !== undefined && copy.action.href.startsWith("https://")
-  );
-  ok(
-    `a paying result's button has no label: ${copy.heading}`,
-    (copy.action?.label ?? "").length > 0
-  );
-}
+ok(
+  "the payment-link result offers no link to pay",
+  payLink.action !== undefined && payLink.action.href.startsWith("https://")
+);
+ok("the payment-link result's button has no label", (payLink.action?.label ?? "").length > 0);
+ok(
+  "the PayPal result carries an action link beside PayPal's own buttons, which is a second thing to " +
+    "press that does nothing",
+  payPal.action === undefined
+);
+ok(
+  "the PayPal result does not say what the deposit is, so the amount is only inside PayPal's button",
+  payPal.body.some((line) => line.includes("50"))
+);
+// A sandbox payment must say so, or a test is indistinguishable from a real one.
+const sandboxCopy = resultCopy(
+  {
+    kind: "payPal",
+    reference: "EE-1",
+    orderId: "ORDER1",
+    clientId: "CLIENT1",
+    amountUsd: 50,
+    moneyMode: "paid",
+    sandbox: true,
+  },
+  { productTitle: "a shoot" }
+);
+ok(
+  "a sandbox PayPal result reads exactly like a live one, so a test payment can be mistaken for a real one",
+  sandboxCopy.body.some((line) => /TEST/i.test(line)) && !payPal.body.some((line) => /TEST/i.test(line))
+);
 // And the one that is NOT a payment must not grow a button.
 ok(
   "the awaiting-team result offers a button, which implies a payment that is not happening",
-  resultCopy({ kind: "awaitingTeam", reference: "EE-1" }, { productTitle: "a shoot", depositPercent: 25 })
+  resultCopy({ kind: "awaitingTeam", reference: "EE-1" }, { productTitle: "a shoot" })
     .action === undefined
 );
 

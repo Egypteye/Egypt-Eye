@@ -4,6 +4,7 @@ import type { PaymentMode } from "@/lib/booking/wording";
 import { PhoneField } from "@/components/PhoneField";
 import { useSecureBooking } from "@/lib/booking/useSecureBooking";
 import { resultCopy } from "@/lib/booking/secureResultCopy";
+import { PayPalDepositButtons } from "@/components/PayPalDepositButtons";
 
 // The form. Four questions, which is the whole point of this path existing.
 //
@@ -43,13 +44,11 @@ export function SecureBookingForm({
   depositPercent,
   paymentMode,
 }: Props) {
-  const { form, set, submitting, error, setPhoneProblem, result, ready, submit } = useSecureBooking({
-    productType,
-    productSlug,
-  });
+  const { form, set, submitting, error, setPhoneProblem, result, settled, markSettled, ready, submit } =
+    useSecureBooking({ productType, productSlug });
 
   if (result) {
-    const copy = resultCopy(result, { productTitle, depositPercent });
+    const copy = resultCopy(result, { productTitle });
 
     return (
       <div className="mt-8 rounded-2xl border border-gold/30 bg-sand/40 p-6">
@@ -67,6 +66,29 @@ export function SecureBookingForm({
             {copy.action.label}
           </a>
         )}
+
+        {/* PAYPAL'S OWN BUTTONS, which is what the success case always needed
+            and never had. The route answers next:"payPal" with an order id and
+            a client id; this page used to drop that on the floor and print
+            "your request is with our team. Nothing has been charged" over a
+            live order. See the note on SecureBookingResult. */}
+        {result.kind === "payPal" &&
+          (settled ? (
+            // The server's own words about the payment, not ours.
+            <p className="mt-5 text-sm leading-relaxed text-ink-soft" aria-live="polite">
+              {settled.message}
+            </p>
+          ) : (
+            <div className="mt-5">
+              <PayPalDepositButtons
+                orderId={result.orderId}
+                clientId={result.clientId}
+                reference={result.reference}
+                amountUsd={result.amountUsd}
+                onSettled={markSettled}
+              />
+            </div>
+          ))}
         <p className="mt-4 text-xs text-ink-soft">{copy.footnote}</p>
       </div>
     );

@@ -3,6 +3,7 @@
 import { PhoneField } from "@/components/PhoneField";
 import { useSecureBooking } from "@/lib/booking/useSecureBooking";
 import { resultCopy } from "@/lib/booking/secureResultCopy";
+import { PayPalDepositButtons } from "@/components/PayPalDepositButtons";
 import type { PaymentMode } from "@/lib/booking/wording";
 import { urgentCall, whatsappHref } from "@/content/flyingDresses";
 
@@ -61,11 +62,22 @@ export function SecureBookingFields({
   depositPercent,
   paymentMode,
 }: Props) {
-  const { form, set, submitting, error, phoneProblem, setPhoneProblem, result, ready, submit } =
-    useSecureBooking({ productType, productSlug });
+  const {
+    form,
+    set,
+    submitting,
+    error,
+    phoneProblem,
+    setPhoneProblem,
+    result,
+    settled,
+    markSettled,
+    ready,
+    submit,
+  } = useSecureBooking({ productType, productSlug });
 
   if (result) {
-    const copy = resultCopy(result, { productTitle, depositPercent });
+    const copy = resultCopy(result, { productTitle });
     return (
       <div className="fd-form-status" role="status">
         <p className="fd-display fd-h4" style={{ margin: "0 0 0.5rem" }}>
@@ -80,6 +92,34 @@ export function SecureBookingFields({
           <a className="fd-btn" href={copy.action.href}>
             {copy.action.label}
           </a>
+        ) : null}
+
+        {/* PayPal's own buttons. The component is shared with Egypt Eye and
+            only its furniture is restyled: the buttons themselves are an
+            iframe PayPal controls, so there is nothing of this brand's to
+            apply to them. Forking it to restyle three status messages would
+            fork the code that talks to a payment SDK. */}
+        {result.kind === "payPal" ? (
+          settled ? (
+            <p style={{ margin: "1.25rem 0 0" }} aria-live="polite">
+              {settled.message}
+            </p>
+          ) : (
+            <div style={{ marginTop: "1.25rem" }}>
+              <PayPalDepositButtons
+                orderId={result.orderId}
+                clientId={result.clientId}
+                reference={result.reference}
+                amountUsd={result.amountUsd}
+                onSettled={markSettled}
+                noticeClassName="fd-note"
+                noticeTitleClassName="fd-display fd-h4"
+                mutedClassName="fd-muted"
+                buttonClassName="fd-btn fd-btn-block"
+                errorClassName="fd-error"
+              />
+            </div>
+          )
         ) : null}
         <p className="fd-muted" style={{ margin: "0.75rem 0 0", fontSize: "var(--fd-step--1)" }}>
           {copy.footnote}

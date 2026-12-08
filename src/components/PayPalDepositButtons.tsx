@@ -88,6 +88,28 @@ function loadSdk(clientId: string, intentCurrency: string): Promise<PayPalButton
   });
 }
 
+/**
+ * THE CHROME IS INJECTABLE, THE BEHAVIOUR IS NOT.
+ *
+ * This component mounts PayPal's own buttons, which PayPal styles inside its
+ * iframe and nothing here can or should touch. What IS ours is the furniture
+ * round them: the "loading", "could not load" and error states.
+ *
+ * Those were Tailwind utilities, which resolve to nothing under the Flying
+ * Dresses layout — the same problem that kept that brand's checkout on
+ * another domain for a month. Rather than fork a component that talks to a
+ * payment SDK, the class names are props with the Egypt Eye values as
+ * defaults, exactly as PhoneField already does. Egypt Eye passes nothing and
+ * is unchanged; Flying Dresses passes its own `fd-` classes.
+ */
+type Chrome = {
+  noticeClassName?: string;
+  noticeTitleClassName?: string;
+  mutedClassName?: string;
+  buttonClassName?: string;
+  errorClassName?: string;
+};
+
 export function PayPalDepositButtons({
   orderId,
   clientId,
@@ -96,7 +118,12 @@ export function PayPalDepositButtons({
   onSettled,
   onDeadEnd,
   fallbackUrl,
-}: Props) {
+  noticeClassName = "rounded-2xl border border-gold/30 bg-sand/40 p-4 text-sm leading-relaxed text-ink-soft",
+  noticeTitleClassName = "font-semibold text-ink",
+  mutedClassName = "py-6 text-center text-sm text-ink-soft",
+  buttonClassName = "mt-3 block w-full rounded-full bg-gold px-6 py-3 text-center text-sm font-semibold text-ink transition hover:bg-gold-light",
+  errorClassName = "mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800",
+}: Props & Chrome) {
   const container = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "working" | "failed">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -204,8 +231,8 @@ export function PayPalDepositButtons({
         // The SDK can be blocked by an extension, a corporate network or an
         // offline moment. The booking is already saved either way, so this
         // offers the way through rather than a dead end.
-        <div className="rounded-2xl border border-gold/30 bg-sand/40 p-4 text-sm leading-relaxed text-ink-soft">
-          <p className="font-semibold text-ink">PayPal could not load here</p>
+        <div className={noticeClassName}>
+          <p className={noticeTitleClassName}>PayPal could not load here</p>
           <p className="mt-1.5">
             Your booking is saved as <strong className="font-mono text-ink">{reference}</strong> — nothing is lost.
           </p>
@@ -214,7 +241,7 @@ export function PayPalDepositButtons({
               href={fallbackUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 block w-full rounded-full bg-gold px-6 py-3 text-center text-sm font-semibold text-ink transition hover:bg-gold-light"
+              className={buttonClassName}
             >
               Open PayPal to pay ${amountUsd}
             </a>
@@ -223,7 +250,7 @@ export function PayPalDepositButtons({
       ) : (
         <>
           {status === "loading" && (
-            <p className="py-6 text-center text-sm text-ink-soft">Loading PayPal…</p>
+            <p className={mutedClassName}>Loading PayPal…</p>
           )}
           <div ref={container} className={status === "loading" ? "hidden" : ""} />
           {status === "working" && (
@@ -235,7 +262,7 @@ export function PayPalDepositButtons({
       )}
 
       {error && (
-        <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className={errorClassName}>
           <p>{error}</p>
           {onDeadEnd && (
             <p className="mt-1.5 text-xs">

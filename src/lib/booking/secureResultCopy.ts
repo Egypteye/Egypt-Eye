@@ -19,7 +19,7 @@
  * rather than a paraphrase of them. CLAUDE.md section 6.
  */
 
-import { claimsConfirmation } from "./wording";
+import { claimsConfirmation, type PaymentMode } from "./wording";
 import type { SecureBookingResult } from "./useSecureBooking";
 
 export type SecureResultCopy = {
@@ -31,22 +31,38 @@ export type SecureResultCopy = {
   footnote: string;
 };
 
-export function payDepositCopy({
+/**
+ * The success screen: an order exists and PayPal's buttons go under this copy.
+ *
+ * There is no `action` here on purpose. The customer does not follow a link —
+ * PayPal's own buttons are mounted by the form, and an "Instant Booking"
+ * button of ours beside them would be a second thing to press that does
+ * nothing. The wording follows moneyMode because that is what decides whether
+ * the money moves on approval or is only held.
+ */
+export function payPalCopy({
   reference,
-  approvalUrl,
-  depositPercent,
+  amountUsd,
+  moneyMode,
+  sandbox,
 }: {
   reference: string;
-  approvalUrl: string;
-  depositPercent: number;
+  amountUsd: number;
+  moneyMode: PaymentMode;
+  sandbox: boolean;
 }): SecureResultCopy {
+  const held = moneyMode === "hold";
   return {
     heading: "One step left",
     body: [
-      `Your request is saved as ${reference}. To hold your date, approve the ${depositPercent}% deposit. ` +
-        "It is a hold, and nothing is charged until our team confirms your date.",
+      `Your request is saved as ${reference}. To hold your date, pay the deposit of ${amountUsd} US dollars below.`,
+      held
+        ? "It is a hold, not a charge. We only take it once your date is confirmed, and if we cannot confirm it the hold is released and you are not charged at all."
+        : "It is credited toward your final price, and if we cannot offer the date you asked for we refund it in full.",
+      ...(sandbox
+        ? ["This is a TEST payment. No real money will move."]
+        : []),
     ],
-    action: { label: "Instant Booking", href: approvalUrl },
     footnote: footnote(reference),
   };
 }
@@ -113,14 +129,15 @@ export function awaitingTeamCopy({
  */
 export function resultCopy(
   result: SecureBookingResult,
-  { productTitle, depositPercent }: { productTitle: string; depositPercent: number }
+  { productTitle }: { productTitle: string }
 ): SecureResultCopy {
   switch (result.kind) {
-    case "payDeposit":
-      return payDepositCopy({
+    case "payPal":
+      return payPalCopy({
         reference: result.reference,
-        approvalUrl: result.approvalUrl,
-        depositPercent,
+        amountUsd: result.amountUsd,
+        moneyMode: result.moneyMode,
+        sandbox: result.sandbox,
       });
     case "payLink":
       return payLinkCopy({
@@ -148,7 +165,7 @@ export function resultCopy(
  * produces a screen with a link on it — which is the assertion the bug above
  * would have failed.
  */
-export const PAYING_RESULT_KINDS: SecureBookingResult["kind"][] = ["payDeposit", "payLink"];
+export const PAYING_RESULT_KINDS: SecureBookingResult["kind"][] = ["payPal", "payLink"];
 
 function footnote(reference: string): string {
   return `We have emailed you a copy. Quote ${reference} if you reply.`;
@@ -164,7 +181,8 @@ function footnote(reference: string): string {
  */
 export function allResultCopy(): SecureResultCopy[] {
   return [
-    payDepositCopy({ reference: "EE-TEST", approvalUrl: "https://example.com", depositPercent: 30 }),
+    payPalCopy({ reference: "EE-TEST", amountUsd: 50, moneyMode: "paid", sandbox: false }),
+    payPalCopy({ reference: "EE-TEST", amountUsd: 50, moneyMode: "hold", sandbox: true }),
     payLinkCopy({ reference: "EE-TEST", paymentLink: "https://example.com", amountUsd: 100 }),
     awaitingTeamCopy({ reference: "EE-TEST", productTitle: "a photoshoot" }),
     awaitingTeamCopy({ reference: "EE-TEST", productTitle: "a photoshoot", notice: "Our team will be in touch." }),
