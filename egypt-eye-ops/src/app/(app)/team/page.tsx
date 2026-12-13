@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Card, Field, Flash, PageHeader, SelectField, buttonClass, buttonQuietClass } from "@/components/ui";
+import { requireStaff } from "@/lib/auth";
+import { ROLES, ROLE_LABELS, canManageTeam } from "@/lib/roles";
+import { addStaffAction, setStaffAction } from "./actions";
+
+export const metadata: Metadata = { title: "Team" };
+
+type StaffRow = { user_id: string; email: string; name: string | null; role: (typeof ROLES)[number]; active: boolean };
+
+const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
+
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const { supabase, staff } = await requireStaff();
+  if (!canManageTeam(staff.role)) redirect("/");
+  const { ok, error } = await searchParams;
+
+  const { data, error: loadError } = await supabase.from("ee_staff").select("user_id, email, name, role, active").order("name");
+  if (loadError) throw new Error(`Could not load the team: ${loadError.message}`);
+  const rows = (data ?? []) as StaffRow[];
+
+  return (
+    <>
+      <PageHeader title="Team" subtitle="Who can sign in, and what they can do" />
+      <Flash error={error} ok={ok} />
+
+      <div className="mb-4 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-ink-soft">
+        <p>
+          <strong>Admin</strong>: everything, including this page. <strong>Reservations</strong>: clients, bookings, prices and days.{" "}
+          <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. Nobody can delete a client or booking.
+        </p>
+      </div>
+
+      <Card title={`People (${rows.length})`}>
+        <ul className="space-y-3">
+          {rows.map((p) => (
+            <li key={p.user_id} className="rounded-lg border border-black/10 px-3 py-3">
+              <form action={setStaffAction.bind(null, p.user_id)} className="flex flex-wrap items-end gap-3">
+                <div className="min-w-48 flex-1">
+                  <p className="font-semibold text-ink">
+                    {p.name ?? p.email}
+                    {p.user_id === staff.userId ? <span className="ml-2 text-xs font-normal text-ink-soft">(you)</span> : null}
+                  </p>
+                  <p className="text-xs text-ink-soft">{p.email}</p>
+                </div>
+                <SelectField label="Role" name="role" options={ROLE_OPTIONS} defaultValue={p.role} />
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" name="active" defaultChecked={p.active} className="size-5" />
+                  Can sign in
+                </label>
+                <button type="submit" className={buttonQuietClass}>
+                  Save
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card title="Add a team member" className="mt-4">
+        <p className="mb-3 text-sm text-ink-soft">
+          First create their login in Supabase (<em>Authentication → Users → Add user</em>, tick &ldquo;Auto confirm&rdquo;), then add their email here to give them a role.
+        </p>
+        <form action={addStaffAction} className="grid gap-3 sm:grid-cols-4 sm:items-end">
+          <Field label="Email" name="email" type="email" required autoComplete="off" />
+          <Field label="Name" name="name" autoComplete="off" />
+          <SelectField label="Role" name="role" options={ROLE_OPTIONS} defaultValue="operations" />
+          <button type="submit" className={buttonClass}>
+            Add
+          </button>
+        </form>
+      </Card>
+    </>
+  );
+}

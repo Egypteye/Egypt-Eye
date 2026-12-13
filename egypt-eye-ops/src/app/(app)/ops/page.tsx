@@ -1,0 +1,144 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DayForm } from "@/components/DayForm";
+import { Empty, Flash, PageHeader, StatusBadge, buttonClass, buttonQuietClass } from "@/components/ui";
+import { requireStaff } from "@/lib/auth";
+import { addDays, formatDate, formatTime, isIsoDate, todayInCairo } from "@/lib/dates";
+import { formatUsd } from "@/lib/money";
+import { getOpsDay, nameSuggestions } from "@/lib/queries";
+import { canEditDays, canEditOps } from "@/lib/roles";
+import { setStatusAction } from "../bookings/actions";
+
+export const metadata: Metadata = { title: "Today" };
+
+export default async function OpsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string; ok?: string; error?: string }>;
+}) {
+  const { supabase, staff } = await requireStaff();
+  const { date: rawDate, ok, error } = await searchParams;
+  const today = todayInCairo();
+  const date = isIsoDate(rawDate) ? rawDate : today;
+  const [rows, names] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase)]);
+  const guests = rows.reduce((n, r) => n + r.booking.guests, 0);
+  const here = `/ops?date=${date}`;
+  const editOps = canEditOps(staff.role);
+
+  return (
+    <>
+      <PageHeader
+        title={date === today ? "Today" : formatDate(date)}
+        subtitle={`${date === today ? `${formatDate(date)} · ` : ""}${rows.length} ${rows.length === 1 ? "service" : "services"} · ${guests} ${guests === 1 ? "guest" : "guests"}`}
+      >
+        <Link href={`/ops?date=${addDays(date, -1)}`} className={buttonQuietClass} aria-label="Previous day">
+          ←
+        </Link>
+        {date !== today ? (
+          <Link href="/ops" className={buttonQuietClass}>
+            Today
+          </Link>
+        ) : null}
+        <Link href={`/ops?date=${addDays(date, 1)}`} className={buttonQuietClass} aria-label="Next day">
+          →
+        </Link>
+        <form className="flex gap-2">
+          <input type="date" name="date" defaultValue={date} aria-label="Jump to date" className="min-h-11 rounded-lg border border-black/20 bg-white px-2 text-sm" />
+          <button type="submit" className={buttonClass}>
+            Go
+          </button>
+        </form>
+      </PageHeader>
+      <Flash error={error} ok={ok} />
+      <p className="mb-4 text-xs text-ink-soft">Shows confirmed bookings only. A booking with no deposit yet stays out of this list until it is marked Confirmed.</p>
+
+      {rows.length === 0 ? (
+        <Empty>Nothing scheduled for this day.</Empty>
+      ) : (
+        <ul className="space-y-4">
+          {rows.map((r) => {
+            const time = formatTime(r.pickup_time);
+            const needsWork = !r.assigned_to?.trim() || !time;
+            return (
+              <li key={r.id} className={`rounded-xl border bg-white shadow-sm ${needsWork && r.booking.status === "confirmed" ? "border-gold-dark" : "border-black/10"}`}>
+                <div className="px-4 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className={`text-2xl font-bold tabular ${time ? "text-ink" : "text-gold-dark"}`}>{time ?? "Time TBC"}</p>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={r.booking.status} />
+                      <Link href={`/bookings/${r.booking.ref}`} className="text-sm font-bold text-gold-dark underline">
+                        {r.booking.ref}
+                      </Link>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-lg font-semibold text-ink">
+                    {r.client.name}
+                    <span className="ml-2 text-sm font-normal text-ink-soft">
+                      {r.booking.guests} {r.booking.guests === 1 ? "guest" : "guests"}
+                      {r.booking.service_type ? ` · ${r.booking.service_type}` : ""}
+                    </span>
+                  </p>
+                  {r.client.phone ? (
+                    <a href={`tel:${r.client.phone.replace(/[^\d+]/g, "")}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-dark underline tabular">
+                      {r.client.phone}
+                    </a>
+                  ) : null}
+
+                  <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    <Row label="Pickup" value={r.pickup_location} />
+                    <Row label="Where" value={r.location} />
+                    <Row label="Assigned" value={r.assigned_to} missing="Nobody yet" />
+                    <Row label="Driver" value={r.driver} />
+                    <Row label="Guide" value={r.guide} />
+                    {r.booking.balance_cents > 0 ? <Row label="To collect" value={formatUsd(r.booking.balance_cents)} /> : null}
+                  </dl>
+                  {r.itinerary ? <p className="mt-2 whitespace-pre-line text-sm text-ink">{r.itinerary}</p> : null}
+                  {r.notes ? <p className="mt-2 whitespace-pre-line rounded-lg bg-black/5 px-3 py-2 text-sm">{r.notes}</p> : null}
+                  {r.client.special_requests ? (
+                    <p className="mt-2 rounded-lg bg-gold/15 px-3 py-2 text-sm">
+                      <strong>Special requests:</strong> {r.client.special_requests}
+                    </p>
+                  ) : null}
+                  {r.booking.ops_notes ? (
+                    <p className="mt-2 whitespace-pre-line rounded-lg bg-nile/10 px-3 py-2 text-sm">
+                      <strong>Crew notes:</strong> {r.booking.ops_notes}
+                    </p>
+                  ) : null}
+                  {r.booking.notes ? <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{r.booking.notes}</p> : null}
+                </div>
+
+                {editOps ? (
+                  <details className="border-t border-black/5">
+                    <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-gold-dark">Edit this day</summary>
+                    <div className="px-4 pb-4">
+                      <DayForm bookingRef={r.booking.ref} day={r} names={names} returnTo={here} canEdit canEditDate={canEditDays(staff.role)} />
+                    </div>
+                  </details>
+                ) : null}
+                {editOps && r.booking.status === "confirmed" ? (
+                  <form action={setStatusAction.bind(null, r.booking.ref)} className="border-t border-black/5 px-4 py-3">
+                    <input type="hidden" name="status" value="completed" />
+                    <input type="hidden" name="returnTo" value={here} />
+                    <button type="submit" className={buttonQuietClass}>
+                      Mark whole booking completed
+                    </button>
+                  </form>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Row({ label, value, missing }: { label: string; value: string | null | undefined; missing?: string }) {
+  if (!value && !missing) return null;
+  return (
+    <div className="flex gap-2">
+      <dt className="w-20 shrink-0 text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
+      <dd className={value ? "text-ink" : "font-semibold text-gold-dark"}>{value ?? missing}</dd>
+    </div>
+  );
+}

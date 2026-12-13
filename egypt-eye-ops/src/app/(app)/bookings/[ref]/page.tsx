@@ -1,0 +1,222 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DayForm } from "@/components/DayForm";
+import {
+  Card,
+  Field,
+  Flash,
+  PageHeader,
+  ReadOnlyNote,
+  StatusBadge,
+  TextArea,
+  buttonClass,
+  buttonDangerClass,
+  buttonQuietClass,
+  inputClass,
+} from "@/components/ui";
+import { requireStaff } from "@/lib/auth";
+import { formatDate, formatTime } from "@/lib/dates";
+import { formatUsd, usdInputValue } from "@/lib/money";
+import { BOOKING_STATUSES, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
+import { getBookingByRef, nameSuggestions } from "@/lib/queries";
+import { canEditBookings, canEditDays, canEditOps } from "@/lib/roles";
+import {
+  addDayAction,
+  removeDayAction,
+  setStatusAction,
+  updateBookingAction,
+  updateOpsNotesAction,
+} from "../actions";
+
+export const metadata: Metadata = { title: "Booking" };
+
+export default async function BookingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ref: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const { supabase, staff } = await requireStaff();
+  const { ref } = await params;
+  const { ok, error } = await searchParams;
+
+  const found = await getBookingByRef(supabase, ref);
+  if (!found) notFound();
+  const { booking, client, days } = found;
+  const names = await nameSuggestions(supabase);
+
+  const editBooking = canEditBookings(staff.role);
+  const editOps = canEditOps(staff.role);
+  const editDays = canEditDays(staff.role);
+  const here = `/bookings/${booking.ref}`;
+  const cancelled = booking.status === "cancelled";
+
+  return (
+    <>
+      <PageHeader title={booking.ref} subtitle={`${booking.service_type ?? "Booking"} · ${booking.guests} ${booking.guests === 1 ? "guest" : "guests"}`}>
+        <StatusBadge status={booking.status} />
+        <Link href="/bookings" className="text-sm font-semibold text-gold-dark underline">
+          ← All bookings
+        </Link>
+      </PageHeader>
+      <Flash error={error} ok={ok} />
+
+      {cancelled ? (
+        <p className="mb-4 rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
+          <strong>Cancelled.</strong> {booking.cancellation_reason}
+        </p>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="space-y-4 lg:col-span-3">
+          <Card title="Client">
+            <p className="text-lg font-semibold text-ink">
+              <Link href={`/clients/${client.id}`} className="underline decoration-gold-dark/50 hover:decoration-gold-dark">
+                {client.name}
+              </Link>
+            </p>
+            {client.phone ? (
+              <p className="text-sm">
+                <a href={`tel:${client.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-gold-dark underline tabular">
+                  {client.phone}
+                </a>
+              </p>
+            ) : (
+              <p className="text-sm text-ink-soft">No phone saved.</p>
+            )}
+            {client.email ? <p className="text-sm text-ink-soft">{client.email}</p> : null}
+            {client.special_requests ? (
+              <p className="mt-3 rounded-lg bg-gold/15 px-3 py-2 text-sm text-ink">
+                <strong>Special requests:</strong> {client.special_requests}
+              </p>
+            ) : null}
+            {client.preferences ? (
+              <p className="mt-2 text-sm text-ink-soft">
+                <strong>Preferences:</strong> {client.preferences}
+              </p>
+            ) : null}
+          </Card>
+
+          <Card title={`Days (${days.length})`}>
+            <ul className="space-y-3">
+              {days.map((d) => (
+                <li key={d.id} className="rounded-lg border border-black/10">
+                  <details open={days.length === 1}>
+                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2">
+                      <span className="font-semibold text-ink">{formatDate(d.service_date)}</span>
+                      <span className="text-sm text-ink-soft">
+                        {formatTime(d.pickup_time) ?? "Time TBC"} · {d.assigned_to ?? "Unassigned"}
+                      </span>
+                    </summary>
+                    <div className="space-y-3 border-t border-black/5 px-3 py-3">
+                      <DayForm bookingRef={booking.ref} day={d} names={names} returnTo={here} canEdit={editOps} canEditDate={editDays} />
+                      {editDays && days.length > 1 ? (
+                        <form action={removeDayAction.bind(null, booking.ref, d.id)}>
+                          <button type="submit" className={buttonDangerClass}>
+                            Remove this day
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+            {editDays ? (
+              <form action={addDayAction.bind(null, booking.ref, booking.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-black/5 pt-4">
+                <Field label="Add another day" name="service_date" type="date" required className="w-44" />
+                <Field label="Where" name="location" className="w-52" autoComplete="off" />
+                <button type="submit" className={buttonQuietClass}>
+                  Add day
+                </button>
+              </form>
+            ) : null}
+          </Card>
+        </div>
+
+        <div className="space-y-4 lg:col-span-2">
+          <Card title="Status">
+            <p className="mb-3 text-sm text-ink-soft">{STATUS_HINTS[booking.status]}</p>
+            {staff.role === "operations" ? (
+              booking.status === "confirmed" ? (
+                <form action={setStatusAction.bind(null, booking.ref)}>
+                  <input type="hidden" name="status" value="completed" />
+                  <button type="submit" className={buttonClass}>
+                    Mark completed
+                  </button>
+                </form>
+              ) : booking.status === "completed" ? (
+                <form action={setStatusAction.bind(null, booking.ref)}>
+                  <input type="hidden" name="status" value="confirmed" />
+                  <button type="submit" className={buttonQuietClass}>
+                    Re-open as confirmed
+                  </button>
+                </form>
+              ) : (
+                <ReadOnlyNote>Only reservations can change this status.</ReadOnlyNote>
+              )
+            ) : (
+              <form action={setStatusAction.bind(null, booking.ref)} className="space-y-3">
+                <label className="block">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">Change status to</span>
+                  <select name="status" defaultValue={booking.status} className={inputClass}>
+                    {BOOKING_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Field label="Reason (required to cancel)" name="reason" autoComplete="off" />
+                <button type="submit" className={buttonClass}>
+                  Update status
+                </button>
+              </form>
+            )}
+          </Card>
+
+          <Card title="Money & details">
+            <form action={updateBookingAction.bind(null, booking.ref)} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Service" name="service_type" defaultValue={booking.service_type} disabled={!editBooking} autoComplete="off" />
+                <Field label="Guests" name="guests" type="number" inputMode="numeric" min={1} step={1} defaultValue={booking.guests} disabled={!editBooking} required />
+                <Field label="Total (USD)" name="total" inputMode="decimal" defaultValue={usdInputValue(booking.total_cents)} disabled={!editBooking} />
+                <Field label="Deposit (USD)" name="deposit" inputMode="decimal" defaultValue={usdInputValue(booking.deposit_cents)} disabled={!editBooking} />
+              </div>
+              <p className="text-sm">
+                Balance still to collect: <strong className="tabular">{formatUsd(booking.balance_cents)}</strong>
+              </p>
+              <Field label="Itinerary link" name="itinerary_url" type="url" inputMode="url" defaultValue={booking.itinerary_url} disabled={!editBooking} />
+              {booking.itinerary_url ? (
+                <a href={booking.itinerary_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-gold-dark underline">
+                  Open the itinerary ↗
+                </a>
+              ) : null}
+              <TextArea label="Booking notes" name="notes" defaultValue={booking.notes} disabled={!editBooking} />
+              {editBooking ? (
+                <button type="submit" className={buttonClass}>
+                  Save details
+                </button>
+              ) : (
+                <ReadOnlyNote>Only reservations and admins can change details and money.</ReadOnlyNote>
+              )}
+            </form>
+          </Card>
+
+          <Card title="Operations notes">
+            <form action={updateOpsNotesAction.bind(null, booking.ref)} className="space-y-3">
+              <TextArea label="For the crew" name="ops_notes" defaultValue={booking.ops_notes} disabled={!editOps} rows={4} hint="Seen on the Today view." />
+              {editOps ? (
+                <button type="submit" className={buttonClass}>
+                  Save notes
+                </button>
+              ) : null}
+            </form>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
