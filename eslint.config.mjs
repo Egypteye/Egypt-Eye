@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // A separate app with its own tooling (see egypt-eye-ops/README.md).
+    "egypt-eye-ops/**",
   ]),
 ]);
 
