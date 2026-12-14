@@ -34,6 +34,9 @@ export type Lead = {
   followup_reason: string | null;
   /** The platform of the very first contact; stays even if `platform` is corrected. */
   original_platform: string | null;
+  /** Who first entered it. Set by the database; never changes. Null for records from before this was kept. */
+  created_by?: string | null;
+  created_by_name?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -86,6 +89,9 @@ export type Client = {
   notes: string | null;
   archived: boolean;
   merged_into: string | null;
+  /** Who first entered it. Set by the database; never changes. Null for records from before this was kept. */
+  created_by?: string | null;
+  created_by_name?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -170,6 +176,9 @@ export type Booking = {
   camels: number;
   horses: number;
   running_horses: number;
+  /** Who first entered it. Set by the database; never changes. Null for records from before this was kept. */
+  created_by?: string | null;
+  created_by_name?: string | null;
   created_at: string;
   // Stamped by the database when the status changes. Null = not recorded (older bookings).
   quoted_at: string | null;

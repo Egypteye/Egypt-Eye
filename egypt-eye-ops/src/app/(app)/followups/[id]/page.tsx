@@ -1,4 +1,5 @@
 import { ChangeList } from "@/components/ChangeList";
+import { CreatedBy } from "@/components/CreatedBy";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -85,6 +86,7 @@ export default async function LeadPage({
         </Link>
       </PageHeader>
       <Flash error={error} ok={ok} />
+      <CreatedBy name={lead.created_by_name} at={lead.created_at} className="-mt-2 mb-4" />
 
       {/* The paper list's columns, at a glance. */}
       <Card className="mb-4">

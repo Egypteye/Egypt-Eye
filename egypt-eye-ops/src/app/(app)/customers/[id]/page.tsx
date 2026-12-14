@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CustomerFields, type ProfileMode } from "@/components/CustomerFields";
+import { CreatedBy } from "@/components/CreatedBy";
 import { Card, Empty, Flash, LinkButton, PageHeader, ReadOnlyNote, StageBadge, StatusBadge, buttonClass, buttonQuietClass, inputClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import {
@@ -111,6 +112,7 @@ export default async function CustomerPage({
         {canEditBookings(staff.role) && !c.archived ? <LinkButton href={`/bookings/new?client=${c.id}`}>New booking</LinkButton> : null}
       </PageHeader>
       <Flash error={error} ok={ok} />
+      <CreatedBy name={c.created_by_name} at={c.created_at} className="-mt-2 mb-4" />
 
       {c.merged_into ? (
         <p className="mb-4 rounded-lg border border-gold-dark/40 bg-gold/15 px-4 py-3 text-sm">

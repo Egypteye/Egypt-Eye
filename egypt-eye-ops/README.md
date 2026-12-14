@@ -237,6 +237,26 @@ Migration `012_photos.sql` (additive), rules test `supabase/tests/012_photos_tes
 
 ---
 
+## Who created each record
+
+Every **Customer profile, Lead (inquiry) and Booking** shows, near the top of its page, **"Created by <name> · <date and time>"**
+(Cairo time). It is filled in by the database from the signed-in account at the moment the record is created: nobody types it,
+and nobody can change it afterwards, not the person who created it, not Admin, and not through the app or the database API.
+Editing a record, taking a lead over or reassigning it never changes who created it (the lead's *owner* and its *creator* are
+separate things; the owner changes are in the history). The creator's **name is stored with the record**, so it still reads
+correctly for staff who cannot see other people's accounts, and if the account is ever removed. Everyone who can open the
+record sees it, including the **Inspector**; the Photo Editor opens none of these records. Records from before this was kept
+(and anything created directly in the database with no signed-in person) say **"not recorded"**: nothing is guessed.
+
+**The change history was already there and is reused, not duplicated:** the booking page, the lead page and the customer page
+each list every change with **who, what, the previous value, the new value and when**. The creator fields are deliberately
+left out of that history because they never change.
+
+Migration `013_creator.sql` (additive: one column per table and one guard trigger), rules test
+`supabase/tests/013_creator_test.sql`, browser test `e2e/creator.mts`.
+
+---
+
 ## The register
 
 Open **Register** in the menu (everyone can see it). It is the handwritten Photoshoot Checklist, built from the bookings
@@ -479,11 +499,12 @@ npx tsx e2e/home.mts                 # Home page browser test, same four test lo
 npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-insp@, e2e-mkt@ and e2e-photo@
 npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
+npx tsx e2e/creator.mts             # who created each record, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql` and `012_photos.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql`, `012_photos.sql` and `013_creator.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

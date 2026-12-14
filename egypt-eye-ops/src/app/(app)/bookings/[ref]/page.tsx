@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeList } from "@/components/ChangeList";
+import { CreatedBy } from "@/components/CreatedBy";
 import { DayForm } from "@/components/DayForm";
 import { DriveLink, PhotoJobForm } from "@/components/PhotoJobForm";
 import {
@@ -89,6 +90,7 @@ export default async function BookingPage({
         </Link>
       </PageHeader>
       <Flash error={error} ok={ok} />
+      <CreatedBy name={booking.created_by_name} at={booking.created_at} className="-mt-2 mb-4" />
 
       {canEditBookings(staff.role) && depositNotConfirmed(booking) ? (
         <p role="status" data-testid="deposit-hint" className="mb-4 rounded-lg border border-gold-dark/40 bg-gold/15 px-4 py-3 text-sm text-ink">

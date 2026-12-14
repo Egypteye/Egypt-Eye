@@ -763,5 +763,23 @@ check("the photo page links to a booking only for roles that may open bookings, 
 check("Photos is in the menu for every role and on Home; the Today page lists photos not delivered", /\/photos/.test(read("src/app/(app)/layout.tsx")) && /\/photos/.test(read("src/app/(app)/home/page.tsx")) && /overdueRows/.test(read("src/app/(app)/ops/page.tsx")));
 check("the booking page shows the photo job only to roles that may read it", /canReadPhotoJobs/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /photoJobForBooking/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
 
+// --- Creator tracking: who created each Customer, Lead and Booking -----------
+const m13 = read("supabase/013_creator.sql").replace(/--[^\n]*/g, "");
+check("migration 013 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m13) && !/\bdelete from\b|\btruncate\b/i.test(m13));
+check("migration 013: the same guard sits on Customers, Leads and Bookings", ["ee_clients", "ee_leads", "ee_bookings"].every((t) => new RegExp(`create trigger ee_creator_guard_trg before insert or update on public\\.${t}`).test(m13)));
+check("migration 013: on creation the creator is the signed-in account and the time is the database's, whatever the caller sent", /new\.created_by := auth\.uid\(\)/.test(m13) && /new\.created_at := now\(\)/.test(m13) && /new\.created_by_name/.test(m13));
+check("migration 013: on every update the creator, the time and the name are put back, so editing or taking over never changes them", /new\.created_by := old\.created_by/.test(m13) && /new\.created_at := old\.created_at/.test(m13) && /new\.created_by_name := old\.created_by_name/.test(m13));
+check("migration 013: the guard pins its search path and nobody can call it directly", /security definer\s+set search_path = public, pg_temp/.test(m13) && /revoke all on function public\.ee_creator_guard\(\) from public, anon, authenticated/.test(m13));
+check("migration 013 adds the creator name to the customers view the customer page reads, as its last column", /create or replace view public\.ee_customers_v/.test(m13) && /c\.created_by_name/.test(m13) && /END AS stage/.test(m13));
+check("migration 013 adds no second history table: the existing history stays the only one", !/create table/i.test(m13));
+const customerPage = read("src/app/(app)/customers/[id]/page.tsx");
+const leadPage = read("src/app/(app)/followups/[id]/page.tsx");
+const bookingPage = read("src/app/(app)/bookings/[ref]/page.tsx");
+check("the customer, lead and booking pages each show who created the record and when", /<CreatedBy name=\{c\.created_by_name\} at=\{c\.created_at\}/.test(customerPage) && /<CreatedBy name=\{lead\.created_by_name\} at=\{lead\.created_at\}/.test(leadPage) && /<CreatedBy name=\{booking\.created_by_name\} at=\{booking\.created_at\}/.test(bookingPage));
+check("each of those pages also shows its change history", /customerChanges/.test(customerPage) && /leadChanges/.test(leadPage) && /bookingChanges/.test(bookingPage));
+const createdBy = read("src/components/CreatedBy.tsx");
+check("a missing creator reads 'not recorded', never a guess", /not recorded/.test(createdBy) && /formatStamp/.test(createdBy));
+check("no screen or action sends a creator to the database: it is never typed", !/created_by/.test(read("src/app/(app)/bookings/actions.ts")) && !/created_by/.test(read("src/app/(app)/followups/actions.ts")) && !/created_by/.test(read("src/app/(app)/customers/actions.ts")));
+
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
