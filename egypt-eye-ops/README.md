@@ -230,6 +230,8 @@ To add anyone else (for example the Operations team, or Fady Farag):
 
 1. In Supabase: **Authentication → Users → Add user**. Enter their email and a password, and tick *Auto confirm*.
 2. In the app, open **Team → Add a team member**, enter the same email, and pick a role.
+   For someone in marketing, pick the **Marketing** role: they can search customers, fill in details that are still empty
+   and add notes, and see a customer's trip list without prices — but not bookings, the register, or the export.
 
 To remove access, untick **Can sign in** on the Team page. (Website customers also have logins in the same Supabase
 project; they can sign in here but see nothing and are shown a "no access" page. They are not staff.)
@@ -280,9 +282,29 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   access. Proven by deliberately breaking the code (date off-by-one, cancelled counted, photo tap not saving, source unlocked
   for Operations) and watching the test fail. The 25 booking steps and 35 follow-up steps were re-run and still pass.
   All test data was removed afterwards.
-- **Offline safety checks:** 145 checks (110 before the register, 50 before follow-ups) on dates (including Cairo time), money, roles, redirects, "every action checks the
-  login", "no secret key", and the database's security settings (`npm run check`). Each was proven by deliberately
-  breaking the rule and watching the check fail.
+- **The customer rules, in the real database:** 176 checks (`supabase/tests/004_customers_test.sql`) as a stranger, a
+  website customer, switched-off staff, Marketing, Operations, Reservations and Admin: matching uses phone, WhatsApp,
+  email and social handles and never the name; Marketing and Operations can fill empty details and add notes but cannot
+  change a filled one (including a forged update); history and notes cannot be edited or deleted; Marketing sees a trip
+  list with no prices; merging keeps every booking, note and history line; only admin and reservations can merge. Six
+  deliberate breaks of the database rules were each caught.
+- **The customer screens in a real browser, against the real database:** 36 steps (`e2e/customers.mts`) — the short
+  form, duplicate prevention by phone, Instagram, email and name-only (a same-name stranger is *not* blocked), "Different
+  person", progressive updates with unverified marks, notes and the history timeline, a booking on the same profile
+  turning it to Booked, search and every filter, follow-ups joining the same profile, merge, the Marketing and Operations
+  limits (page and database, plus a forged form), archive and restore, CSV and Excel export (formula guard, filters, never
+  cached, admin only, 401/403), a 375px phone screen, signed-out access and the old `/clients` addresses. The 25 booking,
+  35 follow-up and 48 register steps were re-run on the final code and all pass. All test data and test accounts were
+  removed afterwards.
+- **Offline safety checks:** 247 checks (`npm run check`) on dates (including Cairo time), money, roles, redirects,
+  phone/email/handle matching and search, fill-only updates, the export (formula guard, cancelled bookings left out of
+  totals), "every action checks the login", "no secret key", and the database's security settings.
+- **Proven by deliberately breaking the code (mutation tests):** 20 offline breaks — 18 were caught by a check; one
+  turned out to change nothing visible, and one slipped through (removing the signed-out 401 guard on the download), so
+  that check was tightened and the break is now caught. In the browser, five more breaks were each caught by the step
+  meant for them: the duplicate check ignoring the phone number, the download open to every role, prices shown to
+  everyone, the spreadsheet formula guard removed, and the follow-up form losing its drop-down choices after a match
+  appeared. Every break was undone afterwards and the final code re-tested.
 
 ## Honest limits of version one
 
