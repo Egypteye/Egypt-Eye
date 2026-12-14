@@ -137,7 +137,8 @@ try {
   await step("the lead page lists changes to the record", async () => {
     await page.goto(`${BASE}/followups/${leadId}`);
     const t = await bodyText(page);
-    expect(t.includes("Changes to this record"), "changes card missing");
+    // innerText applies the headings' uppercase styling, so compare without case.
+    expect(t.toLowerCase().includes("changes to this record"), "changes card missing");
     expect((await regionText(page, "lead-changes")).includes("Inquiry recorded"), "creation row missing");
   });
 
