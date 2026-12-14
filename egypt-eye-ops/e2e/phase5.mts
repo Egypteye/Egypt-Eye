@@ -190,7 +190,7 @@ try {
   await step("the editor cannot deliver, even by calling the database directly", async () => {
     const ed = await dbAs(PHOTO);
     const q = await ed.rpc("ee_photo_queue");
-    const row = (q.data as { job_id: string; first_name: string }[]).find((r) => r.first_name === "E2E");
+    const row = (q.data as { job_id: string; ref: string }[]).find((r) => r.ref === ref1);
     expect(!!row, "no job in the editor's own list");
     const d = await ed.rpc("ee_photo_update", { p_job: row!.job_id, p_status: "delivered", p_drive_link: null, p_notes: null });
     expect(!!d.error && /team confirms delivery/i.test(d.error.message), `delivered: ${d.error?.message}`);
