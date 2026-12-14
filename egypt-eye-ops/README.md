@@ -1,17 +1,78 @@
 # Egypt Eye Ops — the simple operations system
 
-A small web app for Egypt Eye Travel & Tours. It does seven things and nothing else:
+A small web app for Egypt Eye Travel & Tours. It does eight things and nothing else:
 
-1. **Clients** — a profile for each client: contact details, preferences, special requests, notes.
+1. **Customers** — one permanent profile per person, started with a name and filled in over time; the same profile is used by follow-ups, bookings, on-ground and marketing.
 2. **Bookings** — create a booking for a new or existing client; one or more days; price, deposit, balance.
 3. **Today** — the daily operations view: who is being picked up, when, where, by whom, with the itinerary and important notes.
 4. **Dashboard** — today at a glance, the next 7 days, what still needs a time or a person, bookings by status.
-5. **Team & login** — sign in with email and password; three roles decide who can do what.
+5. **Team & login** — sign in with email and password; four roles decide who can do what.
 6. **Follow-ups** — the Reservations team's handwritten "Follow Up List", on screen, with reminders and history.
 7. **Register** — the "Photoshoot Checklist" on screen: every booking in one table, with photo delivery and camel/horse counts.
+8. **Excel / CSV export** of the customer list (Admin only).
 
 It works in any browser on a phone or a computer. There is no inbox, no social-media feature, no invoicing and no
 reporting. Those can be added later, one at a time.
+
+---
+
+## The customer database
+
+Open **Customers** in the menu. Everyone who signs in sees it. There is **one profile per person**, and it is the only
+place a person lives: follow-ups, bookings, the register and notes all point at the same profile, so nobody types a
+person in twice. (Earlier this was called "Clients"; the old addresses still work and lead here.)
+
+**Adding someone is short.** *Add customer* asks for a name and, if you have them, a phone, email, Instagram, country,
+how they found us and one note. Nothing except the name is required. Everything else can be added later from the
+profile, by whoever learns it.
+
+**Before anything is created, the database is asked "who might this already be?"** It compares the phone, WhatsApp,
+email, Instagram and other social handles, **never the name** (two people can share a name, and one person is often written
+three ways). Phones are compared by their last 8 digits, so `+66 81 111 2222` and `081-111-2222` are the same number;
+emails ignore capitals; Instagram accepts `@name`, `name` or a full link. If something matches, the matching profiles are
+shown first with **Open profile** (or **Use this customer** when you are about to make a booking). If it really is a
+different person (a shared family phone), **Different person: add as a new customer** goes ahead. A new follow-up does
+the same check, and **Add to Sarah's profile** joins the inquiry to the existing person.
+
+**The profile** has a summary at the top (contact links, country, how they first reached us, a stage badge), then:
+*Trips* (every booking: reference, status, service, dates, guests; Admin and Reservations also see the money, taken
+straight from the bookings, nothing typed twice), *Inquiries* (their follow-up records), *Add a note*, the *Profile*
+form in short folding sections (basic details, contact and social, where they came from, travel, preferences and
+requests) and an *Activity* timeline. "Worth learning next" lists what is still missing and says nothing is required.
+A detail you are unsure of can be ticked **Not confirmed with the customer yet**, and it stays marked until someone clears it.
+
+**History.** Every change is recorded with the old value, the new value, who and when (a save that changes several things
+shows as one line). Notes (general, inquiry, preference, feedback, complaint, review, on-ground, marketing, photos) are
+added with your name and the time and **cannot be edited or deleted**; add another to correct one. Nobody, including
+Admin, can rewrite the history.
+
+**Stages** are worked out from what really happened, not typed in: *New lead*, *Inquiring*, *Follow-up required*, *Booked*,
+*Traveling*, *Completed*, *Returning* (a second trip) and *Inactive / lost*. The same profile just moves along as bookings
+and follow-ups change. A cancelled booking does not count.
+
+**Merging.** If two profiles turn out to be one person, Admin or Reservations opens one, chooses *Merge with another
+profile*, compares them side by side and confirms. Bookings, follow-ups, notes and history all move to the profile that
+stays, blanks are filled from the other, anything that differs is written into a note, and the other profile is archived
+with a pointer to the kept one. Nothing is deleted.
+
+**Search and filters.** One box searches name, phone (any way it is typed), email and @instagram. Filters: stage,
+country or nationality, original source, and "has booked before" / "never booked (not converted)". Archived customers are
+hidden unless asked for.
+
+**Export.** Admin only. *Excel* gives two sheets, **Customers** and **Bookings** (with price, deposit and balance, taken
+from the bookings; cancelled ones are left out of the totals); *CSV* gives the customer sheet. Both follow the filters
+currently on the screen. Text that starts with `=`, `+`, `-` or `@` is written with a leading apostrophe so a spreadsheet
+can never run it as a formula (so a phone number starting with `+` shows an apostrophe in front).
+
+**Who may change what on a profile** (enforced by the database, see the table below): Admin and Reservations can add,
+correct, archive and merge. **Operations (On-Ground) and Marketing can only fill in what is still empty and add notes**,
+never change or erase something already recorded; to change a recorded detail they ask Reservations. Marketing does not
+see prices, booking pages, the register or the follow-up list; it sees a customer's trip list (what, when, status) so it
+knows who it is talking to.
+
+**Nothing was imported.** The team's monthly sheet (`Egypt_Eye_Workplace_2026`) was looked at to confirm that first names
+repeat and that phone numbers and Instagram handles are the reliable identifiers, but none of its customer data was
+loaded. See "Ideas for later".
 
 ---
 
@@ -100,23 +161,27 @@ own tables are never touched) and can be hosted on a free Vercel project.
 
 ## Who can do what
 
-| | Admin | Reservations | Operations |
-|---|---|---|---|
-| See everything | yes | yes | yes |
-| Add / edit clients | yes | yes | no |
-| Create bookings, change prices and deposit | yes | yes | no |
-| Add / remove / re-date a day | yes | yes | no |
-| Pickup time, pickup place, assignment, driver, guide, day notes | yes | yes | **yes** |
-| Crew notes on a booking | yes | yes | **yes** |
-| Mark a booking Completed | yes | yes | **yes** |
-| Cancel a booking (needs a reason) | yes | yes | no |
-| Follow-up list (see, add, edit, record follow-ups, close, convert to a booking) | yes | yes | **no** |
-| See the register | yes | yes | yes |
-| Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** |
-| Change a booking's source | yes | yes | no |
-| Manage the team | **yes** | no | no |
+| | Admin | Reservations | Operations | Marketing |
+|---|---|---|---|---|
+| See bookings, Today, dashboard | yes | yes | yes | **no** |
+| Add customers, correct details, archive, merge | yes | yes | no | no |
+| Fill in empty customer details, add customer notes | yes | yes | **yes** | **yes** |
+| See a customer's trips (no prices) | yes | yes | yes | yes |
+| See prices on a customer profile | yes | yes | no | no |
+| Export customers to Excel / CSV | **yes** | no | no | no |
+| Create bookings, change prices and deposit | yes | yes | no | no |
+| Add / remove / re-date a day | yes | yes | no | no |
+| Pickup time, pickup place, assignment, driver, guide, day notes | yes | yes | **yes** | no |
+| Crew notes on a booking | yes | yes | **yes** | no |
+| Mark a booking Completed | yes | yes | **yes** | no |
+| Cancel a booking (needs a reason) | yes | yes | no | no |
+| Follow-up list (see, add, edit, record follow-ups, close, convert to a booking) | yes | yes | **no** | no |
+| See the register | yes | yes | yes | no |
+| Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** | no |
+| Change a booking's source | yes | yes | no | no |
+| Manage the team | **yes** | no | no | no |
 
-**Nobody can delete a client or a booking.** Clients are *archived*, bookings are *cancelled with a reason*, so the
+**Nobody can delete a customer or a booking.** Customers are *archived* (or *merged*), bookings are *cancelled with a reason*, so the
 history is never lost. A day can only be removed while the booking still has another day.
 
 These limits are enforced **by the database itself**, not just by hiding buttons. Even someone who tampers with the page
@@ -177,15 +242,15 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   - earlier simplified OS: `c513484`
   - earlier larger OS design: `b0dbec5`
 - **The database:** Supabase keeps automatic backups on paid plans. On the free plan, take a copy yourself before relying on
-  this for real work: Supabase → Database → Backups, or export the six tables (the register is a view, so there is nothing extra to back up) (`ee_clients`, `ee_bookings`,
-  `ee_booking_days`, `ee_staff`, `ee_leads`, `ee_lead_followups`) as CSV from the Table Editor.
+  this for real work: Supabase → Database → Backups, or export the eight tables (the register and customer list are views, so there is nothing extra to back up) (`ee_clients`, `ee_bookings`,
+  `ee_booking_days`, `ee_staff`, `ee_leads`, `ee_lead_followups`, `ee_customer_notes`, `ee_customer_changes`) as CSV from the Table Editor.
 
 ## Before you start using it
 
 - **Rotate the old secret key.** A Supabase `sb_secret_…` key was pasted into a chat earlier. Anyone who saw it has full
   access to the database. In Supabase → Project Settings → API Keys, create a new one and revoke the old one. This app
   does not need it, but the website might, so update the website's Vercel variable at the same time.
-- Make a few real test entries, then archive the test clients (bookings can be cancelled with the reason "test").
+- Make a few real test entries, then archive the test customers (bookings can be cancelled with the reason "test").
 
 ## What was tested
 
@@ -230,7 +295,7 @@ project; they can sign in here but see nothing and are shown a "no access" page.
 
 ## Ideas for later (not built — decide together after you have used it)
 
-Animal costs and a supplier report (once prices are known); a separate Photographer field if "Assigned to" is not enough; camel/horse counts on the Today view; a warning when adding someone who is already on the list; importing the paper list; an itinerary or document attached to a booking; a printable day sheet; a driver/guide list instead of
+Animal costs and a supplier report (once prices are known); a separate Photographer field if "Assigned to" is not enough; camel/horse counts on the Today view; importing the team's monthly sheets into Customers (needs a one-off review of the repeats first); a manual "inactive" flag or a not-contacted-for-90-days rule;  an itinerary or document attached to a booking; a printable day sheet; a driver/guide list instead of
 free typing; a payments log; a simple weekly calendar; WhatsApp message templates.
 
 ---
@@ -246,10 +311,11 @@ npm run check                        # offline checks, no database needed
 npx tsx e2e/run.mts                  # browser test, needs two test logins (see the header of the file)
 npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ and e2e-ops@ test logins
 npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
+npx tsx e2e/customers.mts            # customer database browser test, needs e2e-admin@, e2e-res@, e2e-ops@ and e2e-mkt@ (a Marketing login)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql` and `003_register.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql` and `004_customers.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

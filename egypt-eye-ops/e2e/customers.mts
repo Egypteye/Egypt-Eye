@@ -380,7 +380,9 @@ try {
     expect(await mkt.isDisabled('input[name="name"]'), "the name box is editable");
     await mkt.fill('input[name="interests"]', "Horses, sunrise");
     await Promise.all([mkt.waitForResponse((r) => r.request().method() === "POST"), mkt.click('button:has-text("Save what I added")')]);
-    await mkt.waitForTimeout(800);
+    await waitFor(mkt, "Saved");
+    await mkt.waitForLoadState("networkidle");
+    await mkt.waitForTimeout(500);
     await mkt.selectOption('select[name="category"]', "marketing");
     await mkt.fill('textarea[name="body"]', "Followed us after the reel");
     await clickAndSettle(mkt, 'button:has-text("Add note")');
