@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeList } from "@/components/ChangeList";
 import { DayForm } from "@/components/DayForm";
+import { DriveLink, PhotoJobForm } from "@/components/PhotoJobForm";
 import {
   Card,
   Datalist,
@@ -22,10 +23,12 @@ import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatStamp } from "@/lib/history";
+import { PHOTO_JOB_LABELS } from "@/lib/photos";
+import { photoJobForBooking } from "@/lib/photo-queries";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { bookingChanges, getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
-import { canEditBookings, canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
+import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings } from "@/lib/roles";
 import {
   addDayAction,
   removeDayAction,
@@ -52,12 +55,14 @@ export default async function BookingPage({
   const found = await getBookingByRef(supabase, ref);
   if (!found) notFound();
   const { booking, client, days } = found;
-  const [names, fromLead, changes] = await Promise.all([
+  const [names, fromLead, changes, photoJob] = await Promise.all([
     nameSuggestions(supabase),
     // Operations cannot read the follow-up list, so for them this is simply null.
     leadForBooking(supabase, booking.id),
     // The database leaves out the money rows for Operations.
     bookingChanges(supabase, booking.id),
+    // A failed read here must not stop the booking page from opening.
+    canReadPhotoJobs(staff.role) ? photoJobForBooking(supabase, booking.id).catch(() => null) : Promise.resolve(null),
   ]);
   const stamps = (
     [
@@ -253,6 +258,28 @@ export default async function BookingPage({
             </form>
           </Card>
 
+          {photoJob ? (
+            <Card title="Photo delivery">
+              <div data-testid="booking-photo-job" data-status={photoJob.status}>
+                <p className="text-sm">
+                  <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink">{PHOTO_JOB_LABELS[photoJob.status]}</span>
+                </p>
+                <div className="mt-1">
+                  <DriveLink href={photoJob.drive_link} />
+                </div>
+                {canManagePhotos(staff.role) ? (
+                  <PhotoJobForm id={photoJob.id} status={photoJob.status} driveLink={photoJob.drive_link} notes={photoJob.notes} isEditor={false} returnTo={here} />
+                ) : photoJob.notes ? (
+                  <p className="mt-1 whitespace-pre-line text-sm text-ink-soft">{photoJob.notes}</p>
+                ) : null}
+                <p className="mt-2 text-xs text-ink-soft">
+                  {photoJob.editing_started_at ? `Editing started ${formatStamp(photoJob.editing_started_at)}. ` : ""}
+                  {photoJob.completed_at ? `Ready for review ${formatStamp(photoJob.completed_at)}. ` : ""}
+                  {photoJob.delivered_at ? `Delivered ${formatStamp(photoJob.delivered_at)}.` : ""}
+                </p>
+              </div>
+            </Card>
+          ) : null}
           <Card title="Register details">
             <form action={updateRegisterDetailsAction.bind(null, booking.ref)} className="space-y-3">
               <Field

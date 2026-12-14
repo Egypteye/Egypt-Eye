@@ -11,6 +11,7 @@ export function friendlyError(error: DbError): string {
   if (text.includes("ee_leads_closed_needs_reason")) return "Give a reason when closing a follow-up record.";
   if (text.includes("ee_leads_one_per_booking")) return "That booking is already linked to another follow-up record.";
   if (text.includes("ee_leads_pax_check")) return "Passengers must be a whole number from 1 to 500.";
+  if (text.includes("ee_photo_jobs_drive_link_check")) return "Enter the full web address of the photos, starting with http:// or https://.";
   if (error.code === "42501" || text.includes("row-level security")) return "Your role isn't allowed to do that.";
   if (error.code === "23505") return "That already exists.";
   if (error.code === "23503") return "That record is linked to something that no longer exists.";

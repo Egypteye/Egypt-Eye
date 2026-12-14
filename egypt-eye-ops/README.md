@@ -210,6 +210,33 @@ Migration `011_tasks.sql` (additive), rules test `supabase/tests/011_tasks_test.
 
 ---
 
+## Phase 5: photo editing and delivery
+
+**Photos** (menu → *Photos*) is one line per confirmed booking, so photo work has its own list instead of living in a
+spreadsheet column. A job is created **automatically when a booking is confirmed** (or completed). Its statuses are
+*Not required*, *Photos pending*, *Waiting for editing*, *Editing*, *Ready for review* and *Delivered*. No photos are stored
+here, only a **link** (Google Drive or similar) and notes. Tabs: Editing queue (opens first), Waiting for photos,
+Delivered, Not required, All.
+
+- **Photo Editor:** sees the queue with the customer's **first name and booking number only** (no phone, email, surname,
+  price or booking page). A name that is really a phone number or email shows as "Customer". They can set *Waiting for
+  editing*, *Editing* or *Ready for review*, add the link and notes, and nothing else. **They cannot mark a job Delivered:
+  the team confirms delivery.** Their only way in is the database function `ee_photo_update`; they have no table access.
+- **Admin, Reservations, Operations:** change any job to any status, also from the booking page ("Photo delivery" card).
+- **Inspector:** reads the list and the booking card, changes nothing. **Marketing:** sees the list (first name, booking
+  number, link) read-only, with no booking links.
+- **Overdue:** a job whose last service day has passed and that is not Delivered or Not required is flagged on the
+  list and on the Today page ("Photos not delivered"). Cancelled bookings never appear.
+- **The Register's "Photos" column stays in step:** Delivered on the job shows as Delivered in the Register, and flipping
+  the Register back to pending reopens the job as *Ready for review*. Both directions are done in the database.
+- Every confirmed booking starts as *Photos pending*, including services without photos; mark those *Not required*.
+- The job keeps its own dates (editing started, ready, delivered, set by the database from the status change) and who
+  last changed it. It is not written into the Phase 3 history list.
+
+Migration `012_photos.sql` (additive), rules test `supabase/tests/012_photos_test.sql`, browser test `e2e/phase5.mts`.
+
+---
+
 ## The register
 
 Open **Register** in the menu (everyone can see it). It is the handwritten Photoshoot Checklist, built from the bookings
@@ -451,11 +478,12 @@ npx tsx e2e/customers.mts            # customer database browser test, needs e2e
 npx tsx e2e/home.mts                 # Home page browser test, same four test logins
 npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-insp@, e2e-mkt@ and e2e-photo@
 npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
+npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql` and `011_tasks.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql` and `012_photos.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

@@ -7,6 +7,7 @@ import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, r
 import { safeReturnTo } from "../src/lib/flash";
 import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupLeads, isFollowupOutcome, leadStage, parseNextAction, type StageBooking } from "../src/lib/leads";
 import { AGENDA_DAYS, WEEK_STARTS_ON, birthdaysBetween, groupByDate, monthGrid, parseView, shiftMonth, shiftView, sortItems, startOfWeek, viewRange, weekDates, withinRange, type CalendarItem } from "../src/lib/calendar";
+import { PHOTO_FILTERS, PHOTO_JOB_STATUSES, countByFilter, inFilter, isDriveLink, isPhotoJobStatus, overdueRows, parsePhotoFilter, sortPhotoRows, statusChoices, type PhotoQueueRow } from "../src/lib/photos";
 import { attentionCount, groupTasks, isTaskDepartment, isTaskStatus, type Task } from "../src/lib/tasks";
 import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { MONEY_FIELDS, RECENT_HOURS, describeChange, displayValue, fieldLabel, formatStamp, recentSince, worthTellingOperations, type RecentChange } from "../src/lib/history";
@@ -38,6 +39,10 @@ import {
   canSeeCalendar,
   canWorkTasks,
   taskDepartmentsFor,
+  canManagePhotos,
+  canReadPhotoJobs,
+  canSeePhotos,
+  isPhotoEditor,
 } from "../src/lib/roles";
 import {
   STAGES,
@@ -722,6 +727,41 @@ check("migration 011: its functions pin their search path", (m11.match(/security
 check("the task actions refuse roles that cannot work tasks, and never delete", /canWorkTasks/.test(read("src/app/(app)/tasks/actions.ts")) && !/\.delete\(/.test(read("src/app/(app)/tasks/actions.ts")) && /requireStaff/.test(read("src/app/(app)/tasks/actions.ts")));
 check("the calendar and tasks are in the menu and on Home, Today and Follow-ups", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && ["home", "ops", "followups"].every((p) => /TasksDueCard/.test(read(`src/app/(app)/${p}/page.tsx`))));
 check("the calendar reads its items from the records they live on, not from a copy", /ee_booking_days/.test(read("src/lib/task-queries.ts")) && /next_followup_on/.test(read("src/lib/task-queries.ts")) && /ee_events/.test(read("src/lib/task-queries.ts")) && !/create table[^;]*calendar/i.test(m11));
+
+// --- Phase 5: photo delivery -------------------------------------------------
+const pj = (o: Partial<PhotoQueueRow>): PhotoQueueRow => ({
+  job_id: "j", ref: "EE-0001", first_name: "Amira", service_type: "Photoshoot", first_date: "2026-12-14", last_date: "2026-12-14", booking_status: "confirmed",
+  status: "photos_pending", drive_link: null, notes: null, editor_name: null, editing_started_at: null, completed_at: null, delivered_at: null, overdue: false, ...o,
+});
+check("there are exactly six photo statuses and anything else is refused", eq(PHOTO_JOB_STATUSES.length, 6) && isPhotoJobStatus("editing") && !isPhotoJobStatus("done") && !isPhotoJobStatus(null) && !isPhotoJobStatus(""));
+check("the photo list opens on the editing queue unless another tab is asked for", eq(parsePhotoFilter(undefined), "queue") && eq(parsePhotoFilter("delivered"), "delivered") && eq(parsePhotoFilter("nonsense"), "queue") && PHOTO_FILTERS.every((f) => eq(parsePhotoFilter(f), f)));
+const pjs = [pj({ status: "waiting_for_editing" }), pj({ status: "editing" }), pj({ status: "ready_for_review" }), pj({ status: "photos_pending" }), pj({ status: "delivered" }), pj({ status: "not_required" })];
+check("the queue is the three editing statuses, and every job belongs to exactly one tab", eq(pjs.filter((r) => inFilter(r, "queue")).length, 3) && eq(pjs.filter((r) => inFilter(r, "waiting")).length, 1) && eq(pjs.filter((r) => inFilter(r, "delivered")).length, 1) && eq(pjs.filter((r) => inFilter(r, "not_required")).length, 1) && eq(pjs.filter((r) => inFilter(r, "all")).length, 6));
+check("tab counts match what each tab shows", eq(countByFilter(pjs).queue, 3) && eq(countByFilter(pjs).all, 6) && eq(countByFilter([]).queue, 0));
+const sorted = sortPhotoRows([pj({ ref: "B", first_date: "2026-12-20" }), pj({ ref: "A", first_date: "2026-12-10" }), pj({ ref: "L", first_date: "2026-12-12", overdue: true }), pj({ ref: "N", first_date: null })]);
+check("overdue jobs come first, then by service date, with an undated job last", eq(sorted.map((r) => r.ref).join(), "L,A,B,N") && eq(overdueRows(sorted).length, 1));
+check("the link must be a plain http(s) web address, and nothing else", isDriveLink("https://drive.google.com/drive/folders/abc") && isDriveLink("http://example.com/x") && !isDriveLink("javascript:alert(1)") && !isDriveLink("drive.google.com/x") && !isDriveLink("https://a b.com") && !isDriveLink("https://x.com/" + "a".repeat(500)) && !isDriveLink(""));
+check("the Photo Editor can choose only the three editing statuses, and only on a job that is in the queue", eq(statusChoices(true, "editing").join(), "waiting_for_editing,editing,ready_for_review") && eq(statusChoices(true, "photos_pending").length, 0) && eq(statusChoices(true, "delivered").length, 0) && eq(statusChoices(true, "not_required").length, 0) && !statusChoices(true, "editing").includes("delivered"));
+check("the team can choose any of the six statuses", eq(statusChoices(false, "photos_pending").length, 6));
+check("every role can open the photo list, but only Admin, Reservations and Operations change any job", ROLES.every((r) => canSeePhotos(r)) && canManagePhotos("admin") && canManagePhotos("reservations") && canManagePhotos("operations") && !canManagePhotos("marketing") && !canManagePhotos("inspector") && !canManagePhotos("photo_editor") && isPhotoEditor("photo_editor") && !isPhotoEditor("admin"));
+check("the photo table can be read by the team and the Inspector, never by Marketing or the Photo Editor", canReadPhotoJobs("admin") && canReadPhotoJobs("inspector") && !canReadPhotoJobs("marketing") && !canReadPhotoJobs("photo_editor"));
+const m12 = read("supabase/012_photos.sql").replace(/--[^\n]*/g, "");
+check("migration 012 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m12) && !/\bdelete from\b|\btruncate\b/i.test(m12));
+check("migration 012: nobody can delete a photo job", !/grant[^;]*delete[^;]*ee_photo_jobs/i.test(m12) && !/for delete/i.test(m12) && /grant select, insert, update on public\.ee_photo_jobs to authenticated/.test(m12));
+check("migration 012: its functions pin their search path", (m12.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 6);
+const photoPolicies = m12.slice(m12.indexOf("create policy ee_photo_jobs_select"), m12.indexOf("revoke all on public.ee_photo_jobs"));
+check("migration 012: Marketing and the Photo Editor have no policy on the table, the Inspector can only read", !/marketing|photo_editor/.test(photoPolicies) && !/inspector/.test(photoPolicies.slice(photoPolicies.indexOf("ee_photo_jobs_insert"))) && /inspector/.test(photoPolicies.slice(0, photoPolicies.indexOf("ee_photo_jobs_insert"))));
+const queueFn = m12.slice(m12.indexOf("create or replace function public.ee_photo_queue"), m12.indexOf("create or replace function public.ee_photo_update"));
+check("migration 012: the photo list leaves out phone, email and money, and masks a name that is a phone number or email", !/phone|email|total_cents|deposit_cents|balance|price/i.test(queueFn) && /'Customer'/.test(queueFn) && /\[0-9\]\{6,\}/.test(queueFn) && /position\('@'/.test(queueFn) && /r <> 'photo_editor' or j\.status <> 'not_required'/.test(queueFn));
+check("migration 012: the Photo Editor can only reach the job through ee_photo_update, which refuses Delivered", /ee_role\(\) is distinct from 'photo_editor'/.test(m12) && /grant execute on function public\.ee_photo_update/.test(m12) && /The team confirms delivery/.test(m12) && /p_status not in \('waiting_for_editing', 'editing', 'ready_for_review'\)/.test(m12));
+check("migration 012: the stamps come from the status change, never from what the caller types", /new\.delivered_at := /.test(m12) && /new\.completed_at := /.test(m12) && /new\.editing_started_at := /.test(m12) && /ee_photo_jobs_guard_trg before insert or update/.test(m12));
+check("migration 012: the booking's photo status and the job stay in step in both directions without looping", /ee_photo_jobs_mirror_trg/.test(m12) && /ee_bookings_photo_sync_trg/.test(m12) && /ee_bookings_photo_job_trg/.test(m12) && (m12.match(/ee\.photo_sync/g) ?? []).length >= 6);
+const photoAct = read("src/app/(app)/photos/actions.ts");
+check("the photo action starts with the signed-in check, uses the restricted function for the editor, and never deletes", /requireStaff/.test(photoAct) && /ee_photo_update/.test(photoAct) && /isPhotoEditor/.test(photoAct) && !/\.delete\(/.test(photoAct) && /isDriveLink/.test(photoAct));
+const photoPage = read("src/app/(app)/photos/page.tsx");
+check("the photo page links to a booking only for roles that may open bookings, and opens links safely", /canSeeBookings/.test(photoPage) && /noopener noreferrer/.test(read("src/components/PhotoJobForm.tsx")) && !/phone|email|total_cents/i.test(photoPage));
+check("Photos is in the menu for every role and on Home; the Today page lists photos not delivered", /\/photos/.test(read("src/app/(app)/layout.tsx")) && /\/photos/.test(read("src/app/(app)/home/page.tsx")) && /overdueRows/.test(read("src/app/(app)/ops/page.tsx")));
+check("the booking page shows the photo job only to roles that may read it", /canReadPhotoJobs/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /photoJobForBooking/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -11,6 +11,8 @@ import { RECENT_HOURS, worthTellingOperations } from "@/lib/history";
 import { formatUsd } from "@/lib/money";
 import { getOpsDay, nameSuggestions, recentBookingChanges } from "@/lib/queries";
 import { canEditDays, canEditOps, canSeeBookings, taskDepartmentsFor } from "@/lib/roles";
+import { PHOTO_JOB_LABELS, overdueRows } from "@/lib/photos";
+import { photoQueueSafe } from "@/lib/photo-queries";
 import { tasksDueSafe } from "@/lib/task-queries";
 import { setStatusAction } from "../bookings/actions";
 
@@ -26,7 +28,8 @@ export default async function OpsPage({
   const { date: rawDate, ok, error } = await searchParams;
   const today = todayInCairo();
   const date = isIsoDate(rawDate) ? rawDate : today;
-  const [rows, names, recent, dueTasks] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase), tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today)]);
+  const [rows, names, recent, dueTasks, photoRows] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase), tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today), photoQueueSafe(supabase)]);
+  const latePhotos = overdueRows(photoRows);
   // Only what someone else changed on a booking still to be delivered.
   const changes = recent.filter((c) => worthTellingOperations(c, today, staff.name));
   const guests = rows.reduce((n, r) => n + r.booking.guests, 0);
@@ -59,6 +62,24 @@ export default async function OpsPage({
       </PageHeader>
       <Flash error={error} ok={ok} />
       <TasksDueCard tasks={dueTasks} today={today} showDepartment={taskDepartmentsFor(staff.role, staff.department).length > 1} />
+      {latePhotos.length > 0 ? (
+        <Card title={`Photos not delivered (${latePhotos.length})`} className="mb-4">
+          <p className="mb-2 text-xs text-ink-soft">The service has passed and the photos are not marked Delivered yet.</p>
+          <ul className="space-y-1 text-sm" data-testid="ops-late-photos">
+            {latePhotos.slice(0, 10).map((r) => (
+              <li key={r.job_id}>
+                <Link href={`/bookings/${r.ref}`} className="font-semibold underline">
+                  {r.ref}
+                </Link>{" "}
+                {r.first_name} · {PHOTO_JOB_LABELS[r.status]}
+              </li>
+            ))}
+          </ul>
+          <Link href="/photos" className="mt-2 inline-block text-sm font-semibold text-gold-dark underline">
+            Open the photo list
+          </Link>
+        </Card>
+      ) : null}
       <p className="mb-4 text-xs text-ink-soft">Shows confirmed bookings only. A booking with no deposit yet stays out of this list until it is marked Confirmed.</p>
 
       {changes.length > 0 ? (

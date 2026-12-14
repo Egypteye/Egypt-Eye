@@ -174,3 +174,25 @@ export function taskDepartmentsFor(role: Role, department: Department | null): T
   if (department) return department === "reservations" || department === "operations" || department === "marketing" ? [department] : [];
   return role === "reservations" || role === "operations" || role === "marketing" ? [role] : [];
 }
+
+// Photo delivery. Everyone with a role can open the photo list; what each sees is
+// decided by the database function ee_photo_queue (the Photo Editor gets first
+// names only). The Photo Editor writes only through ee_photo_update.
+
+export function canSeePhotos(role: Role): boolean {
+  return isRole(role);
+}
+
+/** Change any job, with any status: the team that works bookings. */
+export function canManagePhotos(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations";
+}
+
+export function isPhotoEditor(role: Role): boolean {
+  return role === "photo_editor";
+}
+
+/** Read the booking's own photo job on the booking page (the table itself). */
+export function canReadPhotoJobs(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
+}

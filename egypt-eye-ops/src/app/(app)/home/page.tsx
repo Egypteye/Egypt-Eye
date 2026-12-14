@@ -35,7 +35,7 @@ import {
   type ObjectiveView,
   type Person,
 } from "@/lib/home-queries";
-import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups, taskDepartmentsFor } from "@/lib/roles";
+import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups, canSeePhotos, taskDepartmentsFor } from "@/lib/roles";
 import { tasksDueSafe } from "@/lib/task-queries";
 import { AvatarUploader } from "./AvatarUploader";
 import {
@@ -211,7 +211,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (canSeeBookings(staff.role)) links.push({ href: "/", label: "Dashboard", hint: "Bookings at a glance" });
   if (canSeeFollowups(staff.role)) links.push({ href: "/followups", label: "Follow-ups", hint: "Who to contact today" });
   if (canSeeBookings(staff.role)) links.push({ href: "/ops", label: "Today", hint: "What is happening on the ground" });
-  links.push({ href: "/customers", label: "Customers", hint: "Everyone we have worked with" });
+  if (canSeePhotos(staff.role)) links.push({ href: "/photos", label: "Photos", hint: "Photo editing and delivery" });
+  if (staff.role !== "photo_editor") links.push({ href: "/customers", label: "Customers", hint: "Everyone we have worked with" });
   if (canSeeBookings(staff.role)) links.push({ href: "/register", label: "Register", hint: "Every booking, in order" });
   if (canManageTeam(staff.role)) links.push({ href: "/team", label: "Team", hint: "Roles, titles and access" });
 
