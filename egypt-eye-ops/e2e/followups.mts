@@ -304,7 +304,7 @@ try {
     expect((await text(page)).includes("From the follow-up list"), "booking does not show where it came from");
     await page.goto(`${BASE}/followups/${leadA}`);
     const t = await text(page);
-    expect(t.includes("Booked.") && t.includes(ref), "lead not marked booked and linked");
+    expect(t.includes("Booking created.") && t.includes(ref), "lead not marked booked and linked");
     expect(t.includes("Client profile"), "client link missing");
     await page.screenshot({ path: `${OUT}/followup-booked.png`, fullPage: true });
   });

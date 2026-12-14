@@ -28,7 +28,7 @@ let passed = 0;
 const failures: string[] = [];
 async function step(name: string, fn: () => Promise<void>) {
   try {
-    await fn();
+    await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error("step timed out after 90s")), 90_000))]);
     passed += 1;
     console.log(`  ok   ${name}`);
   } catch (e) {
@@ -198,8 +198,9 @@ try {
     await page.selectOption('select[name="outcome"]', "again");
     await page.fill('textarea[name="note"]', "E2E called");
     await page.selectOption('select[name="next_preset"]', "7");
+    await page.fill('form:has(textarea[name="note"]) input[name="next_action"]', ""); // the box starts with the lead's current action
     await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
-    await page.waitForTimeout(900);
+    await waitFor(page, "needs a next date and a next action");
     expect((await bodyText(page)).includes("needs a next date and a next action"), "should demand an action");
   });
   await step("with an action it saves and the stage becomes In conversation", async () => {
@@ -219,15 +220,15 @@ try {
     await page.selectOption('select[name="outcome"]', "not_interested");
     await page.fill('textarea[name="note"]', "");
     await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
-    await page.waitForTimeout(900);
+    await waitFor(page, "Say why");
     expect((await bodyText(page)).includes("Say why"), "should demand a reason");
     await page.fill('form:has(textarea[name="note"]) input[name="outcome_reason"]', "Chose another company");
     await page.selectOption('select[name="outcome"]', "not_interested");
     await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
-    await page.waitForTimeout(900);
-    await page.waitForLoadState("networkidle");
+    await page.waitForURL(/ok=/, { timeout: 15000 }).catch(() => {});
+    await waitFor(page, "Not going ahead");
     const t = await bodyText(page);
-    expect(t.includes("Chose another company") && t.includes("Not going ahead"), "not closed");
+    expect(t.includes("Chose another company") && t.includes("Not going ahead"), `not closed: ${t.slice(0, 300)}`);
   });
   await step("the owner can be changed to another reservations person or admin", async () => {
     await page.goto(`${BASE}/followups`);
