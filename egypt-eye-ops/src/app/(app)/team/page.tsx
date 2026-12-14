@@ -2,21 +2,22 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Card, Field, Flash, PageHeader, SelectField, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { ROLES, ROLE_LABELS, canManageTeam } from "@/lib/roles";
+import { DEPARTMENTS, DEPARTMENT_NAMES, ROLES, ROLE_LABELS, canManageTeam } from "@/lib/roles";
 import { addStaffAction, setStaffAction, setStaffTitleAction } from "./actions";
 
 export const metadata: Metadata = { title: "Team" };
 
-type StaffRow = { user_id: string; email: string; name: string | null; role: (typeof ROLES)[number]; active: boolean; job_title: string | null };
+type StaffRow = { user_id: string; email: string; name: string | null; role: (typeof ROLES)[number]; active: boolean; job_title: string | null; department: string | null };
 
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
+const DEPARTMENT_OPTIONS = [{ value: "", label: "None" }, ...DEPARTMENTS.map((d) => ({ value: d, label: DEPARTMENT_NAMES[d] }))];
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, staff } = await requireStaff();
   if (!canManageTeam(staff.role)) redirect("/");
   const { ok, error } = await searchParams;
 
-  const { data, error: loadError } = await supabase.from("ee_staff").select("user_id, email, name, role, active, job_title").order("name");
+  const { data, error: loadError } = await supabase.from("ee_staff").select("user_id, email, name, role, active, job_title, department").order("name");
   if (loadError) throw new Error(`Could not load the team: ${loadError.message}`);
   const rows = (data ?? []) as StaffRow[];
 
@@ -28,7 +29,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <div className="mb-4 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-ink-soft">
         <p>
           <strong>Admin</strong>: everything, including this page. <strong>Reservations</strong>: clients, bookings, prices and days.{" "}
-          <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. Nobody can delete a client or booking.
+          <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. <strong>Marketing</strong>: customer profiles and notes.{" "}
+          <strong>Inspector</strong>: can read everything for review, and change nothing. <strong>Photo Editor</strong>: sees only the photo jobs they are given, with no prices or customer contact details. Nobody can delete a client or booking.
+        </p>
+        <p className="mt-2">
+          The <strong>department</strong> decides which dashboard and calendar someone works in. It is separate from the role, which decides what the database allows. Sales is reserved for later.
         </p>
       </div>
 
@@ -45,6 +50,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <p className="text-xs text-ink-soft">{p.email}</p>
                 </div>
                 <SelectField label="Role" name="role" options={ROLE_OPTIONS} defaultValue={p.role} />
+                <SelectField label="Department" name="department" options={DEPARTMENT_OPTIONS} defaultValue={p.department ?? ""} />
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" name="active" defaultChecked={p.active} className="size-5" />
                   Can sign in

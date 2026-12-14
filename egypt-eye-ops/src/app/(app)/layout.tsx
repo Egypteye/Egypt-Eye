@@ -4,7 +4,7 @@ import { badgeText } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
-import { ROLE_LABELS, canEditBookings, canManageFollowups, canManageTeam, canSeeBookings } from "@/lib/roles";
+import { ROLE_LABELS, canEditBookings, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups } from "@/lib/roles";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // A failed count must never stop the page from opening.
   const counts = await navCounts(supabase, {
     today: todayInCairo(),
-    followups: canManageFollowups(staff.role),
+    followups: canSeeFollowups(staff.role),
     bookings: canSeeBookings(staff.role),
     confirm: canEditBookings(staff.role),
   }).catch(() => ({ followups: 0, today: 0, deposits: 0 }));
@@ -24,13 +24,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Marketing works with customers only: no bookings, prices or daily operations.
   const items: NavItem[] = [{ href: "/home", label: "Home" }];
   if (canSeeBookings(staff.role)) items.push({ href: "/", label: "Dashboard" });
-  if (canManageFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups", badge: badgeText(counts.followups), badgeLabel: `${counts.followups} overdue or due today` });
+  if (canSeeFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups", badge: badgeText(counts.followups), badgeLabel: `${counts.followups} overdue or due today` });
   if (canSeeBookings(staff.role)) items.push(
       { href: "/ops", label: "Today", badge: badgeText(counts.today), badgeLabel: `${counts.today} confirmed services this week need a time or a person` },
       { href: "/bookings", label: "Bookings", badge: badgeText(counts.deposits), badgeLabel: `${counts.deposits} with a deposit but not confirmed` },
       { href: "/register", label: "Register" },
     );
-  items.push({ href: "/customers", label: "Customers" });
+  if (canSeeCustomers(staff.role)) items.push({ href: "/customers", label: "Customers" });
   if (canManageTeam(staff.role)) items.push({ href: "/team", label: "Team" });
 
   return (

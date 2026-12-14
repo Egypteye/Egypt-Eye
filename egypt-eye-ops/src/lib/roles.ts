@@ -6,7 +6,7 @@
 // which refuses the same actions even if someone bypasses the app entirely.
 // scripts/check.mts keeps the two in step.
 
-export const ROLES = ["admin", "reservations", "operations", "marketing"] as const;
+export const ROLES = ["admin", "reservations", "operations", "marketing", "inspector", "photo_editor"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -14,7 +14,44 @@ export const ROLE_LABELS: Record<Role, string> = {
   reservations: "Reservations",
   operations: "Operations",
   marketing: "Marketing",
+  inspector: "Inspector",
+  photo_editor: "Photo Editor",
 };
+
+/** The four roles Home speaks to as "teams" (announcements, objectives, missions). */
+export const HOME_TEAM_ROLES = ["admin", "reservations", "operations", "marketing"] as const;
+
+// ---- Departments ----------------------------------------------------------
+// A department decides which dashboard, calendar and task list someone works
+// in. It is separate from the role (which decides what the database allows).
+// Sales exists as a value only: it has no role, screens or workflows yet.
+
+export const DEPARTMENTS = ["reservations", "operations", "marketing", "sales"] as const;
+export type Department = (typeof DEPARTMENTS)[number];
+export const DEPARTMENT_NAMES: Record<Department, string> = {
+  reservations: "Reservations",
+  operations: "Operations",
+  marketing: "Marketing",
+  sales: "Sales (not active yet)",
+};
+/** Departments that have working screens today. */
+export const ACTIVE_DEPARTMENTS: readonly Department[] = ["reservations", "operations", "marketing"];
+
+export function isDepartmentValue(value: unknown): value is Department {
+  return typeof value === "string" && (DEPARTMENTS as readonly string[]).includes(value);
+}
+
+/** The department a person's screens default to: their own, else from their role. */
+export function homeDepartment(role: Role, department: string | null | undefined): Department | null {
+  if (isDepartmentValue(department) && ACTIVE_DEPARTMENTS.includes(department)) return department;
+  if (role === "reservations" || role === "operations" || role === "marketing") return role;
+  return null;
+}
+
+/** Inspector: reads everything, changes nothing. The database enforces it; this hides the buttons. */
+export function isReadOnly(role: Role): boolean {
+  return role === "inspector";
+}
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
@@ -77,12 +114,22 @@ export function canExportCustomers(role: Role): boolean {
 
 /** Bookings, the register, the daily view. Marketing sees customers only. */
 export function canSeeBookings(role: Role): boolean {
-  return role === "admin" || role === "reservations" || role === "operations";
+  return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
+}
+
+/** Read the follow-up records. (Acting on them is canManageFollowups.) */
+export function canSeeFollowups(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "inspector";
+}
+
+/** Customer profiles. A Photo Editor sees none: they work from a narrow photo view. */
+export function canSeeCustomers(role: Role): boolean {
+  return role !== "photo_editor";
 }
 
 /** Prices, deposits and balances on a customer's profile. */
 export function canSeeCustomerMoney(role: Role): boolean {
-  return role === "admin" || role === "reservations";
+  return role === "admin" || role === "reservations" || role === "inspector";
 }
 
 // ---- Home page ------------------------------------------------------------

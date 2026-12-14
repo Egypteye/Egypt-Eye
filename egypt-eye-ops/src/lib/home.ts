@@ -4,7 +4,7 @@
 
 import { QUOTES } from "./quotes";
 import { OPS_TIMEZONE, daysBetween, isIsoDate } from "./dates";
-import { ROLES, ROLE_LABELS, type Role } from "./roles";
+import { HOME_TEAM_ROLES, ROLE_LABELS, type Role } from "./roles";
 
 // ---- Greeting and quote ---------------------------------------------------
 
@@ -40,6 +40,8 @@ export const DEPARTMENT_LABELS: Record<Role, string> = {
   reservations: "Reservations",
   operations: "On-Ground",
   marketing: "Marketing",
+  inspector: "Inspection",
+  photo_editor: "Photo Editing",
 };
 
 export function departmentLabel(role: Role): string {
@@ -47,7 +49,7 @@ export function departmentLabel(role: Role): string {
 }
 
 export function isDepartment(value: unknown): value is Role {
-  return typeof value === "string" && (ROLES as readonly string[]).includes(value);
+  return typeof value === "string" && (HOME_TEAM_ROLES as readonly string[]).includes(value);
 }
 
 // ---- Audience: who a piece of content is for -------------------------------
@@ -75,7 +77,7 @@ export const DEPT_PREFIX = "dept:";
 
 export function audienceOptions(opts: { allowPeople: boolean; allowPerson: boolean }) {
   const out: { value: string; label: string }[] = [{ value: AUDIENCE_EVERYONE, label: "Everyone" }];
-  for (const r of ROLES) out.push({ value: `${DEPT_PREFIX}${r}`, label: `${DEPARTMENT_LABELS[r]} team` });
+  for (const r of HOME_TEAM_ROLES) out.push({ value: `${DEPT_PREFIX}${r}`, label: `${DEPARTMENT_LABELS[r]} team` });
   if (opts.allowPerson) out.push({ value: AUDIENCE_PERSON, label: "One person (choose below)" });
   if (opts.allowPeople) out.push({ value: AUDIENCE_PEOPLE, label: "Selected people (tick below)" });
   return out;

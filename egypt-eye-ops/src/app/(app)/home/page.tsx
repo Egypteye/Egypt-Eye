@@ -34,7 +34,7 @@ import {
   type ObjectiveView,
   type Person,
 } from "@/lib/home-queries";
-import { canManageFollowups, canManageHome, canManageTeam, canSeeBookings } from "@/lib/roles";
+import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups } from "@/lib/roles";
 import { AvatarUploader } from "./AvatarUploader";
 import {
   addAnnouncementAction,
@@ -206,7 +206,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const links: { href: string; label: string; hint: string }[] = [];
   if (canSeeBookings(staff.role)) links.push({ href: "/", label: "Dashboard", hint: "Bookings at a glance" });
-  if (canManageFollowups(staff.role)) links.push({ href: "/followups", label: "Follow-ups", hint: "Who to contact today" });
+  if (canSeeFollowups(staff.role)) links.push({ href: "/followups", label: "Follow-ups", hint: "Who to contact today" });
   if (canSeeBookings(staff.role)) links.push({ href: "/ops", label: "Today", hint: "What is happening on the ground" });
   links.push({ href: "/customers", label: "Customers", hint: "Everyone we have worked with" });
   if (canSeeBookings(staff.role)) links.push({ href: "/register", label: "Register", hint: "Every booking, in order" });

@@ -29,7 +29,7 @@ import {
   getCustomer,
   mergedProfiles,
 } from "@/lib/queries";
-import { canCorrectCustomers, canEditBookings, canManageFollowups, canMergeCustomers, canSeeBookings, canSeeCustomerMoney } from "@/lib/roles";
+import { canCorrectCustomers, canEditBookings, canMergeCustomers, canSeeBookings, canSeeCustomerMoney, canSeeFollowups } from "@/lib/roles";
 import { addNoteAction, archiveCustomerAction, updateCustomerAction } from "../actions";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -68,7 +68,7 @@ export default async function CustomerPage({
   const [notes, changes, inquiries, merged, rawTrips] = await Promise.all([
     customerNotes(supabase, id),
     customerChanges(supabase, id),
-    canManageFollowups(staff.role) ? customerInquiries(supabase, id) : Promise.resolve([]),
+    canSeeFollowups(staff.role) ? customerInquiries(supabase, id) : Promise.resolve([]),
     mergedProfiles(supabase, id),
     money ? customerTripsWithMoney(supabase, [id]) : customerTrips(supabase, id),
   ]);
@@ -242,7 +242,7 @@ export default async function CustomerPage({
             {money ? <p className="mt-2 text-xs text-ink-soft">Totals come straight from the bookings (cancelled ones left out). Nothing is typed twice.</p> : null}
           </Card>
 
-          {canManageFollowups(staff.role) && inquiries.length > 0 ? (
+          {canSeeFollowups(staff.role) && inquiries.length > 0 ? (
             <Card title={`Inquiries (${inquiries.length})`}>
               <ul className="space-y-2">
                 {inquiries.map((q) => (
