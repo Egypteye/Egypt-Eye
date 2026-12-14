@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, Flash, LinkButton, PageHeader, StatusBadge, buttonClass, inputClass } from "@/components/ui";
+import { DEPOSIT_HINT_SHORT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
@@ -20,6 +21,7 @@ export default async function BookingsPage({
   if (!canSeeBookings(staff.role)) redirect("/customers");
   const { q = "", status = "", ok, error } = await searchParams;
   const bookings = await listBookings(supabase, { q, status });
+  const canEdit = canEditBookings(staff.role);
 
   return (
     <>
@@ -52,7 +54,14 @@ export default async function BookingsPage({
               <Link href={`/bookings/${b.ref}`} className="block rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm transition hover:border-gold-dark">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-bold text-gold-dark">{b.ref}</p>
-                  <StatusBadge status={b.status} />
+                  <span className="flex items-center gap-2">
+                    {canEdit && depositNotConfirmed(b) ? (
+                      <span data-testid="deposit-tag" className="rounded-full bg-gold/25 px-2.5 py-0.5 text-xs font-bold text-gold-dark">
+                        {DEPOSIT_HINT_SHORT}
+                      </span>
+                    ) : null}
+                    <StatusBadge status={b.status} />
+                  </span>
                 </div>
                 <p className="font-semibold text-ink">{b.client?.name ?? "(unknown client)"}</p>
                 <p className="text-sm text-ink-soft">

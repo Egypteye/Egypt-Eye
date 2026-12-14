@@ -254,6 +254,7 @@ export default async function CustomerPage({
                       <p className="text-xs text-ink-soft">
                         {[q.interested_in, q.travel_timing, q.pax ? `${q.pax} pax` : null].filter(Boolean).join(" · ") || "No details"}
                         {q.status === "open" && q.next_followup_on ? ` · follow up ${formatDate(q.next_followup_on)}` : ""}
+                        {q.status === "open" && q.next_action ? ` · ${q.next_action}` : ""}
                         {q.status === "closed" && q.closed_reason ? ` · ${q.closed_reason}` : ""}
                       </p>
                     </Link>

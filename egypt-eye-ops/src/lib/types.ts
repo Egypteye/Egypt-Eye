@@ -16,6 +16,8 @@ export type Lead = {
   itinerary_status: ItineraryStatus;
   last_followup_on: string | null;
   next_followup_on: string | null;
+  /** What to do on that date (free text, optional). Only an open record has one. */
+  next_action: string | null;
   status: LeadStatus;
   closed_reason: string | null;
   notes: string | null;
@@ -33,6 +35,7 @@ export type LeadHistoryEntry = {
   note: string | null;
   itinerary_status: ItineraryStatus | null;
   next_followup_on: string | null;
+  next_action: string | null;
   by_name: string | null;
   created_at: string;
 };

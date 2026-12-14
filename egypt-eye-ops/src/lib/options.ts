@@ -50,6 +50,16 @@ export const SOURCE_SUGGESTIONS = [
 /** Where the request came from: the same list as clients, plus "Other". */
 export const LEAD_PLATFORMS = [...SOURCE_SUGGESTIONS, "Other"] as const;
 
+/** Typing aids for "Next action": every box also accepts anything the team actually means. */
+export const NEXT_ACTION_SUGGESTIONS = [
+  "Send quotation",
+  "Follow up about the itinerary",
+  "Contact the customer again",
+  "Wait for customer confirmation",
+  "Send payment instructions",
+] as const;
+export const NEXT_ACTION_MAX = 200;
+
 export const LEAD_STATUSES = ["open", "booked", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {

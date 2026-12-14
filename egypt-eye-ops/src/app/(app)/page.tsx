@@ -2,12 +2,13 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, DueBadge, Empty, Flash, PageHeader, StatusBadge } from "@/components/ui";
+import { DEPOSIT_HINT_SHORT } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { dayOfMonth, formatDate, formatTime, todayInCairo, weekdayShort } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { BOOKING_STATUSES, STATUS_LABELS } from "@/lib/options";
 import { followupSummary, getDashboard, type FollowupSummary } from "@/lib/queries";
-import { canManageFollowups, canSeeBookings } from "@/lib/roles";
+import { canEditBookings, canManageFollowups, canSeeBookings } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -58,7 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       <Link href={`/followups/${l.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-ink">{l.name}</span>
-                          <span className="block truncate text-xs text-ink-soft">{[l.platform, l.interested_in].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-xs text-ink-soft">{[l.next_action, l.platform, l.interested_in].filter(Boolean).join(" · ")}</span>
                         </span>
                         <DueBadge next={l.next_followup_on} today={today} />
                       </Link>
@@ -131,6 +132,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ))}
             </ul>
           )}
+          {canEditBookings(staff.role) && d.depositNotConfirmed.length > 0 ? (
+            <div data-testid="deposit-attention" className="mt-4 border-t border-black/5 pt-3">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">{DEPOSIT_HINT_SHORT} (still not on Today)</p>
+              <ul className="space-y-1 text-sm">
+                {d.depositNotConfirmed.map((b) => (
+                  <li key={b.id}>
+                    <Link href={`/bookings/${b.ref}`} className="underline">
+                      {b.client?.name ?? "(unknown)"} · {b.ref} ({STATUS_LABELS[b.status]})
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {d.unconfirmedSoon.length > 0 ? (
             <div className="mt-4 border-t border-black/5 pt-3">
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">Dated but not confirmed (not on Today)</p>

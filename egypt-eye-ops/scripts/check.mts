@@ -5,7 +5,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, resolveNextDate, todayInCairo } from "../src/lib/dates";
 import { safeReturnTo } from "../src/lib/flash";
-import { filterByWhen, groupLeads } from "../src/lib/leads";
+import { filterByWhen, groupLeads, parseNextAction } from "../src/lib/leads";
+import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
 import { formatUsd, parseUsdInput } from "../src/lib/money";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
@@ -577,6 +578,32 @@ check("a bonus is stored as whole pounds and a claim cannot be paid before appro
 check("places on a mission are limited by the database", /max_takers\s+smallint not null default 1 check \(max_takers between 1 and 50\)/.test(hoCode.replace(/\n/g, " ")) && /max_takers/.test(hoCode.slice(hoCode.indexOf("function public.ee_mission_claim"))));
 check("the photo bucket is private and small", /public = false, file_size_limit = 524288/.test(hoCode) && /values \('ee-avatars', 'ee-avatars', false/.test(hoCode));
 check("a photo can only be written inside the person's own folder", (hoCode.match(/create policy ee_avatars_(insert|update|delete)[^;]*\(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/g) ?? []).length === 3);
+
+// --- Phase 1: next action, menu badges, deposit hint --------------------------
+check("an empty next action means nothing planned, and is allowed", eq(JSON.stringify(parseNextAction("   ")), JSON.stringify({ value: null })) && eq(JSON.stringify(parseNextAction(null)), JSON.stringify({ value: null })));
+check("a next action is trimmed and tidied", eq(JSON.stringify(parseNextAction("  Send   quotation ")), JSON.stringify({ value: "Send quotation" })));
+check("a next action of 200 characters is fine, 201 is refused", "value" in parseNextAction("x".repeat(200)) && "error" in parseNextAction("x".repeat(201)));
+const naLead = (id: string, next: string | null, action: string | null, status: Lead["status"] = "open") => ({ ...lead(id, next), status, next_action: action }) as Lead;
+const naGroups = groupLeads([naLead("a", "2026-12-01", "Send quotation"), naLead("b", "2026-12-01", null), naLead("c", null, "  "), naLead("d", "2027-03-01", null, "closed")], T);
+check("'No action set' lists open records with nothing planned, whatever their date", eq(naGroups.noaction.map((l) => l.id).sort().join(), "b,c"));
+check("'No action set' does not take records out of their date box", naGroups.overdue.length === 2 && naGroups.none.length === 1);
+check("the 'No action set' filter returns exactly that list", eq(filterByWhen([naLead("a", "2026-12-01", "Send quotation"), naLead("b", "2026-12-01", null)], "noaction", T).map((l) => l.id).join(), "b"));
+check("a deposit on an Inquiry or Quoted booking is flagged", depositNotConfirmed({ status: "quoted", deposit_cents: 5000 }) && depositNotConfirmed({ status: "inquiry", deposit_cents: 1 }));
+check("no flag when there is no deposit, or the booking is already past that stage", !depositNotConfirmed({ status: "quoted", deposit_cents: 0 }) && !depositNotConfirmed({ status: "confirmed", deposit_cents: 5000 }) && !depositNotConfirmed({ status: "completed", deposit_cents: 5000 }) && !depositNotConfirmed({ status: "cancelled", deposit_cents: 5000 }));
+check("a confirmed booking with no deposit is NOT flagged (that rule is left to the owner)", !depositNotConfirmed({ status: "confirmed", deposit_cents: 0 }));
+check("menu badges: nothing for zero, the number up to 9, then 9+", badgeText(0) === null && badgeText(-3) === null && badgeText(4) === "4" && badgeText(9) === "9" && badgeText(10) === "9+");
+const layoutSrc = read("src/app/(app)/layout.tsx");
+check("only the roles that can use Follow-ups are counted for it", /followups: canManageFollowups\(staff\.role\)/.test(layoutSrc) && /confirm: canEditBookings\(staff\.role\)/.test(layoutSrc));
+check("a failed badge count can never stop a page opening", /navCounts\([^]*?\.catch\(/.test(layoutSrc));
+const bookingPageSrc = read("src/app/(app)/bookings/[ref]/page.tsx");
+check("the deposit hint never changes a status: it only shows text", /depositNotConfirmed\(booking\)/.test(bookingPageSrc) && !/status: ?"confirmed"/.test(read("src/lib/attention.ts")));
+const m6 = read("supabase/006_next_action.sql");
+const m6c = m6.replace(/--[^\n]*/g, "");
+check("migration 006 only adds: no table or column is dropped", !/drop (table|column)/i.test(m6c.replace(/alter table[^;]*drop constraint[^;]*;/gi, "")) && !/\bdelete from\b|\btruncate\b/i.test(m6c));
+check("migration 006: the new function pins its search path and is closed to anon", /set search_path = public, pg_temp/.test(m6c) && /revoke all on function public\.ee_log_followup\(uuid, date, text, text, date, text\) from public, anon/.test(m6c));
+check("migration 006: a closed or booked record has no planned action", /if new\.status <> 'open' then\s+new\.next_action := null/.test(m6c));
+check("migration 006: the action is length-limited by the database", (m6c.match(/length\(next_action\) <= 200/g) ?? []).length === 2);
+check("the follow-up actions all carry the next action to the database", (read("src/app/(app)/followups/actions.ts").match(/parseNextAction\(formData\.get\("next_action"\)\)/g) ?? []).length === 3);
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

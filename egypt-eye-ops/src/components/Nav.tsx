@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; badge?: string | null; badgeLabel?: string };
 
 // A horizontal strip that scrolls on a narrow phone rather than wrapping into
 // several rows. The current section is highlighted.
@@ -24,6 +24,11 @@ export function Nav({ items }: { items: NavItem[] }) {
                 }`}
               >
                 {item.label}
+                {item.badge ? (
+                  <span data-testid="nav-badge" aria-label={item.badgeLabel} title={item.badgeLabel} className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-terracotta px-1.5 text-xs font-bold leading-5 text-white">
+                    {item.badge}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

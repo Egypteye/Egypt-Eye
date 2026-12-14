@@ -213,14 +213,14 @@ export async function leadsForClient(db: Db, clientId: string): Promise<LeadLink
   return (data ?? []) as LeadLink[];
 }
 
-export type CustomerInquiry = Pick<Lead, "id" | "name" | "status" | "platform" | "interested_in" | "travel_timing" | "pax" | "next_followup_on" | "request_date" | "closed_reason" | "created_at">;
+export type CustomerInquiry = Pick<Lead, "id" | "name" | "status" | "platform" | "interested_in" | "travel_timing" | "pax" | "next_followup_on" | "next_action" | "request_date" | "closed_reason" | "created_at">;
 
 /** A customer's inquiries and follow-ups. Only reservations and admins can read the list, so for others this is empty. */
 export async function customerInquiries(db: Db, customerId: string): Promise<CustomerInquiry[]> {
   if (!isUuid(customerId)) return [];
   const { data } = await db
     .from("ee_leads")
-    .select("id, name, status, platform, interested_in, travel_timing, pax, next_followup_on, request_date, closed_reason, created_at")
+    .select("id, name, status, platform, interested_in, travel_timing, pax, next_followup_on, next_action, request_date, closed_reason, created_at")
     .eq("client_id", customerId)
     .order("created_at", { ascending: false });
   return (data ?? []) as CustomerInquiry[];
@@ -307,6 +307,8 @@ export type DashboardData = {
   todayGuests: number;
   needsAttention: OpsRow[];
   unconfirmedSoon: OpsRow[];
+  /** Deposit recorded but still Inquiry or Quoted, dated or not. */
+  depositNotConfirmed: BookingRow[];
   statusCounts: Record<BookingStatus, number>;
   balanceDueCents: number;
   recent: BookingRow[];
@@ -315,7 +317,7 @@ export type DashboardData = {
 export async function getDashboard(db: Db, today: string): Promise<DashboardData> {
   const weekEnd = addDays(today, 6);
 
-  const [daysResult, statusResult, recentResult] = await Promise.all([
+  const [daysResult, statusResult, recentResult, depositResult] = await Promise.all([
     db
       .from("ee_booking_days")
       .select(OPS_SELECT)
@@ -323,7 +325,9 @@ export async function getDashboard(db: Db, today: string): Promise<DashboardData
       .lte("service_date", weekEnd),
     db.from("ee_bookings").select("status").limit(5000),
     db.from("ee_bookings").select(BOOKING_SELECT).order("created_at", { ascending: false }).limit(5),
+    db.from("ee_bookings").select(BOOKING_SELECT).in("status", ["inquiry", "quoted"]).gt("deposit_cents", 0).order("created_at", { ascending: false }).limit(20),
   ]);
+  if (depositResult.error) throw new Error(`Could not load bookings waiting for confirmation: ${depositResult.error.message}`);
   if (daysResult.error) throw new Error(`Could not load the week: ${daysResult.error.message}`);
   if (statusResult.error) throw new Error(`Could not load booking totals: ${statusResult.error.message}`);
   if (recentResult.error) throw new Error(`Could not load recent bookings: ${recentResult.error.message}`);
@@ -370,6 +374,7 @@ export async function getDashboard(db: Db, today: string): Promise<DashboardData
     todayGuests: todayRows.reduce((n, r) => n + r.booking.guests, 0),
     needsAttention,
     unconfirmedSoon,
+    depositNotConfirmed: ((depositResult.data ?? []) as RawBookingRow[]).map(toBookingRow),
     statusCounts,
     balanceDueCents,
     recent: ((recentResult.data ?? []) as RawBookingRow[]).map(toBookingRow),
@@ -561,4 +566,65 @@ export async function customerTripsWithMoney(db: Db, customerIds?: string[]): Pr
     void _days;
     return { ...rest, customer_id: client_id, first_date: dates[0] ?? null, last_date: dates[dates.length - 1] ?? null };
   });
+}
+
+// ---------------------------------------------------------------------------
+// Menu badges: the same rules as the dashboard, so the numbers cannot disagree.
+// Each count is one small read through the signed-in person's own session, so
+// the database only ever counts what that person may see.
+// ---------------------------------------------------------------------------
+
+export type NavCounts = {
+  /** Open follow-ups that are overdue or due today (admin and reservations). */
+  followups: number;
+  /** Confirmed services in the next 7 days with no pickup time or nobody assigned. */
+  today: number;
+  /** Bookings with a deposit recorded that are still Inquiry or Quoted (admin and reservations). */
+  deposits: number;
+};
+
+export async function navCounts(db: Db, opts: { today: string; followups: boolean; bookings: boolean; confirm: boolean }): Promise<NavCounts> {
+  const counts: NavCounts = { followups: 0, today: 0, deposits: 0 };
+  const jobs: PromiseLike<void>[] = [];
+  if (opts.followups) {
+    jobs.push(
+      db
+        .from("ee_leads")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "open")
+        .not("next_followup_on", "is", null)
+        .lte("next_followup_on", opts.today)
+        .then(({ count }) => {
+          counts.followups = count ?? 0;
+        }),
+    );
+  }
+  if (opts.bookings) {
+    jobs.push(
+      db
+        .from("ee_booking_days")
+        .select("id, pickup_time, assigned_to, ee_bookings!inner(status)")
+        .gte("service_date", opts.today)
+        .lte("service_date", addDays(opts.today, 6))
+        .eq("ee_bookings.status", "confirmed")
+        .limit(500)
+        .then(({ data }) => {
+          counts.today = ((data ?? []) as { pickup_time: string | null; assigned_to: string | null }[]).filter((r) => !r.assigned_to?.trim() || !r.pickup_time).length;
+        }),
+    );
+  }
+  if (opts.confirm) {
+    jobs.push(
+      db
+        .from("ee_bookings")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["inquiry", "quoted"])
+        .gt("deposit_cents", 0)
+        .then(({ count }) => {
+          counts.deposits = count ?? 0;
+        }),
+    );
+  }
+  await Promise.all(jobs);
+  return counts;
 }

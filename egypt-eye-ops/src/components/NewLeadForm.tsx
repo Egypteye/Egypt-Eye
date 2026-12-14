@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { createLeadAction, type CreateLeadState } from "@/app/(app)/followups/actions";
 import { LeadFields } from "@/components/LeadFields";
+import { NextActionField } from "@/components/NextActionField";
 import { NextDateFields } from "@/components/NextDateFields";
 import { Flash, buttonClass, buttonQuietClass } from "@/components/ui";
 import type { Lead } from "@/lib/types";
@@ -70,6 +71,9 @@ export function NewLeadForm({ today }: { today: string }) {
         <LeadFields today={today} lead={state.values ? typed : undefined} />
         <div className="border-t border-black/5 pt-4">
           <NextDateFields today={today} defaults={{ preset: v.next_preset, date: v.next_date }} />
+          <div className="mt-4">
+            <NextActionField defaultValue={v.next_action} />
+          </div>
         </div>
       </div>
       <button type="submit" disabled={pending} className={buttonClass}>

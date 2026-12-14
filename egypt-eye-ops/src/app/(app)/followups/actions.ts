@@ -6,6 +6,7 @@ import { formatDate, isIsoDate, resolveNextDate, todayInCairo } from "@/lib/date
 import { friendlyError } from "@/lib/errors";
 import { done, fail } from "@/lib/flash";
 import { LEAD_PLATFORMS, isItineraryStatus } from "@/lib/options";
+import { parseNextAction } from "@/lib/leads";
 import { findCustomerMatches, isUuid } from "@/lib/queries";
 import type { CustomerMatch } from "@/lib/types";
 import { canManageFollowups } from "@/lib/roles";
@@ -109,6 +110,8 @@ export async function createLeadAction(_previous: CreateLeadState, formData: For
   if ("error" in parsed) return { error: parsed.error, values };
   const next = resolveNextDate(String(formData.get("next_preset") ?? ""), String(formData.get("next_date") ?? ""), today);
   if ("error" in next) return { error: next.error, values };
+  const action = parseNextAction(formData.get("next_action"));
+  if ("error" in action) return { error: action.error, values };
 
   // Which profile does this belong to? "" = not asked yet, "new" = a new person, or an id.
   const choice = String(formData.get("customer") ?? "");
@@ -125,7 +128,7 @@ export async function createLeadAction(_previous: CreateLeadState, formData: For
 
   const { data, error } = await supabase
     .from("ee_leads")
-    .insert({ ...parsed.fields, next_followup_on: next.date })
+    .insert({ ...parsed.fields, next_followup_on: next.date, next_action: action.value })
     .select("id")
     .single();
   if (error || !data) return { error: friendlyError(error ?? { message: "no row returned" }), values };
@@ -167,10 +170,12 @@ export async function rescheduleLeadAction(id: string, formData: FormData) {
 
   const next = resolveNextDate(String(formData.get("next_preset") ?? ""), String(formData.get("next_date") ?? ""), todayInCairo());
   if ("error" in next) fail(back, next.error);
+  const action = parseNextAction(formData.get("next_action"));
+  if ("error" in action) fail(back, action.error);
 
   const { data, error } = await supabase
     .from("ee_leads")
-    .update({ next_followup_on: next.date })
+    .update({ next_followup_on: next.date, next_action: action.value })
     .eq("id", id)
     .eq("status", "open")
     .select("id");
@@ -198,6 +203,8 @@ export async function logFollowupAction(id: string, formData: FormData) {
 
   const next = resolveNextDate(String(formData.get("next_preset") ?? ""), String(formData.get("next_date") ?? ""), today);
   if ("error" in next) fail(back, next.error);
+  const action = parseNextAction(formData.get("next_action"));
+  if ("error" in action) fail(back, action.error);
 
   const { error } = await supabase.rpc("ee_log_followup", {
     p_lead: id,
@@ -205,6 +212,7 @@ export async function logFollowupAction(id: string, formData: FormData) {
     p_note: text(formData, "note"),
     p_itinerary: itinerary,
     p_next: next.date,
+    p_next_action: action.value,
   });
   if (error) fail(back, friendlyError(error));
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LeadFields } from "@/components/LeadFields";
+import { NextActionField } from "@/components/NextActionField";
 import { NextDateFields } from "@/components/NextDateFields";
 import {
   Card,
@@ -81,6 +82,9 @@ export default async function LeadPage({
               <>
                 <DueBadge next={lead.next_followup_on} today={today} />
                 {lead.next_followup_on ? <span className="mt-1 block text-sm text-ink">{formatDate(lead.next_followup_on)}</span> : null}
+                <span data-testid="next-action" className={`mt-1 block text-sm ${lead.next_action ? "font-semibold text-ink" : "text-ink-soft"}`}>
+                  {lead.next_action ?? "No action set"}
+                </span>
               </>
             ) : (
               "—"
@@ -152,6 +156,7 @@ export default async function LeadPage({
                 </div>
                 <TextArea label="What happened" name="note" rows={3} placeholder="Sent the itinerary, asked about dates, no reply…" />
                 <NextDateFields today={today} />
+                <NextActionField defaultValue={lead.next_action} id="next-action-log" />
                 <button type="submit" className={buttonClass}>
                   Save follow-up
                 </button>
@@ -187,6 +192,7 @@ export default async function LeadPage({
                       {[
                         h.kind === "followup" && h.itinerary_status ? ITINERARY_LABELS[h.itinerary_status] : null,
                         h.next_followup_on ? `Next set: ${formatDate(h.next_followup_on)}` : null,
+                        h.next_action ? `Next action: ${h.next_action}` : null,
                         h.by_name ? `by ${h.by_name}` : null,
                       ]
                         .filter(Boolean)
@@ -286,6 +292,7 @@ export default async function LeadPage({
               <Card title="Change the next follow-up">
                 <form action={rescheduleLeadAction.bind(null, lead.id)} className="space-y-4">
                   <NextDateFields today={today} label="Move it to" />
+                  <NextActionField defaultValue={lead.next_action} id="next-action-move" />
                   <button type="submit" className={buttonQuietClass}>
                     Move the reminder
                   </button>

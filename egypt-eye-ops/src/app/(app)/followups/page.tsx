@@ -37,11 +37,12 @@ export default async function FollowupsPage({ searchParams }: { searchParams: Pr
       <Flash error={error} ok={ok} />
 
       {groups ? (
-        <ul className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <ul className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <Tile href={tileHref({ q, platform }, "overdue")} label="Overdue" count={groups.overdue.length} tone="bad" active={when === "overdue"} />
           <Tile href={tileHref({ q, platform }, "today")} label="Today" count={groups.today.length} tone="warn" active={when === "today"} />
           <Tile href={tileHref({ q, platform }, "week")} label="Next 7 days" count={groups.week.length} tone="calm" active={when === "week"} />
           <Tile href={tileHref({ q, platform }, "none")} label="No date set" count={groups.none.length} tone="calm" active={when === "none"} />
+          <Tile href={tileHref({ q, platform }, "noaction")} label="No action set" count={groups.noaction.length} tone="calm" active={when === "noaction"} />
         </ul>
       ) : null}
 
@@ -160,6 +161,8 @@ function LeadList({ leads, today }: { leads: Lead[]; today: string }) {
               {l.status === "open" ? (
                 <>
                   <span className="font-semibold text-ink">Next: {l.next_followup_on ? formatDate(l.next_followup_on) : "not set"}</span>
+                  {" · "}
+                  {l.next_action ? <span data-testid="lead-action" className="font-semibold text-gold-dark">{l.next_action}</span> : <span data-testid="lead-no-action" className="text-terracotta">No action set</span>}
                   {" · "}Last: {l.last_followup_on ? formatDate(l.last_followup_on) : "none yet"}
                 </>
               ) : (

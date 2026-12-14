@@ -17,6 +17,7 @@ import {
   buttonQuietClass,
   inputClass,
 } from "@/components/ui";
+import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd, usdInputValue } from "@/lib/money";
@@ -68,6 +69,12 @@ export default async function BookingPage({
         </Link>
       </PageHeader>
       <Flash error={error} ok={ok} />
+
+      {canEditBookings(staff.role) && depositNotConfirmed(booking) ? (
+        <p role="status" data-testid="deposit-hint" className="mb-4 rounded-lg border border-gold-dark/40 bg-gold/15 px-4 py-3 text-sm text-ink">
+          {DEPOSIT_HINT}
+        </p>
+      ) : null}
 
       {fromLead ? (
         <p className="mb-4 text-sm text-ink-soft">
