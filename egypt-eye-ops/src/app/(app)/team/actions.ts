@@ -39,3 +39,20 @@ export async function setStaffAction(userId: string, formData: FormData) {
   revalidatePath("/team");
   done("/team", "Saved.");
 }
+
+/** The job title shown under a person's name on their Home page. Blank clears it. */
+export async function setStaffTitleAction(userId: string, formData: FormData) {
+  const { supabase, staff } = await requireStaff();
+  if (!canManageTeam(staff.role)) fail("/", "Only an admin can manage the team.");
+  if (!isUuid(userId)) fail("/team", "That person doesn't exist.");
+
+  const title = String(formData.get("job_title") ?? "").trim();
+  if (title.length > 80) fail("/team", "Keep the job title under 80 characters.");
+
+  const { error } = await supabase.rpc("ee_set_staff_title", { p_user: userId, p_title: title });
+  if (error) fail("/team", friendlyError(error));
+
+  revalidatePath("/team");
+  revalidatePath("/home");
+  done("/team", "Job title saved.");
+}

@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import { Card, Field, Flash, PageHeader, SelectField, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { ROLES, ROLE_LABELS, canManageTeam } from "@/lib/roles";
-import { addStaffAction, setStaffAction } from "./actions";
+import { addStaffAction, setStaffAction, setStaffTitleAction } from "./actions";
 
 export const metadata: Metadata = { title: "Team" };
 
-type StaffRow = { user_id: string; email: string; name: string | null; role: (typeof ROLES)[number]; active: boolean };
+type StaffRow = { user_id: string; email: string; name: string | null; role: (typeof ROLES)[number]; active: boolean; job_title: string | null };
 
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
 
@@ -16,7 +16,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   if (!canManageTeam(staff.role)) redirect("/");
   const { ok, error } = await searchParams;
 
-  const { data, error: loadError } = await supabase.from("ee_staff").select("user_id, email, name, role, active").order("name");
+  const { data, error: loadError } = await supabase.from("ee_staff").select("user_id, email, name, role, active, job_title").order("name");
   if (loadError) throw new Error(`Could not load the team: ${loadError.message}`);
   const rows = (data ?? []) as StaffRow[];
 
@@ -51,6 +51,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 </label>
                 <button type="submit" className={buttonQuietClass}>
                   Save
+                </button>
+              </form>
+              <form action={setStaffTitleAction.bind(null, p.user_id)} className="mt-3 flex flex-wrap items-end gap-3 border-t border-black/5 pt-3">
+                <Field label="Job title (shown on their Home page)" name="job_title" defaultValue={p.job_title} maxLength={80} className="min-w-48 flex-1" />
+                <button type="submit" className={buttonQuietClass}>
+                  Save title
                 </button>
               </form>
             </li>

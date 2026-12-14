@@ -38,7 +38,7 @@ export async function proxy(request: NextRequest) {
   const onLogin = path === "/login";
 
   if ((!user && !onLogin) || (user && onLogin)) {
-    const redirect = NextResponse.redirect(new URL(onLogin ? "/" : "/login", request.url));
+    const redirect = NextResponse.redirect(new URL(onLogin ? "/home" : "/login", request.url));
     // Carry the refreshed session cookie along with the redirect.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;

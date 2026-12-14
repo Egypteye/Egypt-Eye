@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { staff } = await requireStaff();
 
   // Marketing works with customers only: no bookings, prices or daily operations.
-  const items: NavItem[] = [];
+  const items: NavItem[] = [{ href: "/home", label: "Home" }];
   if (canSeeBookings(staff.role)) items.push({ href: "/", label: "Dashboard" });
   if (canManageFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups" });
   if (canSeeBookings(staff.role)) items.push({ href: "/ops", label: "Today" }, { href: "/bookings", label: "Bookings" }, { href: "/register", label: "Register" });
@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-black/10 bg-ink">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-3 pb-2">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-2">
           <div className="flex items-center gap-3">
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-gold-light">Egypt Eye · Ops</p>
             <div className="ml-auto flex items-center gap-2">
@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>
     </div>
   );
 }

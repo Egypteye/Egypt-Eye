@@ -1,18 +1,44 @@
 # Egypt Eye Ops — the simple operations system
 
-A small web app for Egypt Eye Travel & Tours. It does eight things and nothing else:
+A small web app for Egypt Eye Travel & Tours. It does nine things and nothing else:
 
-1. **Customers** — one permanent profile per person, started with a name and filled in over time; the same profile is used by follow-ups, bookings, on-ground and marketing.
-2. **Bookings** — create a booking for a new or existing client; one or more days; price, deposit, balance.
-3. **Today** — the daily operations view: who is being picked up, when, where, by whom, with the itinerary and important notes.
-4. **Dashboard** — today at a glance, the next 7 days, what still needs a time or a person, bookings by status.
-5. **Team & login** — sign in with email and password; four roles decide who can do what.
-6. **Follow-ups** — the Reservations team's handwritten "Follow Up List", on screen, with reminders and history.
-7. **Register** — the "Photoshoot Checklist" on screen: every booking in one table, with photo delivery and camel/horse counts.
-8. **Excel / CSV export** of the customer list (Admin only).
+1. **Home** — the first page after signing in: a personal welcome, a quote of the day, the company vision, daily objectives, announcements, extra missions with bonuses, events and quick links.
+2. **Customers** — one permanent profile per person, started with a name and filled in over time; the same profile is used by follow-ups, bookings, on-ground and marketing.
+3. **Bookings** — create a booking for a new or existing client; one or more days; price, deposit, balance.
+4. **Today** — the daily operations view: who is being picked up, when, where, by whom, with the itinerary and important notes.
+5. **Dashboard** — today at a glance, the next 7 days, what still needs a time or a person, bookings by status.
+6. **Team & login** — sign in with email and password; four roles decide who can do what.
+7. **Follow-ups** — the Reservations team's handwritten "Follow Up List", on screen, with reminders and history.
+8. **Register** — the "Photoshoot Checklist" on screen: every booking in one table, with photo delivery and camel/horse counts.
+9. **Excel / CSV export** of the customer list (Admin only).
 
 It works in any browser on a phone or a computer. There is no inbox, no social-media feature, no invoicing and no
 reporting. Those can be added later, one at a time.
+
+---
+
+## The Home page
+
+Everyone lands here after signing in (`/home`). The booking dashboard is still at `/` under **Dashboard**. It is a grid of
+soft pastel cards of different sizes on a computer, and one column on a phone.
+
+| Card | What it does | Who changes it |
+|---|---|---|
+| **Welcome** | Photo, first name, job title and department, and *Good morning / afternoon / evening* by the time in Cairo. All of it comes from the person's own account. | Each person uploads their own photo (shrunk on their phone first and kept in a private storage bucket). Admin sets job titles on the **Team** page. |
+| **Quote of the day** | One short line, the same for everyone all day, changing at Cairo midnight. About 60 original lines, chosen by date, so there is nothing to type or schedule. | Edit `src/lib/quotes.ts` to change the list. |
+| **Egypt Eye Vision 2027** | A headline and a paragraph. Blank until management writes it. | Admin |
+| **Daily objectives** | Title, short description, optional due date, for everyone, one department or one person. Each person ticks their own as done. Management sees "3 of 6 done" and can close an objective. No points or scores. | Admin creates and closes; each person ticks their own |
+| **Announcements** | Title, message, date, for everyone, a department or selected people. Important ones are shaded red with a badge. | Admin |
+| **Extra missions and bonuses** | Title, description, who is eligible, optional bonus in Egyptian pounds, optional deadline, and how many people can take it (default 1). Someone can say *I'm interested* (which does not use up a place), or *Take it* (which does). They hand it in with a note; management approves it or sends it back with a note, and marks the bonus as paid when it is. No leaderboard, points or ranking. | Admin creates, reviews and confirms payment; people take, hand in and withdraw |
+| **Coming up** | Upcoming company events. | Admin |
+| **Quick links** | Only the pages that person's role can open. | Automatic |
+
+*Department* means the person's role: Management (admin), Reservations, On-Ground (operations), Marketing. Only
+**Admin** manages Home content. Everyone sees only what is meant for them: the database itself hides other people's
+objectives, announcements and missions, and only the places taken, not who took them, are visible to others.
+Objectives, announcements and missions are never deleted, only closed or taken off the page.
+
+Not built (kept simple on purpose): team spotlight and idea of the week.
 
 ---
 
@@ -179,7 +205,9 @@ own tables are never touched) and can be hosted on a free Vercel project.
 | See the register | yes | yes | yes | no |
 | Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** | no |
 | Change a booking's source | yes | yes | no | no |
-| Manage the team | **yes** | no | no | no |
+| Manage the team (including job titles) | **yes** | no | no | no |
+| Home page: see their own objectives, announcements and missions, tick objectives, take and hand in missions, set their own photo | yes | yes | yes | yes |
+| Home page: write the vision, create objectives, announcements, missions and events, review missions, confirm bonuses | **yes** | no | no | no |
 
 **Nobody can delete a customer or a booking.** Customers are *archived* (or *merged*), bookings are *cancelled with a reason*, so the
 history is never lost. A day can only be removed while the booking still has another day.
@@ -296,7 +324,24 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   cached, admin only, 401/403), a 375px phone screen, signed-out access and the old `/clients` addresses. The 25 booking,
   35 follow-up and 48 register steps were re-run on the final code and all pass. All test data and test accounts were
   removed afterwards.
-- **Offline safety checks:** 247 checks (`npm run check`) on dates (including Cairo time), money, roles, redirects,
+- **The Home rules, in the real database:** `supabase/tests/005_home_test.sql` ran 243 checks as a stranger, a website
+  customer, switched-off staff, Marketing, Operations, Reservations and Admin. 241 passed. The other 2 tried to delete a
+  photo file with plain SQL, which Supabase never allows for anyone, so they tested nothing real; I removed them and did
+  not re-run the file afterwards. They cover: who sees which objective, announcement and mission; ticking only your own;
+  the place limit on missions; the approval and bonus steps; admin-only writing; nobody writing claims directly; job
+  titles; and photos only inside your own folder.
+- **The Home page in a real browser, against the real database:** 30 steps (`e2e/home.mts`) — sign-in lands on Home,
+  greeting, name and department from the account, the same quote for everyone, vision writing and viewing, job titles,
+  photo upload (shrunk to 400 by 400, a small JPEG, private), objectives for company, department and one person with
+  each person seeing only theirs, ticking and unticking with the management count, announcements by audience with
+  important ones standing out, a full mission cycle (interested, take, the limit, hand in, send back with a note,
+  approve, bonus paid), events, role-based quick links, the dashboard still at `/`, a 375px phone with one column and no
+  sideways scrolling, and an employee's attempts to write straight to the database being refused. Proven by breaking the
+  code: the management check removed on two actions, the greeting boundary moved, the quote taken from chance, decimals
+  allowed in a bonus (all five caught by the offline checks), and in the browser the page treating everyone as
+  management, the important style removed, and Marketing given the bookings links (each caught). All test data, test
+  accounts and test photos were removed afterwards.
+- **Offline safety checks:** 320 checks (`npm run check`) on dates (including Cairo time), money, roles, redirects,
   phone/email/handle matching and search, fill-only updates, the export (formula guard, cancelled bookings left out of
   totals), "every action checks the login", "no secret key", and the database's security settings.
 - **Proven by deliberately breaking the code (mutation tests):** 20 offline breaks — 18 were caught by a check; one
@@ -314,6 +359,7 @@ project; they can sign in here but see nothing and are shown a "no access" page.
 - No file uploads (itineraries are a link), no emails or WhatsApp sending, no payments, no reports.
 - Prices are in US dollars only.
 - Fady Farag has no access yet (needs a login, see above).
+- Home: the quotes are written by us and are not attributed to anyone; the vision text is blank until management writes it; bonuses are whole Egyptian pounds and nothing is paid by the app, it only records that management paid; the Home pages and photo upload have not been tried on a real phone or on the live site.
 
 ## Ideas for later (not built — decide together after you have used it)
 
@@ -334,10 +380,11 @@ npx tsx e2e/run.mts                  # browser test, needs two test logins (see 
 npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ and e2e-ops@ test logins
 npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
 npx tsx e2e/customers.mts            # customer database browser test, needs e2e-admin@, e2e-res@, e2e-ops@ and e2e-mkt@ (a Marketing login)
+npx tsx e2e/home.mts                 # Home page browser test, same four test logins
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql` and `004_customers.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql` and `005_home.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

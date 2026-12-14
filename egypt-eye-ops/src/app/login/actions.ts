@@ -28,7 +28,7 @@ export async function signIn(formData: FormData) {
     }
     fail("/login", "That email and password don't match. Check them and try again.");
   }
-  redirect("/");
+  redirect("/home");
 }
 
 export async function signOut() {

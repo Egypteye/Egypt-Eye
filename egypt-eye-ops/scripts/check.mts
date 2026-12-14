@@ -20,6 +20,7 @@ import {
   canExportCustomers,
   canFillCustomers,
   canManageFollowups,
+  canManageHome,
   canManageTeam,
   canMergeCustomers,
   canSeeBookings,
@@ -38,6 +39,30 @@ import {
   missingDetails,
   parseCustomerForm,
 } from "../src/lib/customers";
+import {
+  AUDIENCE_PEOPLE,
+  AUDIENCE_PERSON,
+  DEPARTMENT_LABELS,
+  audienceLabel,
+  audienceOptions,
+  avatarExt,
+  avatarPathFor,
+  cairoHour,
+  formatEgp,
+  greetingForHour,
+  initialsOf,
+  isOwnAvatarPath,
+  missionStatus,
+  objectiveStatus,
+  parseAudience,
+  parseBonus,
+  parseMaxTakers,
+  parseOptionalDate,
+  parseTitleBody,
+  progressLabel,
+  quoteForDate,
+} from "../src/lib/home";
+import { QUOTES } from "../src/lib/quotes";
 import { buildXlsx, columnName, crc32, customerSheets, guardFormula, toCsv } from "../src/lib/export";
 import type { Client, CustomerRow } from "../src/lib/types";
 
@@ -172,7 +197,7 @@ for (const f of srcFiles.filter((f) => read(f).startsWith('"use server"') && !f.
 }
 const secretHits = srcFiles.filter((f) => /SERVICE_ROLE|service_role|sb_secret_/.test(read(f)));
 check("no secret key is referenced anywhere in src", secretHits.length === 0, secretHits.join(", "));
-const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql", "supabase/003_register.sql", "supabase/004_customers.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
+const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql", "supabase/003_register.sql", "supabase/004_customers.sql", "supabase/005_home.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
 check("no Flying Dresses or Hera content", scope.length === 0, scope.join(", "));
 
 // --- Database file facts ---------------------------------------------------
@@ -468,6 +493,90 @@ check("every function that runs with elevated rights pins its search path", cuCo
 check("the new functions are closed to anonymous callers", ["ee_customer_bookings(uuid)", "ee_find_customer_matches(text, text, text, text, text, uuid)", "ee_merge_customers(uuid, uuid)", "ee_set_lead_client(uuid, uuid)"].every((f) => cuCode.includes(`revoke all on function public.${f} from public, anon`)));
 const sqlRoles = /ee_staff_role_check check \(role in \(([^)]*)\)\)/.exec(cuCode)?.[1].replace(/['\s]/g, "").split(",").join(",");
 check("roles in the database match roles in the app", eq(sqlRoles, ROLES.join(",")), `${sqlRoles} vs ${ROLES.join(",")}`);
+
+// --- Home page: pure rules -------------------------------------------------
+check("the greeting follows the hour", eq(greetingForHour(4), "Good night") && eq(greetingForHour(5), "Good morning") && eq(greetingForHour(11), "Good morning") && eq(greetingForHour(12), "Good afternoon") && eq(greetingForHour(17), "Good afternoon") && eq(greetingForHour(18), "Good evening") && eq(greetingForHour(23), "Good evening"));
+check("the hour is read in Cairo, not UTC", eq(cairoHour(new Date("2026-12-13T22:30:00Z")), 0) && eq(cairoHour(new Date("2026-12-13T09:00:00Z")), 11) && eq(cairoHour(new Date("2026-07-10T21:30:00Z")), 0));
+check("the quote is the same all day for everyone and changes the next day", eq(quoteForDate("2026-12-14"), quoteForDate("2026-12-14")) && !eq(quoteForDate("2026-12-14"), quoteForDate("2026-12-15")));
+let consecutive = true;
+for (let i = 0; i < 400; i++) if (eq(quoteForDate(addDays("2026-01-01", i)), quoteForDate(addDays("2026-01-01", i + 1)))) consecutive = false;
+check("no two days in a row show the same quote", consecutive);
+check("every quote is shown before any repeats", new Set(Array.from({ length: QUOTES.length }, (_, i) => quoteForDate(addDays("2026-03-01", i)))).size === QUOTES.length);
+check("the quotes are distinct, short and plain", new Set(QUOTES).size === QUOTES.length && QUOTES.length >= 50 && QUOTES.every((q) => q.length > 10 && q.length <= 160 && q === q.trim()));
+check("a date before the start still gives a quote", typeof quoteForDate("2025-06-01") === "string" && quoteForDate("2025-06-01").length > 0);
+check("a bad date still gives a quote instead of failing", typeof quoteForDate("nonsense") === "string");
+check("every department has a label, and admin reads as Management", ROLES.every((r) => DEPARTMENT_LABELS[r].length > 0) && eq(DEPARTMENT_LABELS.admin, "Management"));
+// The same test the app uses (src/lib/queries.ts is server-only, so it cannot be imported here).
+const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const A = "0b2f6a2e-1111-4111-8111-aaaaaaaaaaaa";
+const B = "0b2f6a2e-2222-4222-8222-bbbbbbbbbbbb";
+check("isUuid accepts real ids and nothing else", isUuid(A) && !isUuid("x") && !isUuid(null));
+const aud = (choice: string, people: string[] = [], person: string | null = null) => parseAudience(choice, { people, person }, isUuid);
+check("an audience of everyone needs nothing more", JSON.stringify(aud("everyone")) === JSON.stringify({ audience: { kind: "everyone" } }));
+check("a department audience is read from the drop-down", JSON.stringify(aud("dept:marketing")) === JSON.stringify({ audience: { kind: "department", department: "marketing" } }));
+check("an unknown department is refused", "error" in aud("dept:janitors"));
+check("selected people need at least one person, duplicates collapse, bad ids are dropped", "error" in aud(AUDIENCE_PEOPLE) && "error" in aud(AUDIENCE_PEOPLE, ["nope"]) && JSON.stringify(aud(AUDIENCE_PEOPLE, [A, A, "nope", B])) === JSON.stringify({ audience: { kind: "people", people: [A, B] } }));
+check("one person needs a real person", "error" in aud(AUDIENCE_PERSON) && "error" in aud(AUDIENCE_PERSON, [], "x") && JSON.stringify(aud(AUDIENCE_PERSON, [], A)) === JSON.stringify({ audience: { kind: "person", person: A } }));
+check("an empty or invented audience is refused", "error" in aud("") && "error" in aud("admins"));
+check("announcements and missions offer people but not one person; objectives the reverse", audienceOptions({ allowPeople: true, allowPerson: false }).some((o) => o.value === AUDIENCE_PEOPLE) && !audienceOptions({ allowPeople: true, allowPerson: false }).some((o) => o.value === AUDIENCE_PERSON) && audienceOptions({ allowPeople: false, allowPerson: true }).some((o) => o.value === AUDIENCE_PERSON) && !audienceOptions({ allowPeople: false, allowPerson: true }).some((o) => o.value === AUDIENCE_PEOPLE));
+check("audience labels read naturally", eq(audienceLabel({ audience: "everyone", department: null }), "Everyone") && eq(audienceLabel({ audience: "department", department: "operations" }), "On-Ground team") && eq(audienceLabel({ audience: "people", department: null, people: [A, B] }), "2 people") && eq(audienceLabel({ scope: "person", department: null, assignee: A }, () => "Hm"), "Hm") && eq(audienceLabel({ scope: "company", department: null }), "Everyone"));
+check("an objective is done, overdue, due today or open", eq(objectiveStatus(true, "2020-01-01", "2026-12-14"), "done") && eq(objectiveStatus(false, "2026-12-13", "2026-12-14"), "overdue") && eq(objectiveStatus(false, "2026-12-14", "2026-12-14"), "due_today") && eq(objectiveStatus(false, "2026-12-15", "2026-12-14"), "open") && eq(objectiveStatus(false, null, "2026-12-14"), "open"));
+check("progress is plain words, not a score", eq(progressLabel(3, 5), "3 of 5 done") && eq(progressLabel(0, 0), "nobody assigned"));
+const mm = { status: "open", deadline: null as string | null, max_takers: 2 };
+check("a mission is open, full, closed or past its deadline", eq(missionStatus(mm, 1, "2026-12-14"), "open") && eq(missionStatus(mm, 2, "2026-12-14"), "full") && eq(missionStatus({ ...mm, status: "closed" }, 0, "2026-12-14"), "closed") && eq(missionStatus({ ...mm, deadline: "2026-12-13" }, 0, "2026-12-14"), "expired") && eq(missionStatus({ ...mm, deadline: "2026-12-14" }, 0, "2026-12-14"), "open"));
+check("a bonus is shown in Egyptian pounds", eq(formatEgp(1500), "EGP 1,500") && eq(formatEgp(null), null) && eq(formatEgp(0), "EGP 0"));
+const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+check("a bonus is whole pounds, blank means none, junk is refused", JSON.stringify(parseBonus(fd({ bonus: "500" }))) === '{"bonus":500}' && JSON.stringify(parseBonus(fd({ bonus: "1,250" }))) === '{"bonus":1250}' && JSON.stringify(parseBonus(fd({}))) === '{"bonus":null}' && "error" in parseBonus(fd({ bonus: "12.5" })) && "error" in parseBonus(fd({ bonus: "-5" })) && "error" in parseBonus(fd({ bonus: "lots" })) && "error" in parseBonus(fd({ bonus: "99999999999" })));
+check("places on a mission default to 1 and stay between 1 and 50", JSON.stringify(parseMaxTakers(fd({}))) === '{"max":1}' && JSON.stringify(parseMaxTakers(fd({ max_takers: "50" }))) === '{"max":50}' && "error" in parseMaxTakers(fd({ max_takers: "0" })) && "error" in parseMaxTakers(fd({ max_takers: "51" })) && "error" in parseMaxTakers(fd({ max_takers: "1.5" })));
+check("an optional date is blank or real", JSON.stringify(parseOptionalDate(fd({}), "d", "date")) === '{"date":null}' && JSON.stringify(parseOptionalDate(fd({ d: "2026-12-14" }), "d", "date")) === '{"date":"2026-12-14"}' && "error" in parseOptionalDate(fd({ d: "2026-02-30" }), "d", "date"));
+check("a title is required and short; the body can be required", "error" in parseTitleBody(fd({ title: "  " }), { bodyRequired: false, bodyMax: 10 }) && "error" in parseTitleBody(fd({ title: "x".repeat(121) }), { bodyRequired: false, bodyMax: 10 }) && "error" in parseTitleBody(fd({ title: "ok" }), { bodyRequired: true, bodyMax: 10 }) && "error" in parseTitleBody(fd({ title: "ok", body: "x".repeat(11) }), { bodyRequired: false, bodyMax: 10 }) && JSON.stringify(parseTitleBody(fd({ title: " Hi " }), { bodyRequired: false, bodyMax: 10 })) === '{"title":"Hi","body":null}');
+check("a photo may only live in its owner's own folder", eq(avatarPathFor(A, "jpg", 5), `${A}/avatar-5.jpg`) && isOwnAvatarPath(A, avatarPathFor(A, "png", 1)) && !isOwnAvatarPath(A, avatarPathFor(B, "png", 1)) && !isOwnAvatarPath(A, `${A}/../${B}/x.jpg`) && !isOwnAvatarPath(A, null));
+check("only JPG, PNG and WebP photos are accepted", eq(avatarExt("image/jpeg"), "jpg") && eq(avatarExt("image/png"), "png") && eq(avatarExt("image/webp"), "webp") && eq(avatarExt("image/svg+xml"), null) && eq(avatarExt("text/html"), null));
+check("initials come from the name, else the email", eq(initialsOf("Hm Ops", "x@y.z"), "HO") && eq(initialsOf("Marley", "x@y.z"), "MA") && eq(initialsOf(null, "fady.farag@egypteye.com"), "FF") && eq(initialsOf("", "bishoy@egypteye.com"), "BI"));
+check("only an admin manages the Home page", ROLES.every((r) => eq(canManageHome(r), r === "admin")));
+
+// --- Home page: the screen and its actions ---------------------------------
+const homeActions = read("src/app/(app)/home/actions.ts");
+const homeFns = homeActions.split(/export async function /).slice(1).map((b) => ({ name: /^(\w+)/.exec(b)![1], body: b }));
+const MANAGER_ACTIONS = ["saveVisionAction", "addObjectiveAction", "closeObjectiveAction", "addAnnouncementAction", "archiveAnnouncementAction", "addMissionAction", "setMissionStatusAction", "reviewMissionAction", "setBonusPaidAction", "addEventAction", "deleteEventAction"];
+const EMPLOYEE_ACTIONS = ["setObjectiveDoneAction", "claimMissionAction", "submitMissionAction", "saveAvatarAction", "removeAvatarAction"];
+check("every Home action is accounted for as management's or the employee's own", eq(homeFns.length, MANAGER_ACTIONS.length + EMPLOYEE_ACTIONS.length) && homeFns.every((b) => MANAGER_ACTIONS.includes(b.name) || EMPLOYEE_ACTIONS.includes(b.name)));
+for (const b of homeFns.filter((b) => MANAGER_ACTIONS.includes(b.name))) {
+  const iSession = b.body.indexOf("await requireStaff()");
+  const iRole = b.body.indexOf("!canManageHome(staff.role)");
+  const iDb = b.body.search(/supabase\s*\.(from|rpc)/);
+  check(`${b.name}: signed in, then management, before touching the database`, iSession >= 0 && iRole > iSession && iDb > iRole, `${iSession} ${iRole} ${iDb}`);
+}
+for (const b of homeFns.filter((b) => EMPLOYEE_ACTIONS.includes(b.name))) {
+  check(`${b.name} goes through a database function that checks the caller`, /supabase\s*\.rpc\("ee_(set_objective_done|mission_claim|mission_submit|set_my_avatar)"/.test(b.body));
+}
+check("a photo is only ever stored under the caller's own id", /avatarPathFor\(staff\.userId,/.test(homeActions) && !/formData\.get\("(path|user|userId)"\)/.test(homeActions));
+const homePage = read("src/app/(app)/home/page.tsx");
+check("management forms are drawn only for management", (homePage.match(/\{manager \? \(/g) ?? []).length >= 6 && !/\bmanager\b[^;\n]*\|\|\s*true/.test(homePage));
+check("the Home page is reached after sign-in", /redirect\("\/home"\)/.test(read("src/app/login/actions.ts")) && /"\/home" : "\/login"/.test(read("src/proxy.ts")));
+check("Home is the first link in the menu", /items: NavItem\[\] = \[\{ href: "\/home", label: "Home" \}\]/.test(read("src/app/(app)/layout.tsx")));
+check("the team page can set a job title, admins only", /setStaffTitleAction/.test(read("src/app/(app)/team/page.tsx")) && /setStaffTitleAction[^]*?canManageTeam\(staff\.role\)/.test(read("src/app/(app)/team/actions.ts")));
+const hq = read("src/lib/home-queries.ts");
+check("Home reads use the signed-in session and never filter visibility in code that the database could not", !/createClient|SERVICE|createAdmin/.test(hq) && /import "server-only"/.test(hq));
+const avatarUp = read("src/app/(app)/home/AvatarUploader.tsx");
+check("photos are shrunk in the browser before they are sent", /createImageBitmap/.test(avatarUp) && /toBlob\(resolve, "image\/jpeg"/.test(avatarUp) && /const SIZE = 400/.test(avatarUp));
+
+// --- Home page: the migration's rules --------------------------------------
+const ho = read("supabase/005_home.sql");
+const hoCode = ho.replace(/--[^\n]*/g, "");
+const hoGrants = hoCode.split(";").map((x) => x.trim()).filter((x) => /^grant\b/i.test(x));
+for (const t of ["ee_vision", "ee_objectives", "ee_objective_done", "ee_announcements", "ee_missions", "ee_mission_claims", "ee_events"]) check(`row-level security is on for ${t}`, ho.includes(`alter table public.${t} enable row level security`));
+check("nothing in the Home migration is granted to anon", !hoGrants.some((g) => /\bto\b[^]*\banon\b/i.test(g)));
+check("claims and 'done' ticks cannot be written directly, only through the functions", !hoGrants.some((g) => /ee_(mission_claims|objective_done)/.test(g) && /\b(insert|update|delete|all)\b/i.test(g.split(/\bon\b/i)[0])));
+check("objectives, announcements and missions are never deleted, only closed", !hoGrants.some((g) => /ee_(objectives|announcements|missions)\b/.test(g) && /\bdelete\b/i.test(g.split(/\bon\b/i)[0])) && !/create policy \w+ on public\.ee_(objectives|announcements|missions)\s+for delete/i.test(hoCode));
+check("who an item is for, and who wrote it, cannot be changed afterwards", !hoGrants.some((g) => /^grant update/i.test(g) && /ee_(objectives|announcements|missions)/.test(g) && /\b(scope|audience|eligible|assignee|people|department|created_by)\b/.test(g)));
+check("every Home function pins its search path", hoCode.split(/create or replace function /i).slice(1).filter((b) => /security definer/i.test(b)).every((b) => /set search_path = public, pg_temp/.test(b)));
+check("every Home function is closed to anonymous callers", ["ee_set_objective_done(uuid, boolean)", "ee_missions_taken(uuid[])", "ee_mission_claim(uuid, text)", "ee_mission_submit(uuid, text)", "ee_mission_review(uuid, uuid, boolean, text)", "ee_mission_bonus_paid(uuid, uuid, boolean)", "ee_set_staff_title(uuid, text)", "ee_set_my_avatar(text)"].every((f) => hoCode.includes(`revoke all on function public.${f} from public, anon`)));
+check("only an admin may write Home content", ["ee_objectives_insert", "ee_announcements_insert", "ee_missions_insert", "ee_events_insert"].every((p) => new RegExp(`create policy ${p}[^;]*ee_role\\(\\) = 'admin'`).test(hoCode)));
+check("a bonus is stored as whole pounds and a claim cannot be paid before approval", /bonus_egp\s+integer/.test(hoCode) && /ee_claims_paid_needs_approval/.test(hoCode));
+check("places on a mission are limited by the database", /max_takers\s+smallint not null default 1 check \(max_takers between 1 and 50\)/.test(hoCode.replace(/\n/g, " ")) && /max_takers/.test(hoCode.slice(hoCode.indexOf("function public.ee_mission_claim"))));
+check("the photo bucket is private and small", /public = false, file_size_limit = 524288/.test(hoCode) && /values \('ee-avatars', 'ee-avatars', false/.test(hoCode));
+check("a photo can only be written inside the person's own folder", (hoCode.match(/create policy ee_avatars_(insert|update|delete)[^;]*\(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/g) ?? []).length === 3);
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -84,3 +84,13 @@ export function canSeeBookings(role: Role): boolean {
 export function canSeeCustomerMoney(role: Role): boolean {
   return role === "admin" || role === "reservations";
 }
+
+// ---- Home page ------------------------------------------------------------
+// Everyone on the team reads Home and sees what is for them. Management (admin)
+// writes the vision, objectives, announcements, missions and events, reviews
+// missions and records bonus payments. The database enforces the same split.
+
+/** Write and manage Home content, review missions, record bonus payments. */
+export function canManageHome(role: Role): boolean {
+  return role === "admin";
+}
