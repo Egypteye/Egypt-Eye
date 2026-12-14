@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RecentChangeList } from "@/components/ChangeList";
 import { DayForm } from "@/components/DayForm";
-import { Empty, Flash, PageHeader, StatusBadge, buttonClass, buttonQuietClass } from "@/components/ui";
+import { Card, Empty, Flash, PageHeader, StatusBadge, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { addDays, formatDate, formatTime, isIsoDate, todayInCairo } from "@/lib/dates";
+import { RECENT_HOURS, worthTellingOperations } from "@/lib/history";
 import { formatUsd } from "@/lib/money";
-import { getOpsDay, nameSuggestions } from "@/lib/queries";
+import { getOpsDay, nameSuggestions, recentBookingChanges } from "@/lib/queries";
 import { canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
 import { setStatusAction } from "../bookings/actions";
 
@@ -22,7 +24,9 @@ export default async function OpsPage({
   const { date: rawDate, ok, error } = await searchParams;
   const today = todayInCairo();
   const date = isIsoDate(rawDate) ? rawDate : today;
-  const [rows, names] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase)]);
+  const [rows, names, recent] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase)]);
+  // Only what someone else changed on a booking still to be delivered.
+  const changes = recent.filter((c) => worthTellingOperations(c, today, staff.name));
   const guests = rows.reduce((n, r) => n + r.booking.guests, 0);
   const here = `/ops?date=${date}`;
   const editOps = canEditOps(staff.role);
@@ -53,6 +57,15 @@ export default async function OpsPage({
       </PageHeader>
       <Flash error={error} ok={ok} />
       <p className="mb-4 text-xs text-ink-soft">Shows confirmed bookings only. A booking with no deposit yet stays out of this list until it is marked Confirmed.</p>
+
+      {changes.length > 0 ? (
+        <Card title={`Recent changes, last ${RECENT_HOURS} hours (${changes.length})`} className="mb-4">
+          <details open={changes.length <= 5}>
+            <summary className="mb-2 cursor-pointer text-xs text-ink-soft">Changes by others on confirmed bookings that are still to be delivered</summary>
+            <RecentChangeList changes={changes.slice(0, 30)} />
+          </details>
+        </Card>
+      ) : null}
 
       {rows.length === 0 ? (
         <Empty>Nothing scheduled for this day.</Empty>

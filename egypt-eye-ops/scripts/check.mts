@@ -7,6 +7,7 @@ import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, r
 import { safeReturnTo } from "../src/lib/flash";
 import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupLeads, isFollowupOutcome, leadStage, parseNextAction, type StageBooking } from "../src/lib/leads";
 import { badgeText, depositNotConfirmed } from "../src/lib/attention";
+import { MONEY_FIELDS, RECENT_HOURS, describeChange, displayValue, fieldLabel, formatStamp, recentSince, worthTellingOperations, type RecentChange } from "../src/lib/history";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
 import { formatUsd, parseUsdInput } from "../src/lib/money";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
@@ -642,6 +643,32 @@ check("the intake form saves through the database function, in one call", /rpc\(
 check("the app never writes a booking status from the intake form", !/status: ?"confirmed"/.test(intakeAction));
 check("every follow-up action still checks the caller first", (intakeAction.match(/await requireStaff\(\)/g) ?? []).length >= 9);
 check("the customers area is closed to the Photo Editor", /canSeeCustomers/.test(read("src/app/(app)/customers/layout.tsx")) && !canSeeCustomers("photo_editor"));
+
+// --- Phase 3: history and timestamps ----------------------------------------
+const hrow = (o: Partial<RecentChange>): RecentChange => ({
+  id: "x", created_at: "2026-12-14T10:00:00Z", entity: "booking", booking_id: "b", lead_id: null, ref: "EE-0001", day_date: null, kind: "changed",
+  field: null, old_value: null, new_value: null, by_name: "Sara", by_role: "reservations", booking_status: "confirmed", customer_name: "Amira", first_date: "2026-12-20", last_date: "2026-12-21", ...o,
+});
+check("a status change reads as a sentence with the labels people use", eq(describeChange(hrow({ kind: "status", field: "status", old_value: "quoted", new_value: "confirmed" })), "Status changed from Quoted to Confirmed"));
+check("money in the history is shown as dollars, never raw cents", eq(describeChange(hrow({ field: "deposit_cents", old_value: "0", new_value: "20000" })), "Deposit changed from $0 to $200") && eq(displayValue("booking", "deposit_cents", "20000"), "$200") && MONEY_FIELDS.includes("total_cents") && MONEY_FIELDS.includes("deposit_cents"));
+check("a lead that is 'booked' is described as Booking created, not Confirmed", eq(displayValue("lead", "status", "booked"), "Booking created"));
+check("creating, adding a day and removing a day each have their own wording", eq(describeChange(hrow({ kind: "created", new_value: "quoted" })), "Booking created as Quoted") && describeChange(hrow({ entity: "day", kind: "created", day_date: "2026-12-20" })).startsWith("Day added") && describeChange(hrow({ entity: "day", kind: "removed", day_date: "2026-12-20" })).startsWith("Day removed"));
+check("a cleared field says what it used to be", describeChange(hrow({ field: "notes", old_value: "VIP", new_value: null })).includes("cleared (was VIP)"));
+check("field names have labels", eq(fieldLabel("booking", "ops_notes"), "Operations notes") && eq(fieldLabel("day", "pickup_location"), "Pickup location") && eq(fieldLabel("lead", "assigned_to"), "Owner"));
+check("a stamp is shown in Cairo time and a missing one says 'not recorded'", eq(formatStamp("2026-12-14T21:05:00Z"), "14 Dec 2026, 23:05") && eq(formatStamp(null), "not recorded") && eq(formatStamp("junk"), "not recorded"));
+check("'recent' means the last 48 hours", eq(RECENT_HOURS, 48) && eq(recentSince(new Date("2026-12-14T12:00:00Z")), "2026-12-12T12:00:00.000Z"));
+check("Operations is told about someone else's change on a booking still to be delivered", worthTellingOperations(hrow({ field: "notes" }), "2026-12-14", "Mina"));
+check("Operations is not told about a quoted booking, a finished one, its own edits, or a new booking", !worthTellingOperations(hrow({ booking_status: "quoted" }), "2026-12-14", "Mina") && !worthTellingOperations(hrow({ last_date: "2026-12-10" }), "2026-12-14", "Mina") && !worthTellingOperations(hrow({ by_role: "operations", by_name: "Mina" }), "2026-12-14", "Mina") && !worthTellingOperations(hrow({ kind: "created" }), "2026-12-14", "Mina"));
+const m10 = read("supabase/010_history.sql").replace(/--[^\n]*/g, "");
+check("migration 010 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m10) && !/\bdelete from\b|\btruncate\b/i.test(m10));
+check("migration 010: timestamps are always set by the database, whatever the caller sends", /new\.confirmed_at := old\.confirmed_at/.test(m10) && /new\.confirmed_at := null/.test(m10) && /create trigger ee_bookings_stamp_trg before insert or update/.test(m10));
+check("migration 010: the history is written by definer triggers that pin their search path", (m10.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length === 3);
+check("migration 010: nobody can write or erase the history, only read it", /grant select on public\.ee_changes to authenticated/.test(m10) && !/grant (insert|update|delete)[^;]*ee_changes/.test(m10) && /revoke all on public\.ee_changes from public, anon, authenticated/.test(m10));
+check("migration 010: Operations cannot read the money rows, Marketing and Photo Editor read nothing", /public\.ee_role\(\) = 'operations' and not sensitive/.test(m10) && !/'marketing'|'photo_editor'/.test(m10.slice(m10.indexOf("create policy ee_changes_select"), m10.indexOf("revoke all on public.ee_changes"))));
+check("migration 010: price and deposit rows are marked sensitive", /k in \('total_cents', 'deposit_cents'\)/.test(m10));
+check("migration 010: the recent-changes view obeys the caller's own permissions", /ee_recent_changes\s+with \(security_invoker = true\)/.test(m10));
+check("the booking page and the lead page show their history", /bookingChanges/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /leadChanges/.test(read("src/app/(app)/followups/[id]/page.tsx")));
+check("the Operations page shows recent changes", /recentBookingChanges/.test(read("src/app/(app)/ops/page.tsx")));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

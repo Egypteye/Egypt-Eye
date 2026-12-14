@@ -4,6 +4,7 @@ import { addDays, dueBucket } from "./dates";
 import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS, isPhotoStatus, type BookingStatus } from "./options";
 import { filterCustomers, type CustomerFilters } from "./customers";
 import type { StageBooking } from "./leads";
+import { recentSince, type ChangeRow, type RecentChange } from "./history";
 import type { ExportTrip } from "./export";
 import type { Booking, BookingRow, Client, CustomerChange, CustomerMatch, CustomerNote, CustomerRow, CustomerTrip, Day, Lead, LeadHistoryEntry, OpsRow, RegisterRow } from "./types";
 
@@ -207,6 +208,46 @@ export async function leadHistory(db: Db, leadId: string): Promise<LeadHistoryEn
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Could not load the follow-up history: ${error.message}`);
   return (data ?? []) as LeadHistoryEntry[];
+}
+
+const CHANGE_COLUMNS = "id, created_at, entity, booking_id, lead_id, ref, day_date, kind, field, old_value, new_value, by_name, by_role";
+
+/** Add-only history of one booking and its days, newest first. The database hides the money rows from Operations. */
+export async function bookingChanges(db: Db, bookingId: string): Promise<ChangeRow[]> {
+  if (!isUuid(bookingId)) return [];
+  const { data, error } = await db
+    .from("ee_changes")
+    .select(CHANGE_COLUMNS)
+    .eq("booking_id", bookingId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (error) throw new Error(`Could not load the booking history: ${error.message}`);
+  return (data ?? []) as ChangeRow[];
+}
+
+/** Add-only history of changes to one lead (details, status, owner), newest first. */
+export async function leadChanges(db: Db, leadId: string): Promise<ChangeRow[]> {
+  if (!isUuid(leadId)) return [];
+  const { data, error } = await db
+    .from("ee_changes")
+    .select(CHANGE_COLUMNS)
+    .eq("lead_id", leadId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (error) throw new Error(`Could not load the change history: ${error.message}`);
+  return (data ?? []) as ChangeRow[];
+}
+
+/** Changes to bookings and their days in the last 48 hours, for the Operations panel. */
+export async function recentBookingChanges(db: Db, now: Date = new Date()): Promise<RecentChange[]> {
+  const { data, error } = await db
+    .from("ee_recent_changes")
+    .select("id, created_at, entity, booking_id, ref, day_date, kind, field, old_value, new_value, by_name, by_role, booking_status, customer_name, first_date, last_date")
+    .gte("created_at", recentSince(now))
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`Could not load recent changes: ${error.message}`);
+  return ((data ?? []) as Omit<RecentChange, "lead_id">[]).map((r) => ({ ...r, lead_id: null }));
 }
 
 /**

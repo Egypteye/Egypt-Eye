@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ChangeList } from "@/components/ChangeList";
 import { DayForm } from "@/components/DayForm";
 import {
   Card,
@@ -20,9 +21,10 @@ import {
 import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
+import { formatStamp } from "@/lib/history";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
-import { getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
+import { bookingChanges, getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
 import { canEditBookings, canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
 import {
   addDayAction,
@@ -50,9 +52,22 @@ export default async function BookingPage({
   const found = await getBookingByRef(supabase, ref);
   if (!found) notFound();
   const { booking, client, days } = found;
-  const names = await nameSuggestions(supabase);
-  // Operations cannot read the follow-up list, so for them this is simply null.
-  const fromLead = await leadForBooking(supabase, booking.id);
+  const [names, fromLead, changes] = await Promise.all([
+    nameSuggestions(supabase),
+    // Operations cannot read the follow-up list, so for them this is simply null.
+    leadForBooking(supabase, booking.id),
+    // The database leaves out the money rows for Operations.
+    bookingChanges(supabase, booking.id),
+  ]);
+  const stamps = (
+    [
+      ["Created", booking.created_at],
+      ["Quoted", booking.quoted_at],
+      ["Confirmed", booking.confirmed_at],
+      ["Completed", booking.completed_at],
+      ["Cancelled", booking.cancelled_at],
+    ] as const
+  ).filter(([, at]) => at);
 
   const editBooking = canEditBookings(staff.role);
   const editOps = canEditOps(staff.role);
@@ -156,11 +171,22 @@ export default async function BookingPage({
               </form>
             ) : null}
           </Card>
+
+          <Card title={`History (${changes.length})`}>
+            <ChangeList changes={changes} testId="booking-history" />
+          </Card>
         </div>
 
         <div className="space-y-4 lg:col-span-2">
           <Card title="Status">
             <p className="mb-3 text-sm text-ink-soft">{STATUS_HINTS[booking.status]}</p>
+            <ul className="mb-3 space-y-0.5 text-xs text-ink-soft" data-testid="status-dates">
+              {stamps.map(([label, at]) => (
+                <li key={label}>
+                  {label}: <span className="tabular">{formatStamp(at)}</span>
+                </li>
+              ))}
+            </ul>
             {staff.role === "operations" ? (
               booking.status === "confirmed" ? (
                 <form action={setStatusAction.bind(null, booking.ref)}>

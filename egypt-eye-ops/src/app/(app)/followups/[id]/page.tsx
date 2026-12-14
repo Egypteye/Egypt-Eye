@@ -1,3 +1,4 @@
+import { ChangeList } from "@/components/ChangeList";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -25,7 +26,7 @@ import { formatDate, todayInCairo } from "@/lib/dates";
 import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStage } from "@/lib/leads";
 import { HISTORY_LABELS, ITINERARY_LABELS, ITINERARY_STATUSES } from "@/lib/options";
 import { telLink, whatsappLink } from "@/lib/phone";
-import { getBookingSummary, getClient, getLead, leadClientMatches, leadHistory, listLeadOwners } from "@/lib/queries";
+import { getBookingSummary, getClient, getLead, leadChanges, leadClientMatches, leadHistory, listLeadOwners } from "@/lib/queries";
 import { canManageFollowups, canSeeFollowups } from "@/lib/roles";
 import {
   assignLeadAction,
@@ -58,8 +59,9 @@ export default async function LeadPage({
   if (!lead) notFound();
   const today = todayInCairo();
 
-  const [history, client, booking, owners] = await Promise.all([
+  const [history, changes, client, booking, owners] = await Promise.all([
     leadHistory(supabase, id),
+    leadChanges(supabase, id),
     lead.client_id ? getClient(supabase, lead.client_id) : Promise.resolve(null),
     lead.booking_id ? getBookingSummary(supabase, lead.booking_id) : Promise.resolve(null),
     listLeadOwners(supabase),
@@ -255,6 +257,10 @@ export default async function LeadPage({
                 ))}
               </ol>
             )}
+          </Card>
+
+          <Card title={`Changes to this record (${changes.length})`}>
+            <ChangeList changes={changes} testId="lead-changes" />
           </Card>
         </div>
 

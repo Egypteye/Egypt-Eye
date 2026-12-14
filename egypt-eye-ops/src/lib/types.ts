@@ -171,6 +171,11 @@ export type Booking = {
   horses: number;
   running_horses: number;
   created_at: string;
+  // Stamped by the database when the status changes. Null = not recorded (older bookings).
+  quoted_at: string | null;
+  confirmed_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
 };
 
 /** One row of the Central Booking Register: a read-only summary of a real booking. */
