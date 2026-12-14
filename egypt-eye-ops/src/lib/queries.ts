@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, dueBucket } from "./dates";
 import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS, isPhotoStatus, type BookingStatus } from "./options";
 import { filterCustomers, type CustomerFilters } from "./customers";
+import type { StageBooking } from "./leads";
 import type { ExportTrip } from "./export";
 import type { Booking, BookingRow, Client, CustomerChange, CustomerMatch, CustomerNote, CustomerRow, CustomerTrip, Day, Lead, LeadHistoryEntry, OpsRow, RegisterRow } from "./types";
 
@@ -157,7 +158,7 @@ export async function getBookingByRef(
 
 export const LEAD_SHOW_OPTIONS = ["open", "booked", "closed", "all"] as const;
 
-export type LeadFilters = { q?: string; platform?: string; show?: string };
+export type LeadFilters = { q?: string; platform?: string; show?: string; owner?: string };
 
 /** The date filter is applied afterwards (see leads.ts) so the page can also show counts for every date. */
 export async function listLeads(db: Db, f: LeadFilters): Promise<Lead[]> {
@@ -165,6 +166,9 @@ export async function listLeads(db: Db, f: LeadFilters): Promise<Lead[]> {
   let query = db.from("ee_leads").select("*").limit(500);
   if (show !== "all") query = query.eq("status", show);
   if (f.platform && (LEAD_PLATFORMS as readonly string[]).includes(f.platform)) query = query.eq("platform", f.platform);
+  // A view filter only: the database lets every Reservations employee read every lead (coverage, duplicate detection).
+  if (f.owner === "none") query = query.is("assigned_to", null);
+  else if (f.owner && isUuid(f.owner)) query = query.eq("assigned_to", f.owner);
   const term = cleanSearch(f.q ?? "");
   if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
   query =
@@ -174,6 +178,15 @@ export async function listLeads(db: Db, f: LeadFilters): Promise<Lead[]> {
   const { data, error } = await query;
   if (error) throw new Error(`Could not load the follow-up list: ${error.message}`);
   return (data ?? []) as Lead[];
+}
+
+export type LeadOwner = { user_id: string; name: string; active: boolean };
+
+/** People who can own a lead (admin and Reservations). Only people who work with leads can call this. */
+export async function listLeadOwners(db: Db): Promise<LeadOwner[]> {
+  const { data, error } = await db.rpc("ee_lead_owners");
+  if (error) throw new Error(`Could not load the team: ${error.message}`);
+  return (data ?? []) as LeadOwner[];
 }
 
 export async function getLead(db: Db, id: string): Promise<Lead | null> {
@@ -232,11 +245,14 @@ export async function leadForBooking(db: Db, bookingId: string): Promise<LeadLin
   return (data as LeadLink | null) ?? null;
 }
 
-/** The reference and status of a booking, by id, for linking from a follow-up record. */
-export async function getBookingSummary(db: Db, bookingId: string): Promise<{ ref: string; status: BookingStatus } | null> {
+/** The reference, status, deposit and service dates of a booking, by id, for linking from a follow-up record. */
+export async function getBookingSummary(db: Db, bookingId: string): Promise<(StageBooking & { ref: string }) | null> {
   if (!isUuid(bookingId)) return null;
-  const { data } = await db.from("ee_bookings").select("ref, status").eq("id", bookingId).maybeSingle();
-  return (data as { ref: string; status: BookingStatus } | null) ?? null;
+  const { data } = await db.from("ee_bookings").select("ref, status, deposit_cents, ee_booking_days(service_date)").eq("id", bookingId).maybeSingle();
+  if (!data) return null;
+  const row = data as unknown as { ref: string; status: BookingStatus; deposit_cents: number; ee_booking_days: { service_date: string }[] | null };
+  const dates = (row.ee_booking_days ?? []).map((d) => d.service_date).sort();
+  return { ref: row.ref, status: row.status, deposit_cents: row.deposit_cents, first_date: dates[0] ?? null, last_date: dates[dates.length - 1] ?? null };
 }
 
 export type FollowupSummary ={ overdue: number; today: number; next7: number; top: Lead[] };

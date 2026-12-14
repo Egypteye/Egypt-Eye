@@ -22,11 +22,13 @@ import {
 } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, todayInCairo } from "@/lib/dates";
+import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStage } from "@/lib/leads";
 import { HISTORY_LABELS, ITINERARY_LABELS, ITINERARY_STATUSES } from "@/lib/options";
 import { telLink, whatsappLink } from "@/lib/phone";
-import { getBookingSummary, getClient, getLead, leadClientMatches, leadHistory } from "@/lib/queries";
-import { canManageFollowups } from "@/lib/roles";
+import { getBookingSummary, getClient, getLead, leadClientMatches, leadHistory, listLeadOwners } from "@/lib/queries";
+import { canManageFollowups, canSeeFollowups } from "@/lib/roles";
 import {
+  assignLeadAction,
   attachClientAction,
   closeLeadAction,
   linkBookingAction,
@@ -46,7 +48,9 @@ export default async function LeadPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
-  if (!canManageFollowups(staff.role)) redirect("/");
+  if (!canSeeFollowups(staff.role)) redirect("/");
+  // The Inspector may read everything here but change nothing. The database refuses their writes too.
+  const canEdit = canManageFollowups(staff.role);
   const { id } = await params;
   const { ok, error } = await searchParams;
 
@@ -54,11 +58,14 @@ export default async function LeadPage({
   if (!lead) notFound();
   const today = todayInCairo();
 
-  const [history, client, booking] = await Promise.all([
+  const [history, client, booking, owners] = await Promise.all([
     leadHistory(supabase, id),
     lead.client_id ? getClient(supabase, lead.client_id) : Promise.resolve(null),
     lead.booking_id ? getBookingSummary(supabase, lead.booking_id) : Promise.resolve(null),
+    listLeadOwners(supabase),
   ]);
+  const stage = leadStage(lead, booking, today);
+  const ownerName = owners.find((o) => o.user_id === lead.assigned_to)?.name ?? null;
   const matches = lead.status !== "booked" && !lead.client_id ? await leadClientMatches(supabase, lead) : [];
 
   const tel = telLink(lead.phone);
@@ -67,6 +74,9 @@ export default async function LeadPage({
   return (
     <>
       <PageHeader title={lead.name}>
+        <span data-testid="lead-stage" className="inline-block rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-cream">
+          {LEAD_STAGE_LABELS[stage]}
+        </span>
         <LeadStatusBadge status={lead.status} />
         <Link href="/followups" className="text-sm font-semibold text-gold-dark underline">
           ← Follow-ups
@@ -94,13 +104,34 @@ export default async function LeadPage({
           <Fact label="Asked on">
             {formatDate(lead.request_date)}
             {lead.platform ? <span className="block text-xs text-ink-soft">via {lead.platform}</span> : null}
+            {lead.original_platform && lead.original_platform !== lead.platform ? <span className="block text-xs text-ink-soft">first contact: {lead.original_platform}</span> : null}
           </Fact>
           <Fact label="Itinerary">{ITINERARY_LABELS[lead.itinerary_status]}</Fact>
           <Fact label="Passengers">{lead.pax ?? "—"}</Fact>
           <Fact label="Travel dates / length">{lead.travel_timing ?? "—"}</Fact>
+          <Fact label="Owner">
+            <span data-testid="lead-owner">{ownerName ?? "No owner"}</span>
+          </Fact>
+          <Fact label="Travel date">{lead.travel_date ? formatDate(lead.travel_date) : "—"}</Fact>
+          <Fact label="Activity">{lead.activity ?? "—"}</Fact>
           <Fact label="Interested in" wide>
             {lead.interested_in ?? "—"}
           </Fact>
+          {lead.destinations ? (
+            <Fact label="Destinations" wide>
+              {lead.destinations}
+            </Fact>
+          ) : null}
+          {lead.customer_requests ? (
+            <Fact label="Customer requests" wide>
+              {lead.customer_requests}
+            </Fact>
+          ) : null}
+          {lead.followup_reason && lead.status === "open" ? (
+            <Fact label="Why this follow-up" wide>
+              {lead.followup_reason}
+            </Fact>
+          ) : null}
         </dl>
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/5 pt-3 text-sm">
           {lead.phone ? (
@@ -138,7 +169,7 @@ export default async function LeadPage({
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
-          {lead.status === "open" ? (
+          {lead.status === "open" && canEdit ? (
             <Card title="Record a follow-up">
               <form action={logFollowupAction.bind(null, lead.id)} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -155,7 +186,21 @@ export default async function LeadPage({
                   </label>
                 </div>
                 <TextArea label="What happened" name="note" rows={3} placeholder="Sent the itinerary, asked about dates, no reply…" />
-                <NextDateFields today={today} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">What came of it</span>
+                    <select name="outcome" defaultValue="" className={inputClass}>
+                      <option value="">Not recorded</option>
+                      {FOLLOWUP_OUTCOMES.map((o) => (
+                        <option key={o} value={o}>
+                          {FOLLOWUP_OUTCOME_LABELS[o]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Field label="Reason" name="outcome_reason" autoComplete="off" hint="Needed if they are not interested. Optional otherwise." />
+                </div>
+                <NextDateFields today={today} optional />
                 <NextActionField defaultValue={lead.next_action} id="next-action-log" />
                 <button type="submit" className={buttonClass}>
                   Save follow-up
@@ -167,12 +212,14 @@ export default async function LeadPage({
               <p className="mb-3 text-sm text-ink">
                 <span className="font-semibold">Reason:</span> {lead.closed_reason}
               </p>
-              <form action={reopenLeadAction.bind(null, lead.id)} className="space-y-4">
-                <NextDateFields today={today} label="Follow up again" />
-                <button type="submit" className={buttonClass}>
-                  Reopen this record
-                </button>
-              </form>
+              {canEdit ? (
+                <form action={reopenLeadAction.bind(null, lead.id)} className="space-y-4">
+                  <NextDateFields today={today} label="Follow up again" />
+                  <button type="submit" className={buttonClass}>
+                    Reopen this record
+                  </button>
+                </form>
+              ) : null}
             </Card>
           ) : null}
 
@@ -188,6 +235,12 @@ export default async function LeadPage({
                       <span className="text-xs font-semibold uppercase tracking-wider text-gold-dark">{HISTORY_LABELS[h.kind]}</span>
                     </div>
                     {h.note ? <p className="mt-1 whitespace-pre-line text-sm text-ink">{h.note}</p> : null}
+                    {h.outcome ? (
+                      <p className="mt-1 text-xs font-semibold text-ink">
+                        {FOLLOWUP_OUTCOME_LABELS[h.outcome as keyof typeof FOLLOWUP_OUTCOME_LABELS] ?? h.outcome}
+                        {h.reason ? `: ${h.reason}` : ""}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs text-ink-soft">
                       {[
                         h.kind === "followup" && h.itinerary_status ? ITINERARY_LABELS[h.itinerary_status] : null,
@@ -209,7 +262,7 @@ export default async function LeadPage({
           <Card title="Client and booking">
             {lead.status === "booked" ? (
               <div className="space-y-2 text-sm">
-                <p className="font-semibold text-nile">Booked.</p>
+                <p className="font-semibold text-nile">Booking created.</p>
                 {booking ? (
                   <p className="flex items-center gap-2">
                     <Link className="font-bold text-gold-dark underline" href={`/bookings/${booking.ref}`}>
@@ -227,6 +280,20 @@ export default async function LeadPage({
                   </p>
                 ) : null}
               </div>
+            ) : !canEdit ? (
+              <p className="text-sm text-ink-soft">
+                {client ? (
+                  <>
+                    Client profile:{" "}
+                    <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
+                      {client.name}
+                    </Link>
+                    . No booking yet.
+                  </>
+                ) : (
+                  "No client profile and no booking yet."
+                )}
+              </p>
             ) : (
               <div className="space-y-4">
                 {client ? (
@@ -287,7 +354,33 @@ export default async function LeadPage({
             )}
           </Card>
 
-          {lead.status === "open" ? (
+          {canEdit ? (
+            <Card title="Owner">
+              <form action={assignLeadAction.bind(null, lead.id)} className="flex gap-2">
+                <select name="assigned_to" aria-label="Owner" defaultValue={lead.assigned_to ?? ""} className={`${inputClass} !mt-0`}>
+                  {!lead.assigned_to ? (
+                    <option value="" disabled>
+                      No owner
+                    </option>
+                  ) : null}
+                  {owners
+                    .filter((o) => o.active || o.user_id === lead.assigned_to)
+                    .map((o) => (
+                      <option key={o.user_id} value={o.user_id}>
+                        {o.name}
+                        {o.user_id === staff.userId ? " (me)" : ""}
+                      </option>
+                    ))}
+                </select>
+                <button type="submit" className={buttonQuietClass}>
+                  Change
+                </button>
+              </form>
+              <p className="mt-1 text-xs text-ink-soft">The owner is who looks after this customer. Anyone in Reservations can still see and cover it.</p>
+            </Card>
+          ) : null}
+
+          {lead.status === "open" && canEdit ? (
             <>
               <Card title="Change the next follow-up">
                 <form action={rescheduleLeadAction.bind(null, lead.id)} className="space-y-4">
@@ -313,11 +406,15 @@ export default async function LeadPage({
       </div>
 
       <Card title="Details" className="mt-4">
-        <form action={updateLeadAction.bind(null, lead.id)} className="space-y-4">
-          <LeadFields lead={lead} today={today} />
-          <button type="submit" className={buttonClass}>
-            Save details
-          </button>
+        <form action={canEdit ? updateLeadAction.bind(null, lead.id) : undefined} className="space-y-4">
+          <LeadFields lead={lead} today={today} disabled={!canEdit} />
+          {canEdit ? (
+            <button type="submit" className={buttonClass}>
+              Save details
+            </button>
+          ) : (
+            <p className="text-xs text-ink-soft">You can read this record. Changes are made by Reservations.</p>
+          )}
         </form>
       </Card>
     </>

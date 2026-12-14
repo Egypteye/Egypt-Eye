@@ -64,7 +64,7 @@ export const LEAD_STATUSES = ["open", "booked", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   open: "Open",
-  booked: "Booked",
+  booked: "Booking created",
   closed: "Closed",
 };
 export function isLeadStatus(value: unknown): value is LeadStatus {

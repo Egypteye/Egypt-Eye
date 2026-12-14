@@ -29,7 +29,7 @@ import {
   getCustomer,
   mergedProfiles,
 } from "@/lib/queries";
-import { canCorrectCustomers, canEditBookings, canMergeCustomers, canSeeBookings, canSeeCustomerMoney, canSeeFollowups } from "@/lib/roles";
+import { canCorrectCustomers, canEditBookings, canManageFollowups, canMergeCustomers, canSeeBookings, canSeeCustomerMoney, canSeeFollowups } from "@/lib/roles";
 import { addNoteAction, archiveCustomerAction, updateCustomerAction } from "../actions";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -107,6 +107,7 @@ export default async function CustomerPage({
         <Link href="/customers" className="text-sm font-semibold text-gold-dark underline">
           ← All customers
         </Link>
+        {canManageFollowups(staff.role) && !c.archived ? <LinkButton href={`/followups/new?customer=${c.id}`}>New inquiry</LinkButton> : null}
         {canEditBookings(staff.role) && !c.archived ? <LinkButton href={`/bookings/new?client=${c.id}`}>New booking</LinkButton> : null}
       </PageHeader>
       <Flash error={error} ok={ok} />

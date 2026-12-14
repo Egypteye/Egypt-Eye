@@ -57,3 +57,72 @@ export function parseNextAction(raw: unknown): { value: string | null } | { erro
   if (value.length > NEXT_ACTION_MAX) return { error: `The next action is too long (${NEXT_ACTION_MAX} characters at most).` };
   return { value };
 }
+
+// ---------------------------------------------------------------------------
+// Lifecycle stage
+// ---------------------------------------------------------------------------
+
+/**
+ * The stage is COMPUTED from the lead and its booking, never stored, so it can
+ * not disagree with the facts. Only two statuses are stored (the lead's and the
+ * booking's). An inquiry never becomes "Confirmed" by itself: confirmation is a
+ * booking status that someone sets, normally once the deposit has been received.
+ */
+export const LEAD_STAGES = ["new", "conversation", "itinerary", "quoted", "deposit", "confirmed", "in_service", "completed", "lost", "cancelled"] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+
+export const LEAD_STAGE_LABELS: Record<LeadStage, string> = {
+  new: "New",
+  conversation: "In conversation",
+  itinerary: "Itinerary sent",
+  quoted: "Quoted",
+  deposit: "Deposit entered",
+  confirmed: "Confirmed",
+  in_service: "In service",
+  completed: "Completed",
+  lost: "Not going ahead",
+  cancelled: "Cancelled",
+};
+
+export type StageBooking = {
+  status: "inquiry" | "quoted" | "confirmed" | "completed" | "cancelled";
+  deposit_cents: number;
+  first_date: string | null;
+  last_date: string | null;
+};
+
+export function leadStage(
+  lead: Pick<Lead, "status" | "last_followup_on" | "itinerary_status">,
+  booking: StageBooking | null,
+  today: string,
+): LeadStage {
+  if (booking) {
+    if (booking.status === "cancelled") return "cancelled";
+    if (booking.status === "completed") return "completed";
+    if (booking.status === "confirmed") {
+      const inService = booking.first_date !== null && booking.first_date <= today && today <= (booking.last_date ?? booking.first_date);
+      return inService ? "in_service" : "confirmed";
+    }
+    // Inquiry or quoted: a recorded deposit is a prompt to confirm, not a confirmation.
+    if (booking.deposit_cents > 0) return "deposit";
+    return "quoted";
+  }
+  if (lead.status === "closed") return "lost";
+  if (lead.itinerary_status !== "not_sent") return "itinerary";
+  if (lead.last_followup_on) return "conversation";
+  return "new";
+}
+
+/** Follow-up outcomes (what the customer decided), as asked in the follow-up form. */
+export const FOLLOWUP_OUTCOMES = ["ready", "again", "waiting", "not_interested", "other"] as const;
+export type FollowupOutcome = (typeof FOLLOWUP_OUTCOMES)[number];
+export const FOLLOWUP_OUTCOME_LABELS: Record<FollowupOutcome, string> = {
+  ready: "Ready to book",
+  again: "Follow up again",
+  waiting: "Waiting for the customer",
+  not_interested: "Not interested",
+  other: "Other",
+};
+export function isFollowupOutcome(value: unknown): value is FollowupOutcome {
+  return typeof value === "string" && (FOLLOWUP_OUTCOMES as readonly string[]).includes(value);
+}

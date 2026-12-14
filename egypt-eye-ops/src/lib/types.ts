@@ -23,6 +23,17 @@ export type Lead = {
   notes: string | null;
   client_id: string | null;
   booking_id: string | null;
+  /** The employee who owns this lead (an admin or a Reservations employee). */
+  assigned_to: string | null;
+  /** When the inquiry reached us (set once, never rewritten). */
+  received_at: string | null;
+  activity: string | null;
+  travel_date: string | null;
+  destinations: string | null;
+  customer_requests: string | null;
+  followup_reason: string | null;
+  /** The platform of the very first contact; stays even if `platform` is corrected. */
+  original_platform: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -36,6 +47,8 @@ export type LeadHistoryEntry = {
   itinerary_status: ItineraryStatus | null;
   next_followup_on: string | null;
   next_action: string | null;
+  outcome: string | null;
+  reason: string | null;
   by_name: string | null;
   created_at: string;
 };

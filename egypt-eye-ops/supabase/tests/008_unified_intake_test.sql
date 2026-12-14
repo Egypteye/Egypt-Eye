@@ -102,7 +102,8 @@ begin
   -- The original date and source cannot be rewritten.
   rep := rep || pg_temp.t(4, 'res', $q$with u as (update public.ee_leads set platform = 'Instagram' where name = 'IN Sara' returning platform || '|' || original_platform as o) select o from u$q$, 'VAL:Instagram|WhatsApp') || E'\n';
   -- created_at is not writable by the app's users at all, and a trigger keeps it even for the owner.
-  rep := rep || pg_temp.t(41, 'res', $q$with u as (update public.ee_leads set created_at = '2020-01-01' where name = 'IN Sara' returning 1) select count(*)::text from u$q$, 'ERROR') || E'\n';
+  rep := rep || pg_temp.t(56, 'res', $q$with u as (update public.ee_leads set created_at = '2020-01-01' where name = 'IN Sara' returning 1) select count(*)::text from u$q$, 'ERROR') || E'\n';
+  rep := rep || pg_temp.t(57, 'res', $q$with u as (update public.ee_leads set platform = 'WhatsApp' where name = 'IN Sara' returning platform || '|' || original_platform as o) select o from u$q$, 'VAL:WhatsApp|WhatsApp') || E'\n';
   -- Same person again: nothing is written until someone chooses.
   rep := rep || pg_temp.t(5, 'res', $q$select (public.ee_intake('{"name":"Sara B","phone":"+201111111111"}'::jsonb)) ->> 'outcome'$q$, 'VAL:duplicates') || E'\n';
   rep := rep || pg_temp.t(6, 'res', $q$select (select count(*) from public.ee_clients) || '/' || (select count(*) from public.ee_leads)$q$, 'VAL:1/1') || E'\n';

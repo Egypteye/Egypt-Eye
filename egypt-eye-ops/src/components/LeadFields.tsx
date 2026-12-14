@@ -84,6 +84,11 @@ export function LeadFields({ lead, today, disabled }: { lead?: Partial<Lead>; to
       </label>
       <div className="hidden sm:block" />
 
+      <Field label="Activity" name="activity" defaultValue={lead?.activity} disabled={disabled} autoComplete="off" placeholder="Camel ride, sunrise shoot…" />
+      <Field label="Travel date" name="travel_date" type="date" defaultValue={lead?.travel_date} disabled={disabled} />
+      <TextArea label="Destinations" name="destinations" rows={2} defaultValue={lead?.destinations} disabled={disabled} className="sm:col-span-2" />
+      <TextArea label="Customer requests" name="customer_requests" rows={2} defaultValue={lead?.customer_requests} disabled={disabled} className="sm:col-span-2" />
+
       <TextArea label="Notes" name="notes" defaultValue={lead?.notes} disabled={disabled} className="sm:col-span-2" />
     </div>
   );

@@ -140,6 +140,45 @@ itinerary) where the paper writes dates, since the dates live in the history. *T
 because the paper's "Date of Request" column really holds things like "September, 10 days". The platform list is the
 website's source list plus "Other". The five sample rows on the paper sheet were **not** entered.
 
+## Phase 1: departments, roles and the unified inquiry form
+
+**Departments.** Every person has a *role* (what the database lets them do) and a *department* (which desk they work
+at): Reservations, Operations, Marketing, and Sales (not active yet; it exists only as a value an admin can pick, so
+nothing has to be rebuilt when Sales starts). The department defaults from the role. Admins set it on the Team page.
+
+**Two new roles.**
+- **Inspector**: read-only. Sees customers, follow-ups/leads, bookings and the register, including prices, and can
+  change nothing. The database refuses every write from an Inspector (proved by a generic test that tries to update and
+  delete on every table).
+- **Photo Editor**: sees no customers, leads or bookings at all (the database returns nothing). Their photo-job screen
+  arrives with the photo phase.
+
+**New inquiry** (Follow-ups → *New inquiry*, also *New inquiry* on a customer's profile) is one form in three sections:
+*A Customer*, *B Inquiry and follow-up*, *C Booking and price (optional, collapsed)*. One button saves everything
+together, or nothing. Behind the scenes the customer, the inquiry (lead) and the booking stay three separate records.
+- Only **where they contacted us** is mandatory. A name, phone, WhatsApp, email or social username is enough to
+  identify the customer (a phone-only inquiry is saved under the number).
+- Customers are matched by phone, WhatsApp, email and Instagram, never by name. On a match **nothing is saved** until you
+  choose "add to this customer's profile" or "different person".
+- The next follow-up and its action are optional. Each lead has an **owner** (defaults to you). The follow-up list opens
+  on *My leads* for Reservations staff; *Everyone's leads* is one click away. This is a view, not a lock, so a
+  colleague can cover for you and duplicates are still detected.
+- Section C creates a booking only if you fill it in, needs the service date, and the booking is **always saved as
+  Quoted**, even with a deposit. It becomes Confirmed only when someone confirms it on the booking. A lead whose booking
+  has a deposit shows the stage **Deposit entered**, never Confirmed.
+- The original source platform and the time the inquiry arrived are kept even if the platform is corrected later.
+
+**Follow-up outcomes.** Recording a follow-up now asks *what came of it*: Ready to book, Follow up again (needs a next
+date and an action), Waiting for the customer, Not interested (needs a reason and closes the lead with it), or Other
+(needs a note). Leaving it as "Not recorded" works exactly as before.
+
+**Stage.** Each lead shows a stage worked out from the lead and its booking (never stored, so it cannot disagree with
+the facts): New, In conversation, Itinerary sent, Quoted, Deposit entered, Confirmed, In service, Completed, Not going
+ahead, Cancelled. The lead's own status is still Open / Booking created / Closed.
+
+Database changes (all additive; nothing dropped or rewritten): `007_departments_roles.sql`, `008_unified_intake.sql`,
+`009_lead_owners.sql`, each with a rules test in `supabase/tests/`. A full copy of the data was taken first.
+
 ---
 
 ## The register
@@ -187,27 +226,27 @@ own tables are never touched) and can be hosted on a free Vercel project.
 
 ## Who can do what
 
-| | Admin | Reservations | Operations | Marketing |
-|---|---|---|---|---|
-| See bookings, Today, dashboard | yes | yes | yes | **no** |
-| Add customers, correct details, archive, merge | yes | yes | no | no |
-| Fill in empty customer details, add customer notes | yes | yes | **yes** | **yes** |
-| See a customer's trips (no prices) | yes | yes | yes | yes |
-| See prices on a customer profile | yes | yes | no | no |
-| Export customers to Excel / CSV | **yes** | no | no | no |
-| Create bookings, change prices and deposit | yes | yes | no | no |
-| Add / remove / re-date a day | yes | yes | no | no |
-| Pickup time, pickup place, assignment, driver, guide, day notes | yes | yes | **yes** | no |
-| Crew notes on a booking | yes | yes | **yes** | no |
-| Mark a booking Completed | yes | yes | **yes** | no |
-| Cancel a booking (needs a reason) | yes | yes | no | no |
-| Follow-up list (see, add, edit, record follow-ups, close, convert to a booking) | yes | yes | **no** | no |
-| See the register | yes | yes | yes | no |
-| Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** | no |
-| Change a booking's source | yes | yes | no | no |
-| Manage the team (including job titles) | **yes** | no | no | no |
-| Home page: see their own objectives, announcements and missions, tick objectives, take and hand in missions, set their own photo | yes | yes | yes | yes |
-| Home page: write the vision, create objectives, announcements, missions and events, review missions, confirm bonuses | **yes** | no | no | no |
+| | Admin | Reservations | Operations | Marketing | Inspector | Photo Editor |
+|---|---|---|---|---|---|---|
+| See bookings, Today, dashboard | yes | yes | yes | **no** | yes | no |
+| Add customers, correct details, archive, merge | yes | yes | no | no | no | no |
+| Fill in empty customer details, add customer notes | yes | yes | **yes** | **yes** | no | no |
+| See a customer's trips (no prices) | yes | yes | yes | yes | yes | no |
+| See prices on a customer profile | yes | yes | no | no | yes | no |
+| Export customers to Excel / CSV | **yes** | no | no | no | no | no |
+| Create bookings, change prices and deposit | yes | yes | no | no | no | no |
+| Add / remove / re-date a day | yes | yes | no | no | no | no |
+| Pickup time, pickup place, assignment, driver, guide, day notes | yes | yes | **yes** | no | no | no |
+| Crew notes on a booking | yes | yes | **yes** | no | no | no |
+| Mark a booking Completed | yes | yes | **yes** | no | no | no |
+| Cancel a booking (needs a reason) | yes | yes | no | no | no | no |
+| Follow-up list (see, add, edit, record follow-ups, close, convert to a booking) | yes | yes | **no** | no | read only | no |
+| See the register | yes | yes | yes | no | yes | no |
+| Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** | no | no | no |
+| Change a booking's source | yes | yes | no | no | no | no |
+| Manage the team (including job titles) | **yes** | no | no | no | no | no |
+| Home page: see their own objectives, announcements and missions, tick objectives, take and hand in missions, set their own photo | yes | yes | yes | yes | yes | yes |
+| Home page: write the vision, create objectives, announcements, missions and events, review missions, confirm bonuses | **yes** | no | no | no | no | no |
 
 **Nobody can delete a customer or a booking.** Customers are *archived* (or *merged*), bookings are *cancelled with a reason*, so the
 history is never lost. A day can only be removed while the booking still has another day.
@@ -381,10 +420,11 @@ npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ an
 npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
 npx tsx e2e/customers.mts            # customer database browser test, needs e2e-admin@, e2e-res@, e2e-ops@ and e2e-mkt@ (a Marketing login)
 npx tsx e2e/home.mts                 # Home page browser test, same four test logins
+npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql` and `005_home.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql` and `009_lead_owners.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

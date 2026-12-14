@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, resolveNextDate, todayInCairo } from "../src/lib/dates";
 import { safeReturnTo } from "../src/lib/flash";
-import { filterByWhen, groupLeads, parseNextAction } from "../src/lib/leads";
+import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupLeads, isFollowupOutcome, leadStage, parseNextAction, type StageBooking } from "../src/lib/leads";
 import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
 import { formatUsd, parseUsdInput } from "../src/lib/money";
@@ -13,6 +13,11 @@ import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import type { Lead } from "../src/lib/types";
 import {
   ROLES,
+  HOME_TEAM_ROLES,
+  canSeeCustomers,
+  canSeeFollowups,
+  homeDepartment,
+  isReadOnly,
   canCorrectCustomers,
   canCreateCustomers,
   canEditBookings,
@@ -102,7 +107,8 @@ check("whole dollars show without cents", eq(formatUsd(120000), "$1,200"));
 check("cents show when present", eq(formatUsd(120050), "$1,200.50"));
 
 // --- Roles (what the screens offer; the database is the real lock) ---------
-check("there are exactly four roles", eq(ROLES.join(","), "admin,reservations,operations,marketing"));
+check("there are exactly six roles", eq(ROLES.join(","), "admin,reservations,operations,marketing,inspector,photo_editor"));
+check("the original four roles are unchanged", eq(HOME_TEAM_ROLES.join(","), "admin,reservations,operations,marketing"));
 check("operations cannot edit bookings or days", !canEditBookings("operations") && !canEditDays("operations"));
 check("operations can edit day details", canEditOps("operations"));
 check("operations cannot manage the team", !canManageTeam("operations"));
@@ -313,7 +319,7 @@ check("the register view stays out of the new-column grants to anon", !/grant[^;
 check("marketing cannot see bookings, the register or the daily view", !canSeeBookings("marketing") && !canEditBookings("marketing") && !canEditOps("marketing") && !canManageFollowups("marketing"));
 check("operations still sees bookings", canSeeBookings("operations"));
 check("only reservations and admins create or correct customers", canCreateCustomers("admin") && canCreateCustomers("reservations") && !canCreateCustomers("operations") && !canCreateCustomers("marketing") && canCorrectCustomers("reservations") && !canCorrectCustomers("marketing") && !canCorrectCustomers("operations"));
-check("everyone on the team can add details and notes", ROLES.every((r) => canFillCustomers(r)));
+check("every working role can add details and notes; the Inspector and Photo Editor cannot", HOME_TEAM_ROLES.every((r) => canFillCustomers(r)) && !canFillCustomers("inspector") && !canFillCustomers("photo_editor"));
 check("only reservations and admins merge customers", canMergeCustomers("admin") && canMergeCustomers("reservations") && !canMergeCustomers("operations") && !canMergeCustomers("marketing"));
 check("only an admin downloads the customer list", canExportCustomers("admin") && !canExportCustomers("reservations") && !canExportCustomers("operations") && !canExportCustomers("marketing"));
 check("prices on a customer's profile are for reservations and admins", canSeeCustomerMoney("admin") && canSeeCustomerMoney("reservations") && !canSeeCustomerMoney("operations") && !canSeeCustomerMoney("marketing"));
@@ -375,7 +381,7 @@ check("search finds a phone number typed another way", matchesSearch(sarah, "81 
 check("search finds a number typed the local way (leading 0 instead of the country code)", matchesSearch(sarah, "081 234 5678") && matchesSearch(sarah, "0812345678") && !matchesSearch(sarah, "0899999999"));
 check("search finds a WhatsApp number", matchesSearch(karim, "100000 1111"));
 check("search finds an email fragment", matchesSearch(sarah, "example.com"));
-check("the follow-up form is rebuilt after every answer, so a reset drop-down can't block 'Add to their profile'", /key=\{state\.stamp/.test(readFileSync("src/components/NewLeadForm.tsx", "utf8")));
+check("the intake form is rebuilt after every answer, so a reset drop-down can't block 'Add to their profile'", /key=\{state\.stamp/.test(readFileSync("src/components/IntakeForm.tsx", "utf8")));
 check("search finds a whole email address", matchesSearch(sarah, "sarah@example.com") && matchesSearch(sarah, "SARAH@Example.com") && !matchesSearch(sarah, "other@example.com"));
 check("every word typed must match", matchesSearch(sarah, "sarah thailand") === false && matchesSearch(sarah, "sarah muller"));
 check("a different person is not found", !matchesSearch(karim, "sarah"));
@@ -493,7 +499,7 @@ check("merge refuses a profile already merged, and the same profile twice", /alr
 check("every function that runs with elevated rights pins its search path", cuCode.split(/create or replace function /i).slice(1).filter((b) => /security definer/i.test(b)).every((b) => /set search_path = public, pg_temp/.test(b)));
 check("the new functions are closed to anonymous callers", ["ee_customer_bookings(uuid)", "ee_find_customer_matches(text, text, text, text, text, uuid)", "ee_merge_customers(uuid, uuid)", "ee_set_lead_client(uuid, uuid)"].every((f) => cuCode.includes(`revoke all on function public.${f} from public, anon`)));
 const sqlRoles = /ee_staff_role_check check \(role in \(([^)]*)\)\)/.exec(cuCode)?.[1].replace(/['\s]/g, "").split(",").join(",");
-check("roles in the database match roles in the app", eq(sqlRoles, ROLES.join(",")), `${sqlRoles} vs ${ROLES.join(",")}`);
+check("the original four roles in migration 004 match the app's working roles", eq(sqlRoles, HOME_TEAM_ROLES.join(",")), `${sqlRoles} vs ${HOME_TEAM_ROLES.join(",")}`);
 
 // --- Home page: pure rules -------------------------------------------------
 check("the greeting follows the hour", eq(greetingForHour(4), "Good night") && eq(greetingForHour(5), "Good morning") && eq(greetingForHour(11), "Good morning") && eq(greetingForHour(12), "Good afternoon") && eq(greetingForHour(17), "Good afternoon") && eq(greetingForHour(18), "Good evening") && eq(greetingForHour(23), "Good evening"));
@@ -593,7 +599,7 @@ check("no flag when there is no deposit, or the booking is already past that sta
 check("a confirmed booking with no deposit is NOT flagged (that rule is left to the owner)", !depositNotConfirmed({ status: "confirmed", deposit_cents: 0 }));
 check("menu badges: nothing for zero, the number up to 9, then 9+", badgeText(0) === null && badgeText(-3) === null && badgeText(4) === "4" && badgeText(9) === "9" && badgeText(10) === "9+");
 const layoutSrc = read("src/app/(app)/layout.tsx");
-check("only the roles that can use Follow-ups are counted for it", /followups: canManageFollowups\(staff\.role\)/.test(layoutSrc) && /confirm: canEditBookings\(staff\.role\)/.test(layoutSrc));
+check("only the roles that can use Follow-ups are counted for it", /followups: canSeeFollowups\(staff\.role\)/.test(layoutSrc) && /confirm: canEditBookings\(staff\.role\)/.test(layoutSrc));
 check("a failed badge count can never stop a page opening", /navCounts\([^]*?\.catch\(/.test(layoutSrc));
 const bookingPageSrc = read("src/app/(app)/bookings/[ref]/page.tsx");
 check("the deposit hint never changes a status: it only shows text", /depositNotConfirmed\(booking\)/.test(bookingPageSrc) && !/status: ?"confirmed"/.test(read("src/lib/attention.ts")));
@@ -604,6 +610,38 @@ check("migration 006: the new function pins its search path and is closed to ano
 check("migration 006: a closed or booked record has no planned action", /if new\.status <> 'open' then\s+new\.next_action := null/.test(m6c));
 check("migration 006: the action is length-limited by the database", (m6c.match(/length\(next_action\) <= 200/g) ?? []).length === 2);
 check("the follow-up actions all carry the next action to the database", (read("src/app/(app)/followups/actions.ts").match(/parseNextAction\(formData\.get\("next_action"\)\)/g) ?? []).length === 3);
+
+// --- Phase 1: roles, departments, lifecycle, unified intake ----------------
+check("the Inspector sees follow-ups and customers but changes nothing", canSeeFollowups("inspector") && canSeeCustomers("inspector") && isReadOnly("inspector") && !canManageFollowups("inspector") && !canEditBookings("inspector") && !canCreateCustomers("inspector") && !canManageTeam("inspector"));
+check("the Photo Editor sees no customers, no follow-ups and no bookings", !canSeeCustomers("photo_editor") && !canSeeFollowups("photo_editor") && !canSeeBookings("photo_editor") && !canManageFollowups("photo_editor") && !canSeeCustomerMoney("photo_editor"));
+check("the Inspector may see prices; operations may not change who sees them", canSeeCustomerMoney("inspector"));
+check("a department follows the role by default and Sales is not active yet", eq(homeDepartment("reservations", null), "reservations") && eq(homeDepartment("operations", null), "operations") && homeDepartment("operations", "sales") === "operations" && homeDepartment("inspector", null) === null);
+const stageBooking = (status: StageBooking["status"], deposit: number, first: string | null = null, last: string | null = null): StageBooking => ({ status, deposit_cents: deposit, first_date: first, last_date: last });
+const stageLead = (status: Lead["status"], last: string | null, itin: Lead["itinerary_status"] = "not_sent") => ({ status, last_followup_on: last, itinerary_status: itin });
+check("a brand new inquiry is New, and talking to them makes it In conversation", leadStage(stageLead("open", null), null, T) === "new" && leadStage(stageLead("open", "2026-12-01"), null, T) === "conversation");
+check("sending the itinerary moves an inquiry to Itinerary sent", leadStage(stageLead("open", null, "sent"), null, T) === "itinerary");
+check("an inquiry is never Confirmed by itself", ["new", "conversation", "itinerary", "lost"].includes(leadStage(stageLead("open", "2026-12-01", "revised"), null, T)) && leadStage(stageLead("booked", null), null, T) !== "confirmed");
+check("a quoted booking is Quoted", leadStage(stageLead("booked", null), stageBooking("quoted", 0, "2999-01-01", "2999-01-01"), T) === "quoted");
+check("a deposit on a quoted booking says Deposit entered, NOT Confirmed", leadStage(stageLead("booked", null), stageBooking("quoted", 5000, "2999-01-01", "2999-01-01"), T) === "deposit" && leadStage(stageLead("booked", null), stageBooking("inquiry", 5000), T) === "deposit");
+check("only a booking someone confirmed is Confirmed, and it is In service during its days", leadStage(stageLead("booked", null), stageBooking("confirmed", 5000, "2999-01-01", "2999-01-02"), T) === "confirmed" && leadStage(stageLead("booked", null), stageBooking("confirmed", 5000, T, addDays(T, 1)), T) === "in_service" && leadStage(stageLead("booked", null), stageBooking("confirmed", 5000, addDays(T, -3), addDays(T, -1)), T) === "confirmed");
+check("completed and cancelled bookings, and closed leads, are shown as such", leadStage(stageLead("booked", null), stageBooking("completed", 5000), T) === "completed" && leadStage(stageLead("booked", null), stageBooking("cancelled", 5000), T) === "cancelled" && leadStage(stageLead("closed", null), null, T) === "lost");
+check("every stage has a label", LEAD_STAGES.every((st) => LEAD_STAGE_LABELS[st]?.length > 0));
+check("follow-up outcomes match the database", eq(FOLLOWUP_OUTCOMES.join(","), "ready,again,waiting,not_interested,other") && isFollowupOutcome("again") && !isFollowupOutcome("confirmed") && !isFollowupOutcome(""));
+const m7 = read("supabase/007_departments_roles.sql").replace(/--[^\n]*/g, "");
+const m8 = read("supabase/008_unified_intake.sql").replace(/--[^\n]*/g, "");
+const m9 = read("supabase/009_lead_owners.sql").replace(/--[^\n]*/g, "");
+check("migrations 007-009 only add: no table or column is dropped, no row is deleted", [m7, m8, m9].every((m) => !/drop (table|column)/i.test(m) && !/\bdelete from\b|\btruncate\b/i.test(m)));
+check("the database knows the same six roles as the app", eq(/ee_staff_role_check\s+check \(role in \(([^)]*)\)\)/.exec(m7)?.[1].replace(/['\s]/g, ""), ROLES.join(",")));
+check("migration 008: ee_intake is for Reservations and Admin only and pins its search path", /function public\.ee_intake[^]*?security definer[^]*?set search_path = public, pg_temp/.test(m8) && /not in \('admin', 'reservations'\)/.test(m8) && /revoke all on function public\.ee_intake\(jsonb\) from public, anon/.test(m8));
+check("migration 008: a booking made by the intake form is always quoted, never confirmed", /ee_create_booking_for_lead/.test(m8) && !/'confirmed'/.test(m8.slice(m8.indexOf("function public.ee_intake"))));
+check("migration 008: nothing is saved when a possible duplicate is found", /'outcome', 'duplicates'/.test(m8));
+check("the lead's first source and received time cannot be rewritten", /new\.original_platform := old\.original_platform/.test(m8) && /new\.created_at := old\.created_at/.test(m8));
+check("migration 009: the owner list and guard pin their search path", (m9.match(/set search_path = public, pg_temp/g) ?? []).length === 2 && /revoke all on function public\.ee_lead_owners\(\) from public, anon/.test(m9));
+const intakeAction = read("src/app/(app)/followups/actions.ts");
+check("the intake form saves through the database function, in one call", /rpc\("ee_intake"/.test(intakeAction) && !/from\("ee_leads"\)\s*\.insert/.test(intakeAction));
+check("the app never writes a booking status from the intake form", !/status: ?"confirmed"/.test(intakeAction));
+check("every follow-up action still checks the caller first", (intakeAction.match(/await requireStaff\(\)/g) ?? []).length >= 9);
+check("the customers area is closed to the Photo Editor", /canSeeCustomers/.test(read("src/app/(app)/customers/layout.tsx")) && !canSeeCustomers("photo_editor"));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -108,25 +108,24 @@ try {
   });
 
   console.log("Adding customers");
-  await step("a record needs a name", async () => {
+  await step("a record needs at least one way to identify the customer", async () => {
     await page.goto(`${BASE}/followups/new`);
+    await page.selectOption('select[name="platform"]', "WhatsApp");
     await page.evaluate(() => {
       for (const el of document.querySelectorAll("[required]")) el.removeAttribute("required");
     });
     await clickAndSettle(page, 'form:has(input[name="name"]) button[type="submit"]');
-    await waitFor(page, "A name is required");
-    expect((await text(page)).includes("A name is required") && !/\/followups\/[0-9a-f-]{36}/.test(page.url()), "no refusal shown");
+    await waitFor(page, "at least one way");
+    expect((await text(page)).includes("at least one way") && !/\/followups\/[0-9a-f-]{36}/.test(page.url()), "no refusal shown");
   });
-  await step("a record needs a next follow-up date", async () => {
+  await step("the next follow-up date is optional and a record saved without one is listed under 'No next date set'", async () => {
     await page.goto(`${BASE}/followups/new`);
     await page.fill('input[name="name"]', "E2E Lead Nodate");
     await page.selectOption('select[name="platform"]', "WhatsApp");
-    await page.evaluate(() => document.querySelector('select[name="next_preset"]')?.removeAttribute("required"));
     await clickAndSettle(page, 'form:has(input[name="name"]) button[type="submit"]');
-    const t = await text(page);
-    expect(page.url().includes("error") || /follow-up/i.test(t), "no refusal shown");
+    await page.waitForURL(/\/followups\/[0-9a-f-]{36}/);
     await page.goto(`${BASE}/followups?q=E2E%20Lead%20Nodate`);
-    expect((await text(page)).includes("Nothing matches"), "a record without a date was saved");
+    expect((await text(page)).includes("E2E Lead Nodate"), "the record was not saved");
   });
   await step("add a customer the way the paper list is written", async () => {
     leadA = await addLead(page, {
@@ -139,7 +138,7 @@ try {
       preset: "1",
     });
     const t = await text(page);
-    expect(t.includes("Added"), "no success message");
+    expect(t.includes("saved"), "no success message");
     expect(t.includes("E2E Lead Amira") && t.includes("September 10 days") && t.includes("Giza-Cairo"), "details missing");
     expect(await page.locator('a:has-text("WhatsApp")').count() > 0, "WhatsApp link missing for a +216 number");
     await page.screenshot({ path: `${OUT}/followup-detail.png`, fullPage: true });
