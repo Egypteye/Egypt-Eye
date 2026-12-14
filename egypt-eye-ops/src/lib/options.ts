@@ -84,3 +84,29 @@ export type HistoryKind = keyof typeof HISTORY_LABELS;
 export const SERVICE_TYPE_SUGGESTIONS =["Tour", "Photoshoot", "Transfer", "Arrival", "Departure"] as const;
 
 export const LOCATION_SUGGESTIONS = ["Pyramids of Giza", "Old Cairo", "Luxor", "Fayoum", "Airport"] as const;
+
+// ---------------------------------------------------------------------------
+// Central Booking Register
+// ---------------------------------------------------------------------------
+
+/** Photo delivery, as on the paper checklist's tick: delivered or still to do. */
+export const PHOTO_STATUSES = ["pending", "delivered"] as const;
+export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
+
+export const PHOTO_LABELS: Record<PhotoStatus, string> = {
+  pending: "Pending",
+  delivered: "Delivered",
+};
+
+export function isPhotoStatus(value: unknown): value is PhotoStatus {
+  return typeof value === "string" && (PHOTO_STATUSES as readonly string[]).includes(value);
+}
+
+/** Animals supplied by outside suppliers, counted per booking (the old "D.Date" boxes). */
+export const ANIMAL_FIELDS = [
+  { key: "camels", label: "Camels", short: "Camels" },
+  { key: "horses", label: "Horses", short: "Horses" },
+  { key: "running_horses", label: "Running horses", short: "Running" },
+] as const;
+export type AnimalKey = (typeof ANIMAL_FIELDS)[number]["key"];
+export const MAX_ANIMALS = 999;

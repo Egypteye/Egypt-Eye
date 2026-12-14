@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { Card, Datalist, Empty, Field, Flash, PageHeader, SelectField, TextArea, buttonClass, inputClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
-import { LOCATION_SUGGESTIONS, SERVICE_TYPE_SUGGESTIONS } from "@/lib/options";
-import { getClient, getLead, isUuid, listClients } from "@/lib/queries";
+import { ANIMAL_FIELDS, LOCATION_SUGGESTIONS, MAX_ANIMALS, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS } from "@/lib/options";
+import { getClient, getLead, isUuid, listClients, nameSuggestions } from "@/lib/queries";
 import { canEditBookings } from "@/lib/roles";
 import { createBookingAction } from "../actions";
 
@@ -80,6 +80,7 @@ export default async function NewBookingPage({
 
   // Step 2: the booking itself.
   const today = todayInCairo();
+  const names = await nameSuggestions(supabase);
   const fromLead = lead
     ? [
         lead.interested_in ? `Interested in: ${lead.interested_in}` : null,
@@ -128,6 +129,29 @@ export default async function NewBookingPage({
             />
             <Field label="Itinerary link" name="itinerary_url" type="url" inputMode="url" placeholder="https://…" hint="Optional: a Drive or PDF link." />
           </div>
+          <fieldset className="rounded-lg border border-black/10 p-3">
+            <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">Shown in the Register</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Source"
+                name="source"
+                list="sources"
+                autoComplete="off"
+                maxLength={80}
+                defaultValue={lead?.platform ?? client.source ?? undefined}
+                hint="Where the booking came from, e.g. Egypt Eye, Trip B."
+              />
+              <Datalist id="sources" options={SOURCE_SUGGESTIONS} />
+              <Field label="Assigned to" name="assigned_to" list="assignees" autoComplete="off" maxLength={120} hint="The photographer or lead. Applied to every day; change per day later." />
+              <Datalist id="assignees" options={names.assigned} />
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              {ANIMAL_FIELDS.map((f) => (
+                <Field key={f.key} label={f.label} name={f.key} type="number" inputMode="numeric" min={0} max={MAX_ANIMALS} step={1} placeholder="0" />
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-ink-soft">Camels, horses and running horses come from outside suppliers. Leave blank for none.</p>
+          </fieldset>
           <TextArea
             label="Notes"
             name="notes"

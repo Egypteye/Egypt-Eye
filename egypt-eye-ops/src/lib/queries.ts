@@ -1,9 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, dueBucket } from "./dates";
-import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, type BookingStatus } from "./options";
+import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS, isPhotoStatus, type BookingStatus } from "./options";
 import { sameNumber } from "./phone";
-import type { Booking, BookingRow, Client, Day, Lead, LeadHistoryEntry, OpsRow } from "./types";
+import type { Booking, BookingRow, Client, Day, Lead, LeadHistoryEntry, OpsRow, RegisterRow } from "./types";
 
 // Every read goes through the signed-in person's own database session, so the
 // database applies that person's permissions to all of it.
@@ -378,5 +378,75 @@ export async function getDashboard(db: Db, today: string): Promise<DashboardData
     statusCounts,
     balanceDueCents,
     recent: ((recentResult.data ?? []) as RawBookingRow[]).map(toBookingRow),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Central Booking Register (a read-only view over the real bookings)
+// ---------------------------------------------------------------------------
+
+export const REGISTER_LIMIT = 500;
+
+export type RegisterFilters = {
+  from: string | null;
+  to: string | null;
+  source?: string;
+  service?: string;
+  assigned?: string;
+  /** "active" (everything except cancelled), "all", or one booking status. */
+  status?: string;
+  photos?: string;
+  q?: string;
+};
+
+export async function listRegister(db: Db, f: RegisterFilters): Promise<{ rows: RegisterRow[]; truncated: boolean }> {
+  let query = db
+    .from("ee_register")
+    .select("*")
+    .order("first_date", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: true })
+    .limit(REGISTER_LIMIT + 1);
+
+  // A booking is shown if any of its days falls inside the dates.
+  if (f.from) query = query.gte("last_date", f.from);
+  if (f.to) query = query.lte("first_date", f.to);
+  if (f.source) query = query.eq("source", f.source);
+  if (f.service) query = query.eq("service_type", f.service);
+  const who = cleanSearch(f.assigned ?? "");
+  if (who) query = query.ilike("assigned", `%${who}%`);
+  if (f.status === "all") {
+    // everything, cancelled included
+  } else if (f.status && (BOOKING_STATUSES as readonly string[]).includes(f.status)) {
+    query = query.eq("status", f.status);
+  } else {
+    query = query.neq("status", "cancelled");
+  }
+  if (isPhotoStatus(f.photos)) query = query.eq("photo_status", f.photos);
+  const term = cleanSearch(f.q ?? "");
+  if (term) query = query.or(`ref.ilike.%${term}%,customer_name.ilike.%${term}%`);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load the register: ${error.message}`);
+  const all = (data ?? []) as RegisterRow[];
+  return { rows: all.slice(0, REGISTER_LIMIT), truncated: all.length > REGISTER_LIMIT };
+}
+
+/** The choices for the register's filter boxes: the usual ones plus anything already in use. */
+export async function registerOptions(db: Db): Promise<{ sources: string[]; services: string[]; people: string[] }> {
+  const { data } = await db.from("ee_register").select("source, service_type, assigned").limit(2000);
+  const merge = (base: readonly string[], found: (string | null | undefined)[]) => {
+    const seen = new Map<string, string>();
+    for (const v of [...base, ...found]) {
+      const t = v?.trim();
+      if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  };
+  const rows = (data ?? []) as Pick<RegisterRow, "source" | "service_type" | "assigned">[];
+  const people = rows.flatMap((r) => (r.assigned ?? "").split(",").map((n) => n.trim()));
+  return {
+    sources: merge(SOURCE_SUGGESTIONS, rows.map((r) => r.source)),
+    services: merge(SERVICE_TYPE_SUGGESTIONS, rows.map((r) => r.service_type)),
+    people: merge([], people),
   };
 }

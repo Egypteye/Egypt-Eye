@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, resolveNextDate, todayInCairo } from "../src/lib/dates";
 import { safeReturnTo } from "../src/lib/flash";
 import { filterByWhen, groupLeads } from "../src/lib/leads";
+import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
 import { formatUsd, parseUsdInput } from "../src/lib/money";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import type { Lead } from "../src/lib/types";
@@ -142,7 +143,7 @@ for (const f of srcFiles.filter((f) => read(f).startsWith('"use server"') && !f.
 }
 const secretHits = srcFiles.filter((f) => /SERVICE_ROLE|service_role|sb_secret_/.test(read(f)));
 check("no secret key is referenced anywhere in src", secretHits.length === 0, secretHits.join(", "));
-const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
+const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql", "supabase/003_register.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
 check("no Flying Dresses or Hera content", scope.length === 0, scope.join(", "));
 
 // --- Database file facts ---------------------------------------------------
@@ -204,6 +205,54 @@ check("a closed record needs a reason", fu.includes("ee_leads_closed_needs_reaso
 check("a booked record needs its client and booking", fu.includes("ee_leads_booked_needs_links"));
 check("only an open record carries a reminder date", fu.includes("ee_leads_only_open_has_next"));
 check("one booking belongs to at most one follow-up record", fu.includes("ee_leads_one_per_booking"));
+
+
+// --- Central Booking Register: pure rules ----------------------------------
+check("this month: December runs to the 31st", eq(JSON.stringify(monthBounds("2026-12-14")), JSON.stringify({ from: "2026-12-01", to: "2026-12-31" })));
+check("this month: January starts on the 1st", eq(monthBounds("2027-01-31").from, "2027-01-01"));
+check("this month: February in a leap year has 29 days", eq(monthBounds("2028-02-10").to, "2028-02-29"));
+check("this month: February in a normal year has 28 days", eq(monthBounds("2027-02-10").to, "2027-02-28"));
+check("Today means one day", eq(JSON.stringify(rangeDates("today", "2026-12-14")), JSON.stringify({ from: "2026-12-14", to: "2026-12-14" })));
+check("Next 7 days is today plus six", eq(rangeDates("next7", "2026-12-28").to, "2027-01-03"));
+check("All dates has no limits", rangeDates("all", "2026-12-14").from === null && rangeDates("all", "2026-12-14").to === null);
+check("the register opens on this month", eq(resolveWindow({}, "2026-12-14").from, "2026-12-01") && eq(resolveWindow({}, "2026-12-14").range, "month"));
+check("an unknown quick choice falls back to this month", eq(resolveWindow({ range: "forever" }, "2026-12-14").range, "month"));
+check("typed dates beat a quick choice", eq(resolveWindow({ from: "2026-12-03", to: "2026-12-05", range: "all" }, "2026-12-14").range, "custom"));
+check("from and to the same date is a single day", eq(resolveWindow({ from: "2026-12-03", to: "2026-12-03" }, "2026-12-14").to, "2026-12-03"));
+check("a from after the to is swapped, not empty", eq(resolveWindow({ from: "2026-12-09", to: "2026-12-03" }, "2026-12-14").from, "2026-12-03"));
+check("a junk date is ignored", eq(resolveWindow({ from: "31/12/2026" }, "2026-12-14").range, "month"));
+check("a lone from-date has no end", eq(resolveWindow({ from: "2026-12-03" }, "2026-12-14").to, null));
+check("quick choices are recognised only when exact", isRegisterRange("month") && !isRegisterRange("Month") && !isRegisterRange(undefined));
+check("a blank animal count is zero", eq(parseAnimalCount(""), 0) && eq(parseAnimalCount(undefined), 0) && eq(parseAnimalCount("  "), 0));
+check("999 animals is allowed, 1000 is not", eq(parseAnimalCount("999"), 999) && eq(parseAnimalCount("1000"), null));
+check("an animal count must be a whole, non-negative number", eq(parseAnimalCount("-1"), null) && eq(parseAnimalCount("2.5"), null) && eq(parseAnimalCount("two"), null) && eq(parseAnimalCount("1e2"), null));
+check("an animal count keeps its value", eq(parseAnimalCount("12"), 12) && eq(parseAnimalCount("007"), 7));
+const regSample = [
+  { status: "confirmed", guests: 4, camels: 2, horses: 1, running_horses: 0, photo_status: "pending" },
+  { status: "completed", guests: 2, camels: 0, horses: 3, running_horses: 2, photo_status: "delivered" },
+  { status: "cancelled", guests: 9, camels: 9, horses: 9, running_horses: 9, photo_status: "pending" },
+] as const;
+const tot = registerTotals(regSample);
+check("totals count only live bookings", eq(tot.bookings, 2) && eq(tot.guests, 6));
+check("totals add up the animals", eq(tot.camels, 2) && eq(tot.horses, 4) && eq(tot.running_horses, 2));
+check("a cancelled booking is counted apart and never in the totals", eq(tot.cancelled, 1) && eq(tot.photosPending, 1));
+const fmt = (d: string) => `<${d}>`;
+check("a one-day booking shows one date", eq(dateSpan("2026-12-03", "2026-12-03", fmt), "<2026-12-03>"));
+check("a several-day booking shows its span", eq(dateSpan("2026-12-03", "2026-12-05", fmt), "<2026-12-03> → <2026-12-05>"));
+check("a booking with no days says so", eq(dateSpan(null, null, fmt), "No date"));
+
+// --- Central Booking Register: the migration's rules -----------------------
+const rg = read("supabase/003_register.sql");
+const rgCode = rg.replace(/--[^\n]*/g, "");
+check("the register is a view, not a second table", /create (or replace )?view public\.ee_register/i.test(rgCode) && !/create table/i.test(rgCode));
+check("the register view follows the reader's own permissions", /security_invoker\s*=\s*true/i.test(rgCode));
+check("the register is closed to anonymous callers", /revoke all on public\.ee_register from public, anon, authenticated/i.test(rgCode));
+check("the register is read-only for signed-in staff", /grant select on public\.ee_register to authenticated/i.test(rgCode) && !/grant (insert|update|delete|all)[^;]*ee_register/i.test(rgCode));
+check("the register shows no money", !/total_cents|deposit_cents|balance_cents/.test(rgCode.slice(rgCode.search(/create (or replace )?view public\.ee_register/i))));
+check("photo status can only be pending or delivered", rg.includes("ee_bookings_photo_status_check") && /photo_status in \('pending', ?'delivered'\)/.test(rgCode));
+check("animal counts are limited to 0 to 999", rg.includes("ee_bookings_animals_check") && (rgCode.match(/between 0 and 999/g) ?? []).length >= 3);
+check("operations cannot change the booking source", /new\.source[^;]*old\.source|old\.source[^;]*new\.source/.test(rgCode) || /is distinct from[^;]*source/i.test(rgCode));
+check("the register view stays out of the new-column grants to anon", !/grant[^;]*\banon\b/i.test(rgCode));
 
 const sqlRoles = /role in \(([^)]*)\)\)/.exec(sql)?.[1].replace(/['\s]/g, "").split(",").join(",");
 check("roles in the database match roles in the app", eq(sqlRoles, ROLES.join(",")), `${sqlRoles} vs ${ROLES.join(",")}`);

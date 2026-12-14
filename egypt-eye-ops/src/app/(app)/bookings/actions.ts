@@ -6,8 +6,9 @@ import { checkDateRange, isIsoDate } from "@/lib/dates";
 import { friendlyError } from "@/lib/errors";
 import { done, fail, safeReturnTo } from "@/lib/flash";
 import { parseUsdInput } from "@/lib/money";
-import { isBookingStatus } from "@/lib/options";
+import { ANIMAL_FIELDS, MAX_ANIMALS, isBookingStatus, isPhotoStatus } from "@/lib/options";
 import { isUuid } from "@/lib/queries";
+import { parseAnimalCount } from "@/lib/register";
 import { canEditBookings, canEditDays, canEditOps } from "@/lib/roles";
 
 function text(form: FormData, key: string): string | null {
@@ -30,6 +31,23 @@ function urlFrom(form: FormData, key: string): string | null | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Where the booking came from: short free text, so a typo can't store an essay. */
+function sourceFrom(form: FormData): string | null | undefined {
+  const value = text(form, "source");
+  return value && value.length > 80 ? undefined : value;
+}
+
+/** Camels, horses and running horses: whole numbers 0 to 999, blank meaning none. */
+function animalsFrom(form: FormData): { camels: number; horses: number; running_horses: number } | string {
+  const out = { camels: 0, horses: 0, running_horses: 0 };
+  for (const f of ANIMAL_FIELDS) {
+    const n = parseAnimalCount(form.get(f.key));
+    if (n === null) return `${f.label} must be a whole number from 0 to ${MAX_ANIMALS}.`;
+    out[f.key] = n;
+  }
+  return out;
 }
 
 function moneyFrom(form: FormData): { total: number; deposit: number } | string {
@@ -71,6 +89,14 @@ export async function createBookingAction(formData: FormData) {
     fail(back, "Choose Inquiry, Quoted or Confirmed for a new booking.");
   }
 
+  // The register's details: where it came from, who is assigned, animals used.
+  const source = sourceFrom(formData);
+  if (source === undefined) fail(back, "The booking source is too long. Keep it to a few words.");
+  const assigned = text(formData, "assigned_to");
+  if (assigned && assigned.length > 120) fail(back, "The assigned name is too long.");
+  const animals = animalsFrom(formData);
+  if (typeof animals === "string") fail(back, animals);
+
   const args = {
     p_client: clientId,
     p_status: status,
@@ -89,7 +115,25 @@ export async function createBookingAction(formData: FormData) {
     : await supabase.rpc("ee_create_booking", args);
   if (error || typeof data !== "string") fail(back, friendlyError(error ?? { message: "no reference returned" }));
 
+  // The booking exists. Now the register details, on the same record. If this
+  // part fails the booking is still safe, and the person is told what to redo.
+  const wantsExtras = source !== null || assigned !== null || animals.camels + animals.horses + animals.running_horses > 0;
+  if (wantsExtras) {
+    const created = `/bookings/${data}`;
+    const { data: row, error: findError } = await supabase.from("ee_bookings").select("id").eq("ref", data).maybeSingle();
+    if (findError || !row) fail(created, `Booking ${data} was created, but its register details weren't saved. Add them here.`);
+    const patch: Record<string, string | number> = { ...animals };
+    if (source) patch.source = source;
+    const { error: extraError } = await supabase.from("ee_bookings").update(patch).eq("id", row.id);
+    if (extraError) fail(created, `Booking ${data} was created, but its register details weren't saved: ${friendlyError(extraError)}`);
+    if (assigned) {
+      const { error: dayError } = await supabase.from("ee_booking_days").update({ assigned_to: assigned }).eq("booking_id", row.id);
+      if (dayError) fail(created, `Booking ${data} was created, but the assigned name wasn't saved: ${friendlyError(dayError)}`);
+    }
+  }
+
   revalidatePath("/bookings");
+  revalidatePath("/register");
   revalidatePath("/ops");
   revalidatePath("/");
   if (leadId) {
@@ -128,6 +172,7 @@ export async function updateBookingAction(ref: string, formData: FormData) {
 
   revalidatePath(back);
   revalidatePath("/bookings");
+  revalidatePath("/register");
   revalidatePath("/ops");
   revalidatePath("/");
   done(back, "Saved.");
@@ -149,6 +194,37 @@ export async function updateOpsNotesAction(ref: string, formData: FormData) {
   revalidatePath(back);
   revalidatePath("/ops");
   done(back, "Operations notes saved.");
+}
+
+/**
+ * The register details on a booking: photo delivery and animal counts (any
+ * team member who works on the day), and where the booking came from
+ * (reservations and admins only). The database enforces the same split.
+ */
+export async function updateRegisterDetailsAction(ref: string, formData: FormData) {
+  const { supabase, staff } = await requireStaff();
+  const back = `/bookings/${encodeURIComponent(ref)}`;
+  if (!canEditOps(staff.role)) fail(back, "Your role can't change these details.");
+
+  const photo = String(formData.get("photo_status") ?? "");
+  if (!isPhotoStatus(photo)) fail(back, "Choose Pending or Delivered for the photos.");
+  const animals = animalsFrom(formData);
+  if (typeof animals === "string") fail(back, animals);
+
+  const patch: Record<string, string | number | null> = { photo_status: photo, ...animals };
+  if (canEditBookings(staff.role)) {
+    const source = sourceFrom(formData);
+    if (source === undefined) fail(back, "The booking source is too long. Keep it to a few words.");
+    patch.source = source;
+  }
+
+  const { data, error } = await supabase.from("ee_bookings").update(patch).eq("ref", ref).select("id");
+  if (error) fail(back, friendlyError(error));
+  if (!data?.length) fail(back, "That change wasn't saved. You may not have permission.");
+
+  revalidatePath(back);
+  revalidatePath("/register");
+  done(back, "Register details saved.");
 }
 
 /**

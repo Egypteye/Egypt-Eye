@@ -1,6 +1,6 @@
 # Egypt Eye Ops — the simple operations system
 
-A small web app for Egypt Eye Travel & Tours. It does six things and nothing else:
+A small web app for Egypt Eye Travel & Tours. It does seven things and nothing else:
 
 1. **Clients** — a profile for each client: contact details, preferences, special requests, notes.
 2. **Bookings** — create a booking for a new or existing client; one or more days; price, deposit, balance.
@@ -8,6 +8,7 @@ A small web app for Egypt Eye Travel & Tours. It does six things and nothing els
 4. **Dashboard** — today at a glance, the next 7 days, what still needs a time or a person, bookings by status.
 5. **Team & login** — sign in with email and password; three roles decide who can do what.
 6. **Follow-ups** — the Reservations team's handwritten "Follow Up List", on screen, with reminders and history.
+7. **Register** — the "Photoshoot Checklist" on screen: every booking in one table, with photo delivery and camel/horse counts.
 
 It works in any browser on a phone or a computer. There is no inbox, no social-media feature, no invoicing and no
 reporting. Those can be added later, one at a time.
@@ -54,6 +55,44 @@ website's source list plus "Other". The five sample rows on the paper sheet were
 
 ---
 
+## The register
+
+Open **Register** in the menu (everyone can see it). It is the handwritten Photoshoot Checklist, built from the bookings
+themselves: **it is not a second list.** A booking appears here the moment it is created and changes here the moment it is
+edited, because the register is just a live view of the bookings. Nobody types anything twice.
+
+| Column | Where it comes from |
+|---|---|
+| Date | the booking's day(s); a several-day booking shows "first → last" |
+| Customer | the client's name (click the reference to open the booking) |
+| Source | the booking's **Source** (e.g. Egypt Eye, Trip B); if blank, the client's own source |
+| Service | the booking's service (Photoshoot, Tour, Fayoum tour…) |
+| Photographer | the **Assigned to** name on the booking's days (several names are all shown) |
+| Guests | number of guests |
+| Camels / Horses / Running horses | the three numbers that replace the "D.Date" boxes: animals booked from outside suppliers |
+| Photos | **Pending** or **Delivered** (replaces the "Our Rate" tick) |
+
+- **Dates:** it opens on *this month*. Buttons: Today, Next 7 days, This month, All dates. Or type From / To dates
+  (the same date in both is a single day). A booking is listed if **any of its days** is in the range.
+- **Filters:** source, service, photographer, status, photos pending/delivered, and a search box for a customer name or a
+  booking reference. They combine.
+- **Totals** above the table: bookings, guests, camels, horses, running horses, and how many bookings still wait for photos.
+  They follow whatever you filtered, so a supplier's monthly usage is one click: pick the month, read the three numbers.
+- **Cancelled bookings** are hidden unless you choose "All, cancelled too". They are never counted in the totals.
+- **Photo delivery:** one tap on *Mark delivered* in the register (or the Photos box on the booking). Everyone, including
+  Operations, can do it.
+- **Adding a booking by hand:** *Add booking* opens the normal booking form (pick or add the client, then details). It now
+  also asks for Source, Assigned to and the three animal counts, so the new booking is in the register straight away.
+  Only Admin and Reservations can add bookings.
+- **Changing the details later:** on the booking page, the *Register details* card. Operations can change photo delivery
+  and the animal counts but not the source.
+- On a phone each booking is a card; on a computer it is a table.
+
+Not built (no prices were provided): costs for camels and horses. The three counts are stored per booking, so a price list
+can be added later without changing anything already entered.
+
+---
+
 ## What it costs
 
 Nothing new. It uses the **same Supabase project** the website already has (new tables named `ee_…`, so the website's
@@ -72,6 +111,9 @@ own tables are never touched) and can be hosted on a free Vercel project.
 | Mark a booking Completed | yes | yes | **yes** |
 | Cancel a booking (needs a reason) | yes | yes | no |
 | Follow-up list (see, add, edit, record follow-ups, close, convert to a booking) | yes | yes | **no** |
+| See the register | yes | yes | yes |
+| Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** |
+| Change a booking's source | yes | yes | no |
 | Manage the team | **yes** | no | no |
 
 **Nobody can delete a client or a booking.** Clients are *archived*, bookings are *cancelled with a reason*, so the
@@ -108,7 +150,7 @@ The app is a separate folder (`egypt-eye-ops`) in the repository, so the live we
    `ops.egypteyetravel.com` can be added later under the project's Domains.
 
 The database tables are **already created** in the Supabase project, and the rules are already switched on. The file
-`supabase/001_schema.sql` and `supabase/002_followups.sql` (the follow-up list) are the record of exactly what was created.
+`supabase/001_schema.sql`, `supabase/002_followups.sql` (the follow-up list) and `supabase/003_register.sql` (the register) are the record of exactly what was created.
 
 ## Signing in for the first time
 
@@ -135,7 +177,7 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   - earlier simplified OS: `c513484`
   - earlier larger OS design: `b0dbec5`
 - **The database:** Supabase keeps automatic backups on paid plans. On the free plan, take a copy yourself before relying on
-  this for real work: Supabase → Database → Backups, or export the six tables (`ee_clients`, `ee_bookings`,
+  this for real work: Supabase → Database → Backups, or export the six tables (the register is a view, so there is nothing extra to back up) (`ee_clients`, `ee_bookings`,
   `ee_booking_days`, `ee_staff`, `ee_leads`, `ee_lead_followups`) as CSV from the Table Editor.
 
 ## Before you start using it
@@ -162,7 +204,18 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   repeating follow-ups, moving the reminder, edit, close/reopen, client + booking creation ending in Booked, linking an
   existing booking, a refused foreign booking, phone-sized screens, and Operations locked out (page and database).
   The original 25 booking steps were re-run too and still pass. All test data was removed afterwards.
-- **Offline safety checks:** 110 checks (50 before follow-ups) on dates (including Cairo time), money, roles, redirects, "every action checks the
+- **The register rules, in the real database:** 55 checks (`supabase/tests/003_register_test.sql`): strangers, customers and
+  switched-off staff see nothing; the register has no money and cannot be written to; booking changes show up in it;
+  photo status and animal counts only accept valid values; Operations can change delivery and animals but not the source
+  (including a forged update that mixes both).
+- **The register in a real browser, against the real database:** 48 steps (`e2e/register.mts`) — bookings made the normal
+  way appear by themselves, every date case (first day, second day, the days just outside, ranges, backwards dates), every
+  filter and search, cancelled hidden and not counted, totals, one-tap photo delivery keeping the filters, edits flowing
+  through, refused bad numbers, phone cards without sideways scrolling, Operations limits (page and database) and signed-out
+  access. Proven by deliberately breaking the code (date off-by-one, cancelled counted, photo tap not saving, source unlocked
+  for Operations) and watching the test fail. The 25 booking steps and 35 follow-up steps were re-run and still pass.
+  All test data was removed afterwards.
+- **Offline safety checks:** 145 checks (110 before the register, 50 before follow-ups) on dates (including Cairo time), money, roles, redirects, "every action checks the
   login", "no secret key", and the database's security settings (`npm run check`). Each was proven by deliberately
   breaking the rule and watching the check fail.
 
@@ -177,7 +230,7 @@ project; they can sign in here but see nothing and are shown a "no access" page.
 
 ## Ideas for later (not built — decide together after you have used it)
 
-A warning when adding someone who is already on the list; importing the paper list; an itinerary or document attached to a booking; a printable day sheet; a driver/guide list instead of
+Animal costs and a supplier report (once prices are known); a separate Photographer field if "Assigned to" is not enough; camel/horse counts on the Today view; a warning when adding someone who is already on the list; importing the paper list; an itinerary or document attached to a booking; a printable day sheet; a driver/guide list instead of
 free typing; a payments log; a simple weekly calendar; WhatsApp message templates.
 
 ---
@@ -192,10 +245,11 @@ npm run typecheck && npm run lint
 npm run check                        # offline checks, no database needed
 npx tsx e2e/run.mts                  # browser test, needs two test logins (see the header of the file)
 npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ and e2e-ops@ test logins
+npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql` and `supabase/002_followups.sql` (run 002 after 001) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql` and `003_register.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

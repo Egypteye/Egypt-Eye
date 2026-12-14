@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { DayForm } from "@/components/DayForm";
 import {
   Card,
+  Datalist,
   Field,
   Flash,
   PageHeader,
   ReadOnlyNote,
+  SelectField,
   StatusBadge,
   TextArea,
   buttonClass,
@@ -18,7 +20,7 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd, usdInputValue } from "@/lib/money";
-import { BOOKING_STATUSES, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
+import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
 import { canEditBookings, canEditDays, canEditOps } from "@/lib/roles";
 import {
@@ -26,6 +28,7 @@ import {
   removeDayAction,
   setStatusAction,
   updateBookingAction,
+  updateRegisterDetailsAction,
   updateOpsNotesAction,
 } from "../actions";
 
@@ -213,6 +216,51 @@ export default async function BookingPage({
               ) : (
                 <ReadOnlyNote>Only reservations and admins can change details and money.</ReadOnlyNote>
               )}
+            </form>
+          </Card>
+
+          <Card title="Register details">
+            <form action={updateRegisterDetailsAction.bind(null, booking.ref)} className="space-y-3">
+              <Field
+                label="Source"
+                name="source"
+                list="sources"
+                defaultValue={booking.source}
+                disabled={!editBooking}
+                autoComplete="off"
+                maxLength={80}
+                hint={booking.source ? undefined : client.source ? `Blank: the register uses the client's source (${client.source}).` : undefined}
+              />
+              <Datalist id="sources" options={SOURCE_SUGGESTIONS} />
+              <SelectField
+                label="Photos"
+                name="photo_status"
+                defaultValue={booking.photo_status}
+                disabled={!editOps}
+                options={PHOTO_STATUSES.map((p) => ({ value: p, label: PHOTO_LABELS[p] }))}
+              />
+              <div className="grid grid-cols-3 gap-3">
+                {ANIMAL_FIELDS.map((f) => (
+                  <Field
+                    key={f.key}
+                    label={f.label}
+                    name={f.key}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={MAX_ANIMALS}
+                    step={1}
+                    defaultValue={booking[f.key]}
+                    disabled={!editOps}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-ink-soft">Camels, horses and running horses are the ones booked from outside suppliers.</p>
+              {editOps ? (
+                <button type="submit" className={buttonClass}>
+                  Save register details
+                </button>
+              ) : null}
             </form>
           </Card>
 

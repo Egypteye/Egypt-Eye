@@ -35,6 +35,7 @@ type FieldProps = {
   max?: number | string;
   step?: number | string;
   autoComplete?: string;
+  maxLength?: number;
 };
 
 export function Field({ label, hint, className = "", defaultValue, ...rest }: FieldProps) {

@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const items: NavItem[] = [{ href: "/", label: "Dashboard" }];
   if (canManageFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups" });
-  items.push({ href: "/ops", label: "Today" }, { href: "/bookings", label: "Bookings" }, { href: "/clients", label: "Clients" });
+  items.push({ href: "/ops", label: "Today" }, { href: "/bookings", label: "Bookings" }, { href: "/register", label: "Register" }, { href: "/clients", label: "Clients" });
   if (canManageTeam(staff.role)) items.push({ href: "/team", label: "Team" });
 
   return (

@@ -1,4 +1,4 @@
-import type { BookingStatus, HistoryKind, ItineraryStatus, LeadStatus } from "./options";
+import type { BookingStatus, HistoryKind, ItineraryStatus, LeadStatus, PhotoStatus } from "./options";
 
 export type Lead = {
   id: string;
@@ -64,6 +64,32 @@ export type Booking = {
   notes: string | null;
   ops_notes: string | null;
   cancellation_reason: string | null;
+  source: string | null;
+  photo_status: PhotoStatus;
+  camels: number;
+  horses: number;
+  running_horses: number;
+  created_at: string;
+};
+
+/** One row of the Central Booking Register: a read-only summary of a real booking. */
+export type RegisterRow = {
+  id: string;
+  ref: string;
+  status: BookingStatus;
+  client_id: string;
+  customer_name: string;
+  source: string | null;
+  service_type: string | null;
+  guests: number;
+  photo_status: PhotoStatus;
+  camels: number;
+  horses: number;
+  running_horses: number;
+  first_date: string | null;
+  last_date: string | null;
+  day_count: number;
+  assigned: string | null;
   created_at: string;
 };
 
