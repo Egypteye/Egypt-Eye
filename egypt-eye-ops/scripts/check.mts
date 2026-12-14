@@ -422,7 +422,11 @@ for (const f of ["page.tsx", "ops/page.tsx", "bookings/page.tsx", "bookings/[ref
   check(`${f} sends marketing away`, /if \(!canSeeBookings\(staff\.role\)\) redirect\("\/customers"\)/.test(read(`src/app/(app)/${f}`)));
 }
 const exportRoute = read("src/app/(app)/customers/export/route.ts");
-check("the download checks sign-in, then role, before reading anything", exportRoute.indexOf("!session?.user") < exportRoute.indexOf("!canExportCustomers(") && exportRoute.indexOf("!canExportCustomers(") < exportRoute.indexOf("await allCustomers("));
+const iSign = exportRoute.indexOf("!session?.user");
+const iRole = exportRoute.indexOf("!canExportCustomers(");
+const iRead = exportRoute.indexOf("await allCustomers(");
+check("the download checks sign-in, then role, before reading anything", iSign >= 0 && iRole > iSign && iRead > iRole);
+check("a signed-out download is refused with 401, a wrong role with 403", /status: 401/.test(exportRoute) && /status: 403/.test(exportRoute));
 check("the download is never cached", exportRoute.includes('"Cache-Control": "no-store"'));
 const cfg = read("next.config.ts");
 check("the old Clients addresses lead to Customers", ["/clients", "/clients/new", "/clients/:id"].every((a) => cfg.includes(`source: "${a}"`)));
