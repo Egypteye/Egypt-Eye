@@ -367,7 +367,7 @@ try {
     const seen = await mkt.locator("body").innerText();
     expect(t.includes("E2E Cust Alpha"), "profile not shown");
     expect(!seen.includes("$"), "marketing sees money");
-    expect(/Trips \(1\)/.test(t) && t.includes("EE-"), "marketing cannot see what trips the customer has had");
+    expect(/Trips \(2\)/.test(t) && t.includes("EE-"), "marketing cannot see what trips the customer has had");
     expect((await mkt.locator('a[href^="/bookings/"]').count()) === 0, "marketing is linked into the booking pages");
     expect(await listHas(mkt, "q=%40e2e_alpha", "E2E Cust Alpha"), "marketing cannot search");
     expect((await mkt.locator('a:has-text("Add customer")').count()) === 0, "marketing is offered Add customer");
