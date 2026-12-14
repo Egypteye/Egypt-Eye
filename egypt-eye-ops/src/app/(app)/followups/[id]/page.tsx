@@ -215,7 +215,7 @@ export default async function LeadPage({
                 {client ? (
                   <p>
                     Client profile:{" "}
-                    <Link className="font-semibold text-gold-dark underline" href={`/clients/${client.id}`}>
+                    <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
                       {client.name}
                     </Link>
                   </p>
@@ -227,7 +227,7 @@ export default async function LeadPage({
                   <>
                     <p className="text-sm">
                       Client profile:{" "}
-                      <Link className="font-semibold text-gold-dark underline" href={`/clients/${client.id}`}>
+                      <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
                         {client.name}
                       </Link>
                     </p>

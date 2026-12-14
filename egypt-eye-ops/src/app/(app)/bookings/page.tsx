@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, Flash, LinkButton, PageHeader, StatusBadge, buttonClass, inputClass } from "@/components/ui";
@@ -6,7 +7,7 @@ import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { BOOKING_STATUSES, STATUS_LABELS } from "@/lib/options";
 import { listBookings } from "@/lib/queries";
-import { canEditBookings } from "@/lib/roles";
+import { canEditBookings, canSeeBookings } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Bookings" };
 
@@ -16,6 +17,7 @@ export default async function BookingsPage({
   searchParams: Promise<{ q?: string; status?: string; ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   const { q = "", status = "", ok, error } = await searchParams;
   const bookings = await listBookings(supabase, { q, status });
 

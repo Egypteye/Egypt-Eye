@@ -68,6 +68,8 @@ async function backdate(name: string, nextOn: string) {
   if (error || !data?.length) throw new Error(`could not age ${name}: ${error?.message ?? "no row"}`);
 }
 
+const historyCount = async (page: Page) => Number(/History \((\d+)\)/.exec(await text(page))?.[1] ?? -1);
+
 async function addLead(page: Page, f: { name: string; phone?: string; platform: string; pax?: string; interested?: string; timing?: string; preset: string }) {
   await page.goto(`${BASE}/followups/new`);
   await page.fill('input[name="name"]', f.name);
@@ -85,6 +87,7 @@ const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromi
 let leadA = "";
 let leadB = "";
 let leadC = "";
+let historyBefore = 0;
 let ref = "";
 
 try {
@@ -111,7 +114,8 @@ try {
       for (const el of document.querySelectorAll("[required]")) el.removeAttribute("required");
     });
     await clickAndSettle(page, 'form:has(input[name="name"]) button[type="submit"]');
-    expect(/name/i.test(await text(page)) && page.url().includes("error"), "no refusal shown");
+    await waitFor(page, "A name is required");
+    expect((await text(page)).includes("A name is required") && !/\/followups\/[0-9a-f-]{36}/.test(page.url()), "no refusal shown");
   });
   await step("a record needs a next follow-up date", async () => {
     await page.goto(`${BASE}/followups/new`);
@@ -199,14 +203,15 @@ try {
   console.log("Recording follow-ups");
   await step("record a follow-up: last date, next date and history update", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
+    historyBefore = await historyCount(page);
     await page.fill('textarea[name="note"]', "Sent the itinerary on WhatsApp");
     await page.selectOption('form:has(textarea[name="note"]) select[name="itinerary_status"]', "sent");
     await page.selectOption('form:has(textarea[name="note"]) select[name="next_preset"]', "7");
     await clickAndSettle(page, "text=Save follow-up");
-    await waitFor(page, "History (1)");
+    await waitFor(page, `History (${historyBefore + 1})`);
     const t = await text(page);
     expect(t.includes("Follow-up recorded"), "no confirmation");
-    expect(t.includes("History (1)") && t.includes("Sent the itinerary on WhatsApp"), "history not shown");
+    expect((await historyCount(page)) === historyBefore + 1 && t.includes("Sent the itinerary on WhatsApp"), "history not shown");
     const dl = ((await page.locator("dl").first().textContent()) ?? "").replace(/\s+/g, " ");
     expect(/Last follow-up\s*(?!None yet)[A-Z][a-z]{2}, \d/.test(dl), `last follow-up not set: ${dl.slice(0, 80)}`);
   });
@@ -214,9 +219,9 @@ try {
     await page.fill('textarea[name="note"]', "No reply yet, will try again");
     await page.selectOption('form:has(textarea[name="note"]) select[name="next_preset"]', "3");
     await clickAndSettle(page, "text=Save follow-up");
-    await waitFor(page, "History (2)");
+    await waitFor(page, `History (${historyBefore + 2})`);
     const t = await text(page);
-    expect(t.includes("History (2)"), "second entry missing");
+    expect((await historyCount(page)) === historyBefore + 2, "second entry missing");
     expect(t.includes("Sent the itinerary on WhatsApp") && t.includes("No reply yet"), "an older entry disappeared");
   });
   await step("a follow-up cannot be dated in the future", async () => {
@@ -272,18 +277,20 @@ try {
   });
   await step("reopen it with a new date", async () => {
     await page.goto(`${BASE}/followups/${leadC}`);
+    const before = await historyCount(page);
     await page.selectOption('select[name="next_preset"]', "14");
     await clickAndSettle(page, "text=Reopen this record");
-    await waitFor(page, "History (2)");
+    await waitFor(page, `History (${before + 1})`);
     const t = await text(page);
     expect(t.includes("Reopened"), "no confirmation");
-    expect(t.includes("History (2)"), "close and reopen not in the history");
+    expect((await historyCount(page)) === before + 1, "close and reopen not in the history");
   });
 
   console.log("Turning a customer into a client and a booking");
-  await step("create the client profile from the record, then land on the booking form with details carried over", async () => {
+  await step("the record is already on a customer profile; create the booking with details carried over", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
-    await Promise.all([page.waitForURL(/\/bookings\/new\?lead=/), page.click("text=Customer is booking: create their client profile")]);
+    expect((await text(page)).includes("Client profile"), "the record was not connected to a customer when it was added");
+    await Promise.all([page.waitForURL(/\/bookings\/new\?lead=/), page.click("text=Create the booking")]);
     expect(page.url().includes(`lead=${leadA}`), "lead not carried");
     expect((await page.inputValue('input[name="guests"]')) === "4", "passenger count not carried over");
     expect((await text(page)).includes("E2E Lead Amira"), "client name not shown");
@@ -305,7 +312,7 @@ try {
   await step("the client profile points back to the follow-up record", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
     await page.click('a:has-text("E2E Lead Amira"):not([href*="followups"])');
-    await page.waitForURL(/\/clients\//);
+    await page.waitForURL(/\/customers\//);
     expect((await text(page)).includes("follow-up"), "no follow-up link on the client");
   });
   await step("a booked record is off the open list, and shows under Booked", async () => {

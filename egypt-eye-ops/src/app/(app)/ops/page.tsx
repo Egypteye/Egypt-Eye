@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DayForm } from "@/components/DayForm";
@@ -6,7 +7,7 @@ import { requireStaff } from "@/lib/auth";
 import { addDays, formatDate, formatTime, isIsoDate, todayInCairo } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { getOpsDay, nameSuggestions } from "@/lib/queries";
-import { canEditDays, canEditOps } from "@/lib/roles";
+import { canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
 import { setStatusAction } from "../bookings/actions";
 
 export const metadata: Metadata = { title: "Today" };
@@ -17,6 +18,7 @@ export default async function OpsPage({
   searchParams: Promise<{ date?: string; ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   const { date: rawDate, ok, error } = await searchParams;
   const today = todayInCairo();
   const date = isIsoDate(rawDate) ? rawDate : today;

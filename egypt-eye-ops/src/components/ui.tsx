@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { STAGE_HINTS, STAGE_LABELS, type Stage } from "@/lib/customers";
 import { dueBucket, dueLabel, type DueBucket } from "@/lib/dates";
 import { LEAD_STATUS_LABELS, STATUS_LABELS, type BookingStatus, type LeadStatus } from "@/lib/options";
 
@@ -190,6 +191,26 @@ export function LeadStatusBadge({ status }: { status: LeadStatus }) {
   return (
     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${LEAD_STATUS_STYLES[status]}`}>
       {LEAD_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+const STAGE_STYLES: Record<Stage, string> = {
+  new_lead: "bg-black/5 text-ink-soft",
+  inquiring: "bg-gold/20 text-gold-dark",
+  followup: "bg-terracotta text-cream",
+  booked: "bg-nile/15 text-nile",
+  traveling: "bg-nile text-cream",
+  completed: "bg-ink text-cream",
+  returning: "bg-gold text-ink",
+  inactive: "bg-black/5 text-ink-soft line-through decoration-ink-soft/40",
+};
+
+/** Where a customer is in their journey with us (worked out, never typed). */
+export function StageBadge({ stage }: { stage: Stage }) {
+  return (
+    <span title={STAGE_HINTS[stage]} className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${STAGE_STYLES[stage]}`}>
+      {STAGE_LABELS[stage]}
     </span>
   );
 }

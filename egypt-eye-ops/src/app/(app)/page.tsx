@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, DueBadge, Empty, Flash, PageHeader, StatusBadge } from "@/components/ui";
@@ -6,12 +7,13 @@ import { dayOfMonth, formatDate, formatTime, todayInCairo, weekdayShort } from "
 import { formatUsd } from "@/lib/money";
 import { BOOKING_STATUSES, STATUS_LABELS } from "@/lib/options";
 import { followupSummary, getDashboard, type FollowupSummary } from "@/lib/queries";
-import { canManageFollowups } from "@/lib/roles";
+import { canManageFollowups, canSeeBookings } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   const { ok, error } = await searchParams;
   const today = todayInCairo();
   const d = await getDashboard(supabase, today);

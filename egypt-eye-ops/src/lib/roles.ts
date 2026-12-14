@@ -6,13 +6,14 @@
 // which refuses the same actions even if someone bypasses the app entirely.
 // scripts/check.mts keeps the two in step.
 
-export const ROLES = ["admin", "reservations", "operations"] as const;
+export const ROLES = ["admin", "reservations", "operations", "marketing"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Admin",
   reservations: "Reservations",
   operations: "Operations",
+  marketing: "Marketing",
 };
 
 export function isRole(value: unknown): value is Role {
@@ -21,10 +22,6 @@ export function isRole(value: unknown): value is Role {
 
 /** Create and edit clients; create bookings; change guests, dates, status and money. */
 export function canEditBookings(role: Role): boolean {
-  return role === "admin" || role === "reservations";
-}
-
-export function canEditClients(role: Role): boolean {
   return role === "admin" || role === "reservations";
 }
 
@@ -45,4 +42,45 @@ export function canManageFollowups(role: Role): boolean {
 
 export function canManageTeam(role: Role): boolean {
   return role === "admin";
+}
+
+// ---- Customers ------------------------------------------------------------
+// One profile per person, shared by every department. Everybody on the team may
+// search and read profiles and add notes. Admin and Reservations create and
+// correct profiles. Marketing and Operations (On-Ground) may fill in what is
+// still missing but never overwrite what is there (the database refuses it).
+
+/** Start a new customer profile. */
+export function canCreateCustomers(role: Role): boolean {
+  return role === "admin" || role === "reservations";
+}
+
+/** Change or clear any detail on a profile, archive it, restore it. */
+export function canCorrectCustomers(role: Role): boolean {
+  return role === "admin" || role === "reservations";
+}
+
+/** Add details that are still empty on a profile, and notes. Everyone on the team. */
+export function canFillCustomers(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "marketing";
+}
+
+/** Combine two profiles of the same person into one. */
+export function canMergeCustomers(role: Role): boolean {
+  return role === "admin" || role === "reservations";
+}
+
+/** Download the customer list (CSV or Excel). Management only. */
+export function canExportCustomers(role: Role): boolean {
+  return role === "admin";
+}
+
+/** Bookings, the register, the daily view. Marketing sees customers only. */
+export function canSeeBookings(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations";
+}
+
+/** Prices, deposits and balances on a customer's profile. */
+export function canSeeCustomerMoney(role: Role): boolean {
+  return role === "admin" || role === "reservations";
 }

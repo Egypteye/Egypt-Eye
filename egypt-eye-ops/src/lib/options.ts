@@ -37,6 +37,7 @@ export const SOURCE_SUGGESTIONS = [
   "Facebook",
   "Email",
   "Website",
+  "Referral",
   "Booking.com",
   "Airbnb",
   "TripAdvisor",

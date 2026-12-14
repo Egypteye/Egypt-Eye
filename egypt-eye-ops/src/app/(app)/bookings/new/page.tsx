@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { ANIMAL_FIELDS, LOCATION_SUGGESTIONS, MAX_ANIMALS, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS } from "@/lib/options";
 import { getClient, getLead, isUuid, listClients, nameSuggestions } from "@/lib/queries";
-import { canEditBookings } from "@/lib/roles";
+import { canEditBookings, canSeeBookings } from "@/lib/roles";
 import { createBookingAction } from "../actions";
 
 export const metadata: Metadata = { title: "New booking" };
@@ -17,6 +17,7 @@ export default async function NewBookingPage({
   searchParams: Promise<{ client?: string; lead?: string; q?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   if (!canEditBookings(staff.role)) redirect("/bookings");
   const { client: clientParam, lead: leadParam, q = "", error } = await searchParams;
 
@@ -48,13 +49,13 @@ export default async function NewBookingPage({
         <Flash error={client?.archived ? "That client is archived. Restore them first, or pick another." : error} />
         <Card>
           <form className="mb-4 flex gap-2" role="search">
-            <input name="q" defaultValue={q} placeholder="Search clients by name, phone or email" aria-label="Search clients" className={`${inputClass} !mt-0`} autoComplete="off" />
+            <input name="q" defaultValue={q} placeholder="Search customers by name, phone, email or @instagram" aria-label="Search customers" className={`${inputClass} !mt-0`} autoComplete="off" />
             <button type="submit" className={buttonClass}>
               Search
             </button>
           </form>
           {results.length === 0 ? (
-            <Empty>No client found. Add them first.</Empty>
+            <Empty>No customer found. Add them first.</Empty>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">
               {results.slice(0, 30).map((c) => (
@@ -69,8 +70,8 @@ export default async function NewBookingPage({
           )}
           <p className="mt-4 border-t border-black/5 pt-4 text-sm">
             Not in the list?{" "}
-            <Link className="font-semibold text-gold-dark underline" href="/clients/new?next=booking">
-              Add a new client
+            <Link className="font-semibold text-gold-dark underline" href="/customers/new?next=booking">
+              Add a new customer
             </Link>
           </p>
         </Card>

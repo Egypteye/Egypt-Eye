@@ -72,26 +72,28 @@ try {
     await page.screenshot({ path: `${OUT}/dashboard-empty.png` });
   });
 
-  console.log("Clients");
-  await step("add a client with preferences and special requests", async () => {
-    await page.goto(`${BASE}/clients/new`);
+  console.log("Customers");
+  await step("add a customer with the short form, then fill in preferences on the profile", async () => {
+    await page.goto(`${BASE}/customers/new`);
     await page.fill('input[name="name"]', "E2E Test Client");
     await page.fill('input[name="phone"]', "+1 555 010 0199");
     await page.fill('input[name="email"]', "e2e.client@example.invalid");
     await page.fill('input[name="country"]', "Testland");
+    await Promise.all([page.waitForURL(/\/customers\/[0-9a-f-]{36}/), page.click('form:has(input[name="name"]) button[type="submit"]')]);
+    expect((await text(page)).includes("Customer added"), "no success message");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.fill('textarea[name="preferences"]', "Slow pace, golden hour photos");
     await page.fill('textarea[name="special_requests"]', "Travelling with a toddler");
-    await Promise.all([page.waitForURL(/\/clients\/[0-9a-f-]{36}/), page.click('form:has(input[name="name"]) button[type="submit"]')]);
-    const t = await text(page);
-    expect(t.includes("Client added"), "no success message");
-    expect(await page.inputValue('textarea[name="special_requests"]') === "Travelling with a toddler", "special requests not saved");
+    await clickAndSettle(page, 'button:has-text("Save profile")');
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    expect((await page.inputValue('textarea[name="special_requests"]')) === "Travelling with a toddler", "special requests not saved");
   });
   await step("client appears in search", async () => {
-    await page.goto(`${BASE}/clients?q=E2E%20Test`);
+    await page.goto(`${BASE}/customers?q=E2E%20Test`);
     expect((await text(page)).includes("E2E Test Client"), "not found");
   });
-  await step("a client needs a name", async () => {
-    await page.goto(`${BASE}/clients/new`);
+  await step("a customer needs a name", async () => {
+    await page.goto(`${BASE}/customers/new`);
     await page.evaluate(() => document.querySelector('input[name="name"]')?.removeAttribute("required"));
     await clickAndSettle(page, 'form:has(input[name="name"]) button[type="submit"]');
     expect((await text(page)).includes("name is required"), "no refusal shown");
@@ -99,8 +101,9 @@ try {
 
   console.log("Bookings");
   await step("create a 2-day confirmed booking for that client", async () => {
-    await page.goto(`${BASE}/clients?q=E2E%20Test`);
-    await page.click("text=E2E Test Client");
+    await page.goto(`${BASE}/customers?q=E2E%20Test`);
+    await page.locator("a:visible", { hasText: "E2E Test Client" }).first().click();
+    await page.waitForURL(/\/customers\/[0-9a-f-]{36}/);
     await page.click("text=New booking");
     await page.fill('input[name="start"]', today);
     await page.fill('input[name="end"]', tomorrow);
@@ -198,7 +201,7 @@ try {
     const m = await browser.newContext({ viewport: { width: 375, height: 800 }, isMobile: true, deviceScaleFactor: 1 });
     const mp = await m.newPage();
     await signIn(mp, ADMIN, PASS);
-    for (const path of ["/", "/ops", "/bookings", `/bookings/${ref}`, "/clients"]) {
+    for (const path of ["/", "/ops", "/bookings", `/bookings/${ref}`, "/customers"]) {
       await mp.goto(`${BASE}${path}`);
       const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow <= 1, `${path} overflows by ${overflow}px`);
@@ -221,8 +224,8 @@ try {
     expect(!op.url().includes("/team"), "team page opened");
     await op.goto(`${BASE}/bookings/new`);
     expect(!op.url().includes("/bookings/new"), "new-booking page opened");
-    await op.goto(`${BASE}/clients/new`);
-    expect(!op.url().includes("/clients/new"), "add-client page opened");
+    await op.goto(`${BASE}/customers/new`);
+    expect(!op.url().includes("/customers/new"), "add-customer page opened");
   });
   await step("operations can add crew notes and edit a day", async () => {
     await op.goto(`${BASE}/bookings/${ref}`);

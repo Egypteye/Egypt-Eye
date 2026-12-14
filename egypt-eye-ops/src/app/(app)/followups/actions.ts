@@ -6,7 +6,8 @@ import { formatDate, isIsoDate, resolveNextDate, todayInCairo } from "@/lib/date
 import { friendlyError } from "@/lib/errors";
 import { done, fail } from "@/lib/flash";
 import { LEAD_PLATFORMS, isItineraryStatus } from "@/lib/options";
-import { isUuid } from "@/lib/queries";
+import { findCustomerMatches, isUuid } from "@/lib/queries";
+import type { CustomerMatch } from "@/lib/types";
 import { canManageFollowups } from "@/lib/roles";
 
 // Every action here is for admin and reservations. The database enforces the
@@ -23,6 +24,7 @@ type LeadFields = {
   phone: string | null;
   email: string | null;
   country: string | null;
+  instagram: string | null;
   platform: string;
   request_date: string;
   interested_in: string | null;
@@ -62,6 +64,7 @@ function leadFieldsFrom(form: FormData, today: string): { fields: LeadFields } |
       phone: text(form, "phone"),
       email: text(form, "email"),
       country: text(form, "country"),
+      instagram: text(form, "instagram"),
       platform,
       request_date: requestDate,
       interested_in: text(form, "interested_in"),
@@ -81,26 +84,60 @@ function refresh(id?: string) {
 
 // ---------------------------------------------------------------------------
 
-export async function createLeadAction(formData: FormData) {
+export type CreateLeadState = {
+  error?: string;
+  matches?: CustomerMatch[];
+  /** What was typed, so the form keeps it while the matches are shown. */
+  values?: Record<string, string>;
+};
+
+/**
+ * Adds an inquiry to the follow-up list AND to the customer database: the
+ * inquiry is connected to the customer's one permanent profile (an existing one
+ * the team picks, or a new one made from the inquiry). Matching is by phone,
+ * email and Instagram, never by name; if anyone matches, nothing is saved until
+ * the employee says which profile it belongs to.
+ */
+export async function createLeadAction(_previous: CreateLeadState, formData: FormData): Promise<CreateLeadState> {
   const { supabase, staff } = await requireStaff();
-  const back = "/followups/new";
-  if (!canManageFollowups(staff.role)) fail("/", "Your role can't use the follow-up list.");
+  const values: Record<string, string> = {};
+  for (const [key, value] of formData.entries()) if (typeof value === "string" && !key.startsWith("$ACTION")) values[key] = value;
+  if (!canManageFollowups(staff.role)) return { error: "Your role can't use the follow-up list.", values };
 
   const today = todayInCairo();
   const parsed = leadFieldsFrom(formData, today);
-  if ("error" in parsed) fail(back, parsed.error);
+  if ("error" in parsed) return { error: parsed.error, values };
   const next = resolveNextDate(String(formData.get("next_preset") ?? ""), String(formData.get("next_date") ?? ""), today);
-  if ("error" in next) fail(back, next.error);
+  if ("error" in next) return { error: next.error, values };
+
+  // Which profile does this belong to? "" = not asked yet, "new" = a new person, or an id.
+  const choice = String(formData.get("customer") ?? "");
+  if (choice && choice !== "new" && !isUuid(choice)) return { error: "That customer doesn't exist.", values };
+  if (!choice) {
+    let matches;
+    try {
+      matches = await findCustomerMatches(supabase, { phone: parsed.fields.phone, email: parsed.fields.email, instagram: parsed.fields.instagram });
+    } catch {
+      return { error: "Couldn't check for an existing customer. Try again.", values };
+    }
+    if (matches.length > 0) return { matches, values };
+  }
 
   const { data, error } = await supabase
     .from("ee_leads")
     .insert({ ...parsed.fields, next_followup_on: next.date })
     .select("id")
     .single();
-  if (error || !data) fail(back, friendlyError(error ?? { message: "no row returned" }));
+  if (error || !data) return { error: friendlyError(error ?? { message: "no row returned" }), values };
+
+  const { error: linkError } = await supabase.rpc("ee_set_lead_client", { p_lead: data.id, p_client: isUuid(choice) ? choice : null });
 
   refresh();
-  done(`/followups/${data.id}`, `Added. Next follow-up: ${formatDate(next.date)}.`);
+  revalidatePath("/customers");
+  if (linkError) {
+    done(`/followups/${data.id}`, `Added, but the customer profile wasn't connected (${friendlyError(linkError)}). Connect it below.`);
+  }
+  done(`/followups/${data.id}`, `Added, and connected to the customer database. Next follow-up: ${formatDate(next.date)}.`);
 }
 
 export async function updateLeadAction(id: string, formData: FormData) {
@@ -225,7 +262,7 @@ export async function attachClientAction(id: string, formData: FormData) {
   if (error) fail(back, friendlyError(error));
 
   refresh(id);
-  revalidatePath("/clients");
+  revalidatePath("/customers");
   done(`/bookings/new?lead=${id}`, clientId ? "Linked to the client profile." : "Client profile created from this record.");
 }
 

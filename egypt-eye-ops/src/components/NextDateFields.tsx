@@ -15,7 +15,7 @@ const PRESET_LABELS: Record<number, string> = {
  * any script: the server reads the choice, and only looks at the date when
  * "Pick a date" is the choice.
  */
-export function NextDateFields({ today, label = "Next follow-up" }: { today: string; label?: string }) {
+export function NextDateFields({ today, label = "Next follow-up", defaults }: { today: string; label?: string; defaults?: { preset?: string; date?: string } }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block">
@@ -23,7 +23,7 @@ export function NextDateFields({ today, label = "Next follow-up" }: { today: str
           {label}
           <span className="text-terracotta"> *</span>
         </span>
-        <select name="next_preset" required defaultValue="" className={inputClass}>
+        <select name="next_preset" required defaultValue={defaults?.preset ?? ""} className={inputClass}>
           <option value="" disabled>
             Choose…
           </option>
@@ -35,7 +35,7 @@ export function NextDateFields({ today, label = "Next follow-up" }: { today: str
           <option value="date">Pick a date…</option>
         </select>
       </label>
-      <Field label="Date" name="next_date" type="date" min={today} hint="Only used when you choose “Pick a date”." />
+      <Field label="Date" name="next_date" type="date" min={today} defaultValue={defaults?.date} hint="Only used when you choose “Pick a date”." />
     </div>
   );
 }

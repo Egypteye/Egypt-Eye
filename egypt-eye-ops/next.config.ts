@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   // This app lives in a sub-folder of a repository that also holds the
   // website; pin the build to this folder so it never picks up the other one.
   turbopack: { root: process.cwd() },
+  // "Clients" became "Customers": old bookmarks and links keep working.
+  async redirects() {
+    return [
+      { source: "/clients", destination: "/customers", permanent: false },
+      { source: "/clients/new", destination: "/customers/new", permanent: false },
+      { source: "/clients/:id", destination: "/customers/:id", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

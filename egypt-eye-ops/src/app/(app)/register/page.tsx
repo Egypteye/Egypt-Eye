@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, Flash, LinkButton, PageHeader, StatusBadge, buttonClass, buttonQuietClass, inputClass } from "@/components/ui";
@@ -6,7 +7,7 @@ import { formatDate, todayInCairo } from "@/lib/dates";
 import { BOOKING_STATUSES, PHOTO_LABELS, PHOTO_STATUSES, STATUS_LABELS } from "@/lib/options";
 import { listRegister, registerOptions } from "@/lib/queries";
 import { REGISTER_RANGES, REGISTER_RANGE_LABELS, dateSpan, registerTotals, resolveWindow } from "@/lib/register";
-import { canEditBookings, canEditOps } from "@/lib/roles";
+import { canEditBookings, canEditOps, canSeeBookings } from "@/lib/roles";
 import type { RegisterRow } from "@/lib/types";
 import { setPhotoStatusAction } from "./actions";
 
@@ -53,6 +54,7 @@ function PhotoToggle({ row, returnTo, canEdit }: { row: RegisterRow; returnTo: s
 
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   const params = await searchParams;
   const today = todayInCairo();
   const window = resolveWindow(params, today);

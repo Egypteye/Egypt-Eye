@@ -1,7 +1,7 @@
 import { Nav, type NavItem } from "@/components/Nav";
 import { buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { ROLE_LABELS, canManageFollowups, canManageTeam } from "@/lib/roles";
+import { ROLE_LABELS, canManageFollowups, canManageTeam, canSeeBookings } from "@/lib/roles";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -11,9 +11,12 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { staff } = await requireStaff();
 
-  const items: NavItem[] = [{ href: "/", label: "Dashboard" }];
+  // Marketing works with customers only: no bookings, prices or daily operations.
+  const items: NavItem[] = [];
+  if (canSeeBookings(staff.role)) items.push({ href: "/", label: "Dashboard" });
   if (canManageFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups" });
-  items.push({ href: "/ops", label: "Today" }, { href: "/bookings", label: "Bookings" }, { href: "/register", label: "Register" }, { href: "/clients", label: "Clients" });
+  if (canSeeBookings(staff.role)) items.push({ href: "/ops", label: "Today" }, { href: "/bookings", label: "Bookings" }, { href: "/register", label: "Register" });
+  items.push({ href: "/customers", label: "Customers" });
   if (canManageTeam(staff.role)) items.push({ href: "/team", label: "Team" });
 
   return (

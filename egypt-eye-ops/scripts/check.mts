@@ -10,7 +10,36 @@ import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, r
 import { formatUsd, parseUsdInput } from "../src/lib/money";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import type { Lead } from "../src/lib/types";
-import { ROLES, canEditBookings, canEditClients, canEditDays, canEditOps, canManageFollowups, canManageTeam } from "../src/lib/roles";
+import {
+  ROLES,
+  canCorrectCustomers,
+  canCreateCustomers,
+  canEditBookings,
+  canEditDays,
+  canEditOps,
+  canExportCustomers,
+  canFillCustomers,
+  canManageFollowups,
+  canManageTeam,
+  canMergeCustomers,
+  canSeeBookings,
+  canSeeCustomerMoney,
+} from "../src/lib/roles";
+import {
+  STAGES,
+  STAGE_LABELS,
+  defaultNoteCategory,
+  fillOnly,
+  filterCustomers,
+  groupChanges,
+  instagramHandle,
+  isFilled,
+  matchesSearch,
+  missingDetails,
+  parseCustomerForm,
+} from "../src/lib/customers";
+import { buildXlsx, columnName, crc32, customerSheets, guardFormula, toCsv } from "../src/lib/export";
+import type { Client, CustomerRow } from "../src/lib/types";
 
 let failed = 0;
 let total = 0;
@@ -47,11 +76,11 @@ check("whole dollars show without cents", eq(formatUsd(120000), "$1,200"));
 check("cents show when present", eq(formatUsd(120050), "$1,200.50"));
 
 // --- Roles (what the screens offer; the database is the real lock) ---------
-check("there are exactly three roles", eq(ROLES.join(","), "admin,reservations,operations"));
-check("operations cannot edit bookings, clients or days", !canEditBookings("operations") && !canEditClients("operations") && !canEditDays("operations"));
+check("there are exactly four roles", eq(ROLES.join(","), "admin,reservations,operations,marketing"));
+check("operations cannot edit bookings or days", !canEditBookings("operations") && !canEditDays("operations"));
 check("operations can edit day details", canEditOps("operations"));
 check("operations cannot manage the team", !canManageTeam("operations"));
-check("reservations edit bookings, clients, days but not the team", canEditBookings("reservations") && canEditClients("reservations") && canEditDays("reservations") && !canManageTeam("reservations"));
+check("reservations edit bookings and days but not the team", canEditBookings("reservations") && canEditDays("reservations") && !canManageTeam("reservations"));
 check("admin can do everything", canEditBookings("admin") && canEditOps("admin") && canManageTeam("admin"));
 
 check("operations cannot use the follow-up list", !canManageFollowups("operations"));
@@ -143,7 +172,7 @@ for (const f of srcFiles.filter((f) => read(f).startsWith('"use server"') && !f.
 }
 const secretHits = srcFiles.filter((f) => /SERVICE_ROLE|service_role|sb_secret_/.test(read(f)));
 check("no secret key is referenced anywhere in src", secretHits.length === 0, secretHits.join(", "));
-const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql", "supabase/003_register.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
+const scope = [...srcFiles, "supabase/001_schema.sql", "supabase/002_followups.sql", "supabase/003_register.sql", "supabase/004_customers.sql"].filter((f) => /flying\s*dress|\bhera\b/i.test(read(f)));
 check("no Flying Dresses or Hera content", scope.length === 0, scope.join(", "));
 
 // --- Database file facts ---------------------------------------------------
@@ -254,7 +283,186 @@ check("animal counts are limited to 0 to 999", rg.includes("ee_bookings_animals_
 check("operations cannot change the booking source", /new\.source[^;]*old\.source|old\.source[^;]*new\.source/.test(rgCode) || /is distinct from[^;]*source/i.test(rgCode));
 check("the register view stays out of the new-column grants to anon", !/grant[^;]*\banon\b/i.test(rgCode));
 
-const sqlRoles = /role in \(([^)]*)\)\)/.exec(sql)?.[1].replace(/['\s]/g, "").split(",").join(",");
+// --- Customers: roles ------------------------------------------------------
+check("marketing cannot see bookings, the register or the daily view", !canSeeBookings("marketing") && !canEditBookings("marketing") && !canEditOps("marketing") && !canManageFollowups("marketing"));
+check("operations still sees bookings", canSeeBookings("operations"));
+check("only reservations and admins create or correct customers", canCreateCustomers("admin") && canCreateCustomers("reservations") && !canCreateCustomers("operations") && !canCreateCustomers("marketing") && canCorrectCustomers("reservations") && !canCorrectCustomers("marketing") && !canCorrectCustomers("operations"));
+check("everyone on the team can add details and notes", ROLES.every((r) => canFillCustomers(r)));
+check("only reservations and admins merge customers", canMergeCustomers("admin") && canMergeCustomers("reservations") && !canMergeCustomers("operations") && !canMergeCustomers("marketing"));
+check("only an admin downloads the customer list", canExportCustomers("admin") && !canExportCustomers("reservations") && !canExportCustomers("operations") && !canExportCustomers("marketing"));
+check("prices on a customer's profile are for reservations and admins", canSeeCustomerMoney("admin") && canSeeCustomerMoney("reservations") && !canSeeCustomerMoney("operations") && !canSeeCustomerMoney("marketing"));
+check("a quick note defaults to the role's own kind", eq(defaultNoteCategory("operations"), "on_ground") && eq(defaultNoteCategory("marketing"), "marketing") && eq(defaultNoteCategory("admin"), "general"));
+check("there are eight journey stages, all labelled", eq(STAGES.length, 8) && STAGES.every((st) => STAGE_LABELS[st].length > 0));
+
+// --- Customers: reading the form -------------------------------------------
+const form = (o: Record<string, string | string[]>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) for (const x of Array.isArray(v) ? v : [v]) f.append(k, x);
+  return f;
+};
+const parsedOk = (o: Record<string, string | string[]>) => {
+  const r = parseCustomerForm(form(o), T);
+  return "fields" in r ? r.fields : null;
+};
+const parsedErr = (o: Record<string, string | string[]>) => {
+  const r = parseCustomerForm(form(o), T);
+  return "error" in r ? r.error : null;
+};
+check("a name alone is a valid profile", parsedOk({ name: "Sarah" })?.name === "Sarah" && parsedOk({ name: "Sarah" })?.phone === null);
+check("blank boxes become nothing, not empty text", parsedOk({ name: "A", phone: "   ", email: "" })?.phone === null);
+check("a malformed email is refused", parsedErr({ name: "A", email: "not-an-email" }) !== null);
+check("two emails in one box are accepted", parsedErr({ name: "A", email: "a@x.org; b@y.org" }) === null);
+check("a future date of birth is refused", parsedErr({ name: "A", birth_date: "2027-01-01" }) !== null);
+check("a made-up date of birth is refused", parsedErr({ name: "A", birth_date: "2020-02-30" }) !== null);
+check("age must be a whole number from 0 to 120", parsedErr({ name: "A", age: "121" }) !== null && parsedErr({ name: "A", age: "-1" }) !== null && parsedErr({ name: "A", age: "3.5" }) !== null && parsedErr({ name: "A", age: "35" }) === null);
+check("travelers must be from 1 to 500", parsedErr({ name: "A", travelers: "0" }) !== null && parsedErr({ name: "A", travelers: "501" }) !== null && parsedErr({ name: "A", travelers: "4" }) === null);
+check("an over-long note is refused", parsedErr({ name: "A", notes: "x".repeat(4001) }) !== null);
+check("channels are de-duplicated and trimmed", eq(JSON.stringify(parsedOk({ name: "A", channels: ["Website", " website ", "Referral"] })?.channels), JSON.stringify(["Website", "Referral"])));
+check("only real fields can be marked 'not confirmed'", eq(JSON.stringify(parsedOk({ name: "A", unverified: ["phone", "created_by", "email"] })?.unverified), JSON.stringify(["phone", "email"])));
+
+// --- Customers: who may overwrite what -------------------------------------
+const base = {
+  id: "c", name: "Sarah", first_name: null, last_name: null, phone: "+66 81 234 5678", whatsapp: null, email: null, instagram: "@sarah.j", other_socials: null,
+  nationality: null, country: null, language: null, birth_date: null, age: null, source: "Instagram", channels: ["Website"], unverified: [], travel_dates: null,
+  arrival_info: null, departure_info: null, travelers: null, destinations: null, interests: null, preferences: null, special_requests: null, notes: null,
+  archived: false, merged_into: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
+} as Client;
+const typed = parsedOk({ name: "Someone Else", phone: "+1 999", email: "sarah@x.org", nationality: "French", instagram: "@other", channels: ["Referral"] })!;
+const fill = fillOnly(base, typed) as Record<string, unknown>;
+check("fill-only adds what was empty", eq(fill.email, "sarah@x.org") && eq(fill.nationality, "French"));
+check("fill-only never touches what is already recorded", !("phone" in fill) && !("instagram" in fill) && !("name" in fill) && !("source" in fill));
+check("fill-only keeps the existing channels and adds the new one", eq(JSON.stringify(fill.channels), JSON.stringify(["Website", "Referral"])));
+check("an empty string counts as empty, zero counts as filled", !isFilled("") && !isFilled(null) && isFilled("x") && isFilled(0) && isFilled(false));
+check("a profile with nothing but a name lists what to learn next", missingDetails({ ...base, phone: null, instagram: null, source: null }).length === 5);
+check("a full profile has nothing more to learn", missingDetails({ ...base, whatsapp: "x", email: "e", country: "c" }).length === 0);
+
+// --- Customers: search and filters -----------------------------------------
+const cust = (o: Partial<CustomerRow>): CustomerRow => ({ ...base, bookings_count: 0, finished_count: 0, upcoming_count: 0, traveling_count: 0, pending_count: 0, first_travel: null, last_travel: null, next_travel: null, open_leads: 0, due_leads: 0, closed_leads: 0, stage: "new_lead", ...o }) as CustomerRow;
+const sarah = cust({ id: "1", name: "Sarah Müller", phone: "+66 81 234 5678", instagram: "@Sarah.J", email: "sarah@example.com", country: "Thailand", nationality: "German", source: "Instagram", stage: "returning", bookings_count: 2 });
+const karim = cust({ id: "2", name: "Karim", phone: "0101 999 8888", whatsapp: "+20 100 000 1111", instagram: null, email: null, country: "Egypt", source: "WhatsApp", stage: "new_lead" });
+const gone = cust({ id: "3", name: "Archived Anna", archived: true });
+const folded = cust({ id: "4", name: "Folded", merged_into: "1" });
+const everyone = [sarah, karim, gone, folded];
+check("search finds a name without the accent", matchesSearch(sarah, "muller"));
+check("search finds an Instagram handle with or without the @", matchesSearch(sarah, "@sarah.j") && matchesSearch(sarah, "SARAH.J"));
+check("search finds a phone number typed another way", matchesSearch(sarah, "81 234") && matchesSearch(sarah, "+6681234") && matchesSearch(karim, "010 1999"));
+check("search finds a number typed the local way (leading 0 instead of the country code)", matchesSearch(sarah, "081 234 5678") && matchesSearch(sarah, "0812345678") && !matchesSearch(sarah, "0899999999"));
+check("search finds a WhatsApp number", matchesSearch(karim, "100000 1111"));
+check("search finds an email fragment", matchesSearch(sarah, "example.com"));
+check("the follow-up form is rebuilt after every answer, so a reset drop-down can't block 'Add to their profile'", /key=\{state\.stamp/.test(readFileSync("src/components/NewLeadForm.tsx", "utf8")));
+check("search finds a whole email address", matchesSearch(sarah, "sarah@example.com") && matchesSearch(sarah, "SARAH@Example.com") && !matchesSearch(sarah, "other@example.com"));
+check("every word typed must match", matchesSearch(sarah, "sarah thailand") === false && matchesSearch(sarah, "sarah muller"));
+check("a different person is not found", !matchesSearch(karim, "sarah"));
+check("a blank search matches everyone", matchesSearch(karim, "   "));
+check("archived and merged profiles are hidden by default", eq(filterCustomers(everyone, {}).map((c) => c.id).join(), "1,2"));
+check("archived profiles can be included, merged ones never", eq(filterCustomers(everyone, { archived: true }).map((c) => c.id).join(), "1,2,3"));
+check("filter by stage", eq(filterCustomers(everyone, { stage: "returning" }).map((c) => c.id).join(), "1"));
+check("filter by country or nationality", eq(filterCustomers(everyone, { country: "germ" }).map((c) => c.id).join(), "1") && eq(filterCustomers(everyone, { country: "egypt" }).map((c) => c.id).join(), "2"));
+check("filter by original source", eq(filterCustomers(everyone, { source: "whatsapp" }).map((c) => c.id).join(), "2"));
+check("filter: has booked before, and never booked", eq(filterCustomers(everyone, { booked: "yes" }).map((c) => c.id).join(), "1") && eq(filterCustomers(everyone, { booked: "no" }).map((c) => c.id).join(), "2"));
+check("an unknown stage filter is ignored rather than hiding everyone", eq(filterCustomers(everyone, { stage: "bogus" }).length, 2));
+
+// --- Customers: the activity timeline --------------------------------------
+const chg = (field: string, at: string, by = "Mona") => ({ kind: "changed", field, old_value: null, new_value: "x", by_name: by, by_role: "reservations", created_at: at });
+const lines = groupChanges([chg("phone", "2026-12-10T10:00:00.000Z"), chg("email", "2026-12-10T10:00:00.100Z"), chg("language", "2026-12-10T10:30:00.000Z"), chg("phone", "2026-12-10T10:00:00.050Z", "Ali")]);
+check("fields saved together read as one line", lines.some((l) => l.title === "Updated Phone, Email" || l.title === "Updated Email, Phone"));
+check("a later save is its own line", lines.some((l) => l.title === "Updated Preferred language"));
+check("another person's change at the same moment is not merged with it", lines.length === 3);
+check("history lines say who and in which role", lines.every((l) => /\(reservations\)/.test(l.by ?? "")));
+check("an Instagram link is reduced to the handle", eq(instagramHandle("https://www.instagram.com/mr_bean/?igshid=abc"), "mr_bean") && eq(instagramHandle("@Sarah.J \\ other"), "sarah.j"));
+check("nothing that is not a handle is turned into a link", eq(instagramHandle("a b"), null) && eq(instagramHandle(null), null));
+
+// --- Customers: downloads --------------------------------------------------
+check("a formula typed into a name is made harmless", eq(guardFormula("=HYPERLINK(\"http://x\")"), "'=HYPERLINK(\"http://x\")") && eq(guardFormula("+1 555"), "'+1 555") && eq(guardFormula("-2"), "'-2") && eq(guardFormula("@SUM(A1)"), "'@SUM(A1)"));
+check("an ordinary value is left alone", eq(guardFormula("Sarah Müller"), "Sarah Müller") && eq(guardFormula("1 + 1"), "1 + 1"));
+const csv = toCsv([["Name", "Note"], ['=cmd|"/c calc"!A1', 'a "quoted", comma\nline']]);
+check("the CSV starts with a byte-order mark for Excel", csv.charCodeAt(0) === 0xfeff);
+check("the CSV quotes commas, quotes and new lines, and defuses formulas", csv.includes('"\'=cmd|""/c calc""!A1"') && csv.includes('"a ""quoted"", comma\nline"'));
+check("column letters run A…Z, AA…", eq(columnName(0), "A") && eq(columnName(25), "Z") && eq(columnName(26), "AA") && eq(columnName(31), "AF"));
+const sheets = customerSheets(
+  [sarah, karim],
+  [{ customer_id: "1", ref: "EE-0001", status: "completed", service_type: "Photoshoot", guests: 2, first_date: "2026-10-01", last_date: "2026-10-02", total_cents: 150000, deposit_cents: 50000, balance_cents: 100000, photo_status: "delivered", source: "Instagram" },
+   { customer_id: "1", ref: "EE-0002", status: "cancelled", service_type: "Tour", guests: 2, first_date: null, last_date: null, total_cents: 99900, deposit_cents: 0, balance_cents: 99900, photo_status: "pending", source: null }],
+);
+check("the customer sheet has a header and one row per customer", eq(sheets.customers.length, 3));
+check("the bookings sheet lists every booking against its customer", eq(sheets.bookings.length, 3) && eq(sheets.bookings[1][0], "Sarah Müller"));
+check("money is exported as dollars from whole cents, cancelled bookings left out of the total", eq(sheets.customers[1][28], 1500) && eq(sheets.bookings[1][7], 1500));
+check("the stage is exported as its label", eq(sheets.customers[1][3], STAGE_LABELS.returning));
+// Read the .xlsx back: it must be a real zip with matching checksums and our text inside.
+function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = new Map<string, Uint8Array>();
+  let eocd = bytes.length - 22;
+  while (eocd >= 0 && v.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  const count = v.getUint16(eocd + 10, true);
+  let at = v.getUint32(eocd + 16, true);
+  for (let i = 0; i < count; i++) {
+    const crc = v.getUint32(at + 16, true), size = v.getUint32(at + 24, true), nameLen = v.getUint16(at + 28, true), extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
+    const dataStart = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = bytes.subarray(dataStart, dataStart + size);
+    if (crc32(data) !== crc) throw new Error(`bad checksum for ${name}`);
+    out.set(name, data);
+    at += 46 + nameLen + extra + comment;
+  }
+  return out;
+}
+const hostile = customerSheets([cust({ id: "9", name: "=1+1", notes: "<b>&\u0007</b>" })], []);
+const xlsx = unzip(buildXlsx([{ name: "Customers", rows: hostile.customers }, { name: "Bookings", rows: sheets.bookings }]));
+const text = (n: string) => new TextDecoder().decode(xlsx.get(n));
+check("the .xlsx has the parts Excel needs", ["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"].every((n) => xlsx.has(n)));
+check("every .xlsx part has a valid checksum", xlsx.size === 7);
+check("both sheets are named", text("xl/workbook.xml").includes('name="Customers"') && text("xl/workbook.xml").includes('name="Bookings"'));
+check("a formula typed as a name is stored as text, never as a formula", text("xl/worksheets/sheet1.xml").includes("<t xml:space=\"preserve\">=1+1</t>") && !text("xl/worksheets/sheet1.xml").includes("<f>"));
+check("markup and control characters in a note cannot break the file", text("xl/worksheets/sheet1.xml").includes("&lt;b&gt;&amp;&lt;/b&gt;") && !/[\u0000-\u0008]/.test(text("xl/worksheets/sheet1.xml")));
+check("numbers are stored as numbers", text("xl/worksheets/sheet2.xml").includes("<v>1500</v>"));
+
+// --- Customers: screens and routes -----------------------------------------
+for (const f of ["page.tsx", "ops/page.tsx", "bookings/page.tsx", "bookings/[ref]/page.tsx", "bookings/new/page.tsx", "register/page.tsx"]) {
+  check(`${f} sends marketing away`, /if \(!canSeeBookings\(staff\.role\)\) redirect\("\/customers"\)/.test(read(`src/app/(app)/${f}`)));
+}
+const exportRoute = read("src/app/(app)/customers/export/route.ts");
+check("the download checks sign-in, then role, before reading anything", exportRoute.indexOf("!session?.user") < exportRoute.indexOf("!canExportCustomers(") && exportRoute.indexOf("!canExportCustomers(") < exportRoute.indexOf("await allCustomers("));
+check("the download is never cached", exportRoute.includes('"Cache-Control": "no-store"'));
+const cfg = read("next.config.ts");
+check("the old Clients addresses lead to Customers", ["/clients", "/clients/new", "/clients/:id"].every((a) => cfg.includes(`source: "${a}"`)));
+check("nothing in the app still links to /clients", !srcFiles.some((f) => /["'`]\/clients[/"'`?]/.test(read(f))));
+const cpage = read("src/app/(app)/customers/[id]/page.tsx");
+check("prices are only fetched for roles allowed to see them", /money\s*\?\s*customerTripsWithMoney/.test(cpage) && /const money = canSeeCustomerMoney\(staff\.role\)/.test(cpage));
+check("no customer address carries a name or number in the URL", !/\/customers\/new\?[^"`]*(name|phone|email)=/.test(read("src/components/NewCustomerForm.tsx")));
+
+// --- Customers: the migration's rules --------------------------------------
+const cu = read("supabase/004_customers.sql");
+const cuCode = cu.replace(/--[^\n]*/g, "");
+const cuGrants = cuCode.split(";").map((x) => x.trim()).filter((x) => /^grant\b/i.test(x));
+const cuBlock = (name: string) => cuCode.split(/create or replace function /i).find((b) => b.startsWith(`public.${name}(`)) ?? "";
+for (const t of ["ee_customer_changes", "ee_customer_notes"]) check(`row-level security is on for ${t}`, cu.includes(`alter table public.${t} enable row level security`));
+check("nothing in the customer migration is granted to anon", !cuGrants.some((g) => /\bto\b[^]*\banon\b/i.test(g)));
+check("the history can only be read, never written, by staff", cuGrants.filter((g) => /on public\.ee_customer_changes/i.test(g)).every((g) => /^grant select on/i.test(g)) && !/create policy \w+ on public\.ee_customer_changes\s+for (insert|update|delete|all)/i.test(cuCode));
+check("a note can be added with named columns only, and never edited or deleted", cuGrants.some((g) => /^grant insert \(customer_id, category, body\) on public\.ee_customer_notes/i.test(g)) && !cuGrants.some((g) => /ee_customer_notes/i.test(g) && /\b(update|delete|all)\b/i.test(g.split(/\bon\b/i)[0])) && !/create policy \w+ on public\.ee_customer_notes\s+for (update|delete|all)/i.test(cuCode));
+check("the matching keys, merge pointer and creator are not writable by staff", !cuGrants.some((g) => /on public\.ee_clients/i.test(g) && /\b(match_keys|merged_into|created_by|created_at)\b/.test(g)));
+check("customers are never deleted", !/delete from|drop table|truncate/i.test(cuCode.replace(/drop (trigger|policy|constraint)[^;]*;/gi, "")) && !cuGrants.some((g) => /on public\.ee_clients/i.test(g) && /\bdelete\b/i.test(g.split(/\bon\b/i)[0])));
+check("Marketing and Operations may only fill in blanks (the guard)", /raise exception 'Marketing and On-Ground can add missing details/.test(cuCode) && /r in \('marketing', 'operations'\)/.test(cuCode) && /o is not null and o <> 'null'::jsonb and o <> '""'::jsonb/.test(cuCode));
+check("the guard exempts only the keys, channels and not-confirmed list", /k in \('updated_at', 'match_keys', 'channels', 'unverified'\)/.test(cuCode));
+check("the customer list shows nothing unless the caller is staff", /from public\.ee_clients c[^;]*where public\.ee_role\(\) is not null;/.test(cuCode.replace(/\n/g, " ")));
+check("the customer list is closed to anonymous callers", /revoke all on public\.ee_customers_v from public, anon, authenticated/.test(cuCode) && /grant select on public\.ee_customers_v to authenticated/.test(cuCode));
+check("marketing cannot read bookings or their days", /create policy ee_bookings_select[^;]*\('admin', 'reservations', 'operations'\)/.test(cuCode) && /create policy ee_days_select[^;]*\('admin', 'reservations', 'operations'\)/.test(cuCode));
+check("only reservations and admins can create a profile", !/create policy ee_clients_insert/i.test(cuCode));
+check("a customer's trips for marketing carry no prices", !/_cents/.test(cuBlock("ee_customer_bookings")));
+const finder = cuBlock("ee_find_customer_matches");
+const finderWhere = finder.slice(finder.search(/where cardinality/i), finder.search(/order by/i));
+check("duplicate matching never looks at the name", finder.length > 0 && finderWhere.length > 0 && !/name/i.test(finderWhere) && /match_keys &&/.test(finderWhere));
+check("the duplicate check obeys the caller's permissions", /security invoker/i.test(finder));
+check("matching keys use the last 8 digits and need 7", /right\(d, 8\)/.test(cuCode) && /length\(d\) >= 7/.test(cuCode));
+check("words like 'tiktok' are never treated as a handle", /m\[1\] <> all \(array\['instagram'/.test(cuCode));
+const merge = cuBlock("ee_merge_customers");
+check("merge is for reservations and admins only", /not in \('admin', 'reservations'\) then\s+raise exception/.test(merge));
+check("merge moves bookings, follow-ups, notes and history", ["ee_bookings", "ee_leads", "ee_customer_notes", "ee_customer_changes"].every((t) => new RegExp(`update public\\.${t} set (client_id|customer_id) = k\\.id where (client_id|customer_id) = r\\.id`).test(merge)));
+check("merge archives the other profile with a pointer instead of deleting it", /set archived = true, merged_into = k\.id/.test(merge) && !/delete/i.test(merge));
+check("merge refuses a profile already merged, and the same profile twice", /already merged into another/.test(merge) && /p_keep = p_remove/.test(merge));
+check("every function that runs with elevated rights pins its search path", cuCode.split(/create or replace function /i).slice(1).filter((b) => /security definer/i.test(b)).every((b) => /set search_path = public, pg_temp/.test(b)));
+check("the new functions are closed to anonymous callers", ["ee_customer_bookings(uuid)", "ee_find_customer_matches(text, text, text, text, text, uuid)", "ee_merge_customers(uuid, uuid)", "ee_set_lead_client(uuid, uuid)"].every((f) => cuCode.includes(`revoke all on function public.${f} from public, anon`)));
+const sqlRoles = /ee_staff_role_check check \(role in \(([^)]*)\)\)/.exec(cuCode)?.[1].replace(/['\s]/g, "").split(",").join(",");
 check("roles in the database match roles in the app", eq(sqlRoles, ROLES.join(",")), `${sqlRoles} vs ${ROLES.join(",")}`);
 
 console.log(`\n${total - failed} passed, ${failed} failed`);

@@ -5,7 +5,7 @@ import type { Lead } from "@/lib/types";
 const labelClass = "block text-xs font-semibold uppercase tracking-wider text-ink-soft";
 
 /** The follow-up record's fields, shared by "add" and "edit". Mirrors the paper list's columns. */
-export function LeadFields({ lead, today, disabled }: { lead?: Lead; today: string; disabled?: boolean }) {
+export function LeadFields({ lead, today, disabled }: { lead?: Partial<Lead>; today: string; disabled?: boolean }) {
   // A platform saved earlier but no longer on the list must not vanish from the form.
   const platforms: string[] = [...LEAD_PLATFORMS];
   if (lead?.platform && !platforms.includes(lead.platform)) platforms.push(lead.platform);
@@ -25,6 +25,16 @@ export function LeadFields({ lead, today, disabled }: { lead?: Lead; today: stri
       />
       <Field label="Email" name="email" type="email" inputMode="email" defaultValue={lead?.email} disabled={disabled} />
       <Field label="Country" name="country" defaultValue={lead?.country} disabled={disabled} />
+      <Field
+        label="Instagram"
+        name="instagram"
+        defaultValue={lead?.instagram}
+        disabled={disabled}
+        placeholder="@username"
+        autoComplete="off"
+        hint="Helps spot a customer who has asked before."
+      />
+      <div className="hidden sm:block" />
 
       <label className="block">
         <span className={labelClass}>

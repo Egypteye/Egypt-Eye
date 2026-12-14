@@ -2,8 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, dueBucket } from "./dates";
 import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, SERVICE_TYPE_SUGGESTIONS, SOURCE_SUGGESTIONS, isPhotoStatus, type BookingStatus } from "./options";
-import { sameNumber } from "./phone";
-import type { Booking, BookingRow, Client, Day, Lead, LeadHistoryEntry, OpsRow, RegisterRow } from "./types";
+import { filterCustomers, type CustomerFilters } from "./customers";
+import type { ExportTrip } from "./export";
+import type { Booking, BookingRow, Client, CustomerChange, CustomerMatch, CustomerNote, CustomerRow, CustomerTrip, Day, Lead, LeadHistoryEntry, OpsRow, RegisterRow } from "./types";
 
 // Every read goes through the signed-in person's own database session, so the
 // database applies that person's permissions to all of it.
@@ -61,13 +62,8 @@ function sortByTime(rows: OpsRow[]): OpsRow[] {
 // ---------------------------------------------------------------------------
 
 export async function listClients(db: Db, q: string, showArchived = false): Promise<Client[]> {
-  let query = db.from("ee_clients").select("*").order("created_at", { ascending: false }).limit(200);
-  if (!showArchived) query = query.eq("archived", false);
-  const term = cleanSearch(q);
-  if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
-  const { data, error } = await query;
-  if (error) throw new Error(`Could not load clients: ${error.message}`);
-  return (data ?? []) as Client[];
+  const { rows } = await listCustomers(db, { q, archived: showArchived });
+  return rows.slice(0, 200);
 }
 
 export async function getClient(db: Db, id: string): Promise<Client | null> {
@@ -205,22 +201,8 @@ export async function leadHistory(db: Db, leadId: string): Promise<LeadHistoryEn
  * phone number, or the same name), so a customer who already has a profile is
  * linked to it rather than entered a second time.
  */
-export async function leadClientMatches(db: Db, lead: Lead): Promise<Client[]> {
-  const { data, error } = await db.from("ee_clients").select("*").eq("archived", false).limit(2000);
-  if (error) throw new Error(`Could not look for matching clients: ${error.message}`);
-  const email = lead.email?.trim().toLowerCase();
-  const name = lead.name.trim().toLowerCase();
-  const scored = ((data ?? []) as Client[])
-    .map((c) => {
-      let score = 0;
-      if (email && c.email?.trim().toLowerCase() === email) score += 3;
-      if (sameNumber(lead.phone, c.phone)) score += 3;
-      if (c.name.trim().toLowerCase() === name) score += 1;
-      return { c, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.slice(0, 5).map((x) => x.c);
+export async function leadClientMatches(db: Db, lead: Lead): Promise<CustomerMatch[]> {
+  return findCustomerMatches(db, { phone: lead.phone, email: lead.email, instagram: lead.instagram });
 }
 
 export type LeadLink = Pick<Lead, "id" | "name" | "status">;
@@ -229,6 +211,19 @@ export async function leadsForClient(db: Db, clientId: string): Promise<LeadLink
   if (!isUuid(clientId)) return [];
   const { data } = await db.from("ee_leads").select("id, name, status").eq("client_id", clientId);
   return (data ?? []) as LeadLink[];
+}
+
+export type CustomerInquiry = Pick<Lead, "id" | "name" | "status" | "platform" | "interested_in" | "travel_timing" | "pax" | "next_followup_on" | "request_date" | "closed_reason" | "created_at">;
+
+/** A customer's inquiries and follow-ups. Only reservations and admins can read the list, so for others this is empty. */
+export async function customerInquiries(db: Db, customerId: string): Promise<CustomerInquiry[]> {
+  if (!isUuid(customerId)) return [];
+  const { data } = await db
+    .from("ee_leads")
+    .select("id, name, status, platform, interested_in, travel_timing, pax, next_followup_on, request_date, closed_reason, created_at")
+    .eq("client_id", customerId)
+    .order("created_at", { ascending: false });
+  return (data ?? []) as CustomerInquiry[];
 }
 
 export async function leadForBooking(db: Db, bookingId: string): Promise<LeadLink | null> {
@@ -449,4 +444,121 @@ export async function registerOptions(db: Db): Promise<{ sources: string[]; serv
     services: merge(SERVICE_TYPE_SUGGESTIONS, rows.map((r) => r.service_type)),
     people: merge([], people),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Customers: the one permanent profile of each person
+// ---------------------------------------------------------------------------
+
+export const CUSTOMER_LIMIT = 3000;
+
+/**
+ * The list of customers, with each one's stage. The matching is done here
+ * (customers.ts) rather than by the database so that a phone number typed any
+ * way, or an @handle, finds the right person. A small business has a few
+ * thousand customers at most, so the list is read once and filtered.
+ */
+export async function listCustomers(db: Db, f: CustomerFilters): Promise<{ rows: CustomerRow[]; truncated: boolean }> {
+  const { data, error } = await db
+    .from("ee_customers_v")
+    .select("*")
+    .order("updated_at", { ascending: false })
+    .limit(CUSTOMER_LIMIT);
+  if (error) throw new Error(`Could not load customers: ${error.message}`);
+  const all = (data ?? []) as CustomerRow[];
+  return { rows: filterCustomers(all, f), truncated: all.length >= CUSTOMER_LIMIT };
+}
+
+/** Every customer the filters allow, for the filter menus (not trimmed by the filters themselves). */
+export async function allCustomers(db: Db): Promise<CustomerRow[]> {
+  const { data, error } = await db.from("ee_customers_v").select("*").order("updated_at", { ascending: false }).limit(CUSTOMER_LIMIT);
+  if (error) throw new Error(`Could not load customers: ${error.message}`);
+  return (data ?? []) as CustomerRow[];
+}
+
+export async function getCustomer(db: Db, id: string): Promise<CustomerRow | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await db.from("ee_customers_v").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(`Could not load that customer: ${error.message}`);
+  return (data as CustomerRow | null) ?? null;
+}
+
+/** Trips without prices: what Marketing and On-Ground are allowed to see. */
+export async function customerTrips(db: Db, customerId: string): Promise<CustomerTrip[]> {
+  if (!isUuid(customerId)) return [];
+  const { data, error } = await db.rpc("ee_customer_bookings", { p_customer: customerId });
+  if (error) throw new Error(`Could not load that customer's trips: ${error.message}`);
+  return (data ?? []) as CustomerTrip[];
+}
+
+export async function customerNotes(db: Db, customerId: string): Promise<CustomerNote[]> {
+  if (!isUuid(customerId)) return [];
+  const { data, error } = await db
+    .from("ee_customer_notes")
+    .select("id, customer_id, category, body, by_name, by_role, created_at")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`Could not load the notes: ${error.message}`);
+  return (data ?? []) as CustomerNote[];
+}
+
+export async function customerChanges(db: Db, customerId: string): Promise<CustomerChange[]> {
+  if (!isUuid(customerId)) return [];
+  const { data, error } = await db
+    .from("ee_customer_changes")
+    .select("id, customer_id, kind, field, old_value, new_value, by_name, by_role, created_at")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (error) throw new Error(`Could not load the history: ${error.message}`);
+  return (data ?? []) as CustomerChange[];
+}
+
+/** Profiles that were folded into this one. */
+export async function mergedProfiles(db: Db, customerId: string): Promise<{ id: string; name: string }[]> {
+  if (!isUuid(customerId)) return [];
+  const { data } = await db.from("ee_clients").select("id, name").eq("merged_into", customerId);
+  return (data ?? []) as { id: string; name: string }[];
+}
+
+/**
+ * Who might this already be? Looks only at phone, WhatsApp, email and social
+ * handles, never at a name: two different people can share a name, and one person
+ * is often written down two ways.
+ */
+export async function findCustomerMatches(
+  db: Db,
+  q: { phone?: string | null; whatsapp?: string | null; email?: string | null; instagram?: string | null; other?: string | null },
+  exclude?: string,
+): Promise<CustomerMatch[]> {
+  const { data, error } = await db.rpc("ee_find_customer_matches", {
+    p_phone: q.phone ?? null,
+    p_whatsapp: q.whatsapp ?? null,
+    p_email: q.email ?? null,
+    p_instagram: q.instagram ?? null,
+    p_other: q.other ?? null,
+    p_exclude: exclude && isUuid(exclude) ? exclude : null,
+  });
+  if (error) throw new Error(`Could not check for duplicates: ${error.message}`);
+  return (data ?? []) as CustomerMatch[];
+}
+
+/** Prices for the customer download and the profile's finance line. Management and reservations only (the database decides). */
+export async function customerTripsWithMoney(db: Db, customerIds?: string[]): Promise<ExportTrip[]> {
+  let query = db
+    .from("ee_bookings")
+    .select("client_id, ref, status, service_type, guests, total_cents, deposit_cents, balance_cents, photo_status, source, created_at, ee_booking_days(service_date)")
+    .order("created_at", { ascending: false })
+    .limit(20000);
+  if (customerIds) query = query.in("client_id", customerIds);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load the bookings: ${error.message}`);
+  type Raw = Omit<ExportTrip, "customer_id" | "first_date" | "last_date"> & { client_id: string; ee_booking_days: { service_date: string }[] | null };
+  return ((data ?? []) as unknown as Raw[]).map((r) => {
+    const dates = (r.ee_booking_days ?? []).map((d) => d.service_date).sort();
+    const { client_id, ee_booking_days: _days, ...rest } = r;
+    void _days;
+    return { ...rest, customer_id: client_id, first_date: dates[0] ?? null, last_date: dates[dates.length - 1] ?? null };
+  });
 }

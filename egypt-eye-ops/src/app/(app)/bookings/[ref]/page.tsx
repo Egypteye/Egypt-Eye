@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DayForm } from "@/components/DayForm";
 import {
   Card,
@@ -22,7 +22,7 @@ import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
-import { canEditBookings, canEditDays, canEditOps } from "@/lib/roles";
+import { canEditBookings, canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
 import {
   addDayAction,
   removeDayAction,
@@ -42,6 +42,7 @@ export default async function BookingPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
+  if (!canSeeBookings(staff.role)) redirect("/customers");
   const { ref } = await params;
   const { ok, error } = await searchParams;
 
@@ -87,7 +88,7 @@ export default async function BookingPage({
         <div className="space-y-4 lg:col-span-3">
           <Card title="Client">
             <p className="text-lg font-semibold text-ink">
-              <Link href={`/clients/${client.id}`} className="underline decoration-gold-dark/50 hover:decoration-gold-dark">
+              <Link href={`/customers/${client.id}`} className="underline decoration-gold-dark/50 hover:decoration-gold-dark">
                 {client.name}
               </Link>
             </p>

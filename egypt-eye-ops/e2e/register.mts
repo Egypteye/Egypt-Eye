@@ -67,10 +67,10 @@ const NAME_C = "E2E Reg Charlie";
 const NAME_D = "E2E Reg Delta";
 
 async function addClient(page: Page, name: string) {
-  await page.goto(`${BASE}/clients/new`);
+  await page.goto(`${BASE}/customers/new`);
   await page.fill('input[name="name"]', name);
-  await Promise.all([page.waitForURL(/\/clients\/[0-9a-f-]{36}/), page.click('form:has(input[name="name"]) button[type="submit"]')]);
-  return /\/clients\/([0-9a-f-]{36})/.exec(page.url())![1];
+  await Promise.all([page.waitForURL(/\/customers\/[0-9a-f-]{36}/), page.click('form:has(input[name="name"]) button[type="submit"]')]);
+  return /\/customers\/([0-9a-f-]{36})/.exec(page.url())![1];
 }
 async function addBooking(
   page: Page,
