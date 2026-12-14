@@ -1,18 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, Empty, Flash, PageHeader, StatusBadge } from "@/components/ui";
+import { Card, DueBadge, Empty, Flash, PageHeader, StatusBadge } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { dayOfMonth, formatDate, formatTime, todayInCairo, weekdayShort } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
 import { BOOKING_STATUSES, STATUS_LABELS } from "@/lib/options";
-import { getDashboard } from "@/lib/queries";
+import { followupSummary, getDashboard, type FollowupSummary } from "@/lib/queries";
+import { canManageFollowups } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, staff } = await requireStaff();
   const { ok, error } = await searchParams;
-  const d = await getDashboard(supabase, todayInCairo());
+  const today = todayInCairo();
+  const d = await getDashboard(supabase, today);
+
+  // Sales follow-ups are for admin and reservations. If they fail to load, the
+  // rest of the dashboard must still work, and the card must say so rather than
+  // quietly show zeros.
+  let followups: FollowupSummary | null = null;
+  let followupsFailed = false;
+  if (canManageFollowups(staff.role)) {
+    try {
+      followups = await followupSummary(supabase, today);
+    } catch {
+      followupsFailed = true;
+    }
+  }
 
   return (
     <>
@@ -24,6 +39,39 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <Stat label="Guests today" value={String(d.todayGuests)} href="/ops" />
         <Stat label="To collect (this week)" value={formatUsd(d.balanceDueCents)} />
       </div>
+
+      {followups || followupsFailed ? (
+        <Card title="Follow-ups" className="mt-4" action={<Link href="/followups" className="text-sm font-semibold text-gold-dark underline">Open</Link>}>
+          {followups ? (
+            <>
+              <ul className="grid grid-cols-3 gap-2 text-center">
+                <FollowupCount label="Overdue" count={followups.overdue} href="/followups?when=overdue" bad />
+                <FollowupCount label="Today" count={followups.today} href="/followups?when=today" />
+                <FollowupCount label="Next 7 days" count={followups.next7} href="/followups?when=week" />
+              </ul>
+              {followups.top.length > 0 ? (
+                <ul className="mt-3 space-y-2">
+                  {followups.top.map((l) => (
+                    <li key={l.id}>
+                      <Link href={`/followups/${l.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-ink">{l.name}</span>
+                          <span className="block truncate text-xs text-ink-soft">{[l.platform, l.interested_in].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        <DueBadge next={l.next_followup_on} today={today} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-ink-soft">Nobody is due for a follow-up today.</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-terracotta">The follow-up list could not be loaded just now. Open Follow-ups to try again.</p>
+          )}
+        </Card>
+      ) : null}
 
       <Card title="Next 7 days" className="mt-4">
         <ul className="grid grid-cols-7 gap-1 text-center">
@@ -132,6 +180,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
       </div>
     </>
+  );
+}
+
+function FollowupCount({ label, count, href, bad }: { label: string; count: number; href: string; bad?: boolean }) {
+  return (
+    <li>
+      <Link href={href} className="block rounded-lg border border-black/10 px-2 py-2 hover:border-gold-dark">
+        <span className={`block text-2xl font-bold ${bad && count > 0 ? "text-terracotta" : "text-ink"}`}>{count}</span>
+        <span className="text-xs text-ink-soft">{label}</span>
+      </Link>
+    </li>
   );
 }
 

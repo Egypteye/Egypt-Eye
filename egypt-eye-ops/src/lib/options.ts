@@ -42,6 +42,45 @@ export const SOURCE_SUGGESTIONS = [
   "TripAdvisor",
 ] as const;
 
-export const SERVICE_TYPE_SUGGESTIONS = ["Tour", "Photoshoot", "Transfer", "Arrival", "Departure"] as const;
+// ---------------------------------------------------------------------------
+// Follow-up list
+// ---------------------------------------------------------------------------
+
+/** Where the request came from: the same list as clients, plus "Other". */
+export const LEAD_PLATFORMS = [...SOURCE_SUGGESTIONS, "Other"] as const;
+
+export const LEAD_STATUSES = ["open", "booked", "closed"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
+  open: "Open",
+  booked: "Booked",
+  closed: "Closed",
+};
+export function isLeadStatus(value: unknown): value is LeadStatus {
+  return typeof value === "string" && (LEAD_STATUSES as readonly string[]).includes(value);
+}
+
+export const ITINERARY_STATUSES = ["not_sent", "sent", "revised"] as const;
+export type ItineraryStatus = (typeof ITINERARY_STATUSES)[number];
+export const ITINERARY_LABELS: Record<ItineraryStatus, string> = {
+  not_sent: "Not sent yet",
+  sent: "Itinerary sent",
+  revised: "Revised itinerary sent",
+};
+export function isItineraryStatus(value: unknown): value is ItineraryStatus {
+  return typeof value === "string" && (ITINERARY_STATUSES as readonly string[]).includes(value);
+}
+
+/** How the history lists each kind of entry. */
+export const HISTORY_LABELS = {
+  followup: "Follow-up",
+  closed: "Closed",
+  reopened: "Reopened",
+  client: "Client profile",
+  booked: "Booked",
+} as const;
+export type HistoryKind = keyof typeof HISTORY_LABELS;
+
+export const SERVICE_TYPE_SUGGESTIONS =["Tour", "Photoshoot", "Transfer", "Arrival", "Departure"] as const;
 
 export const LOCATION_SUGGESTIONS = ["Pyramids of Giza", "Old Cairo", "Luxor", "Fayoum", "Airport"] as const;

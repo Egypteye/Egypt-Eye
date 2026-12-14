@@ -8,6 +8,9 @@ export function friendlyError(error: DbError): string {
   if (text.includes("ee_bookings_deposit_within_total")) return "The deposit is larger than the total. Check both amounts.";
   if (text.includes("ee_bookings_cancel_needs_reason")) return "Give a reason when cancelling a booking.";
   if (text.includes("ee_booking_days_one_per_date")) return "This booking already has a row for that date.";
+  if (text.includes("ee_leads_closed_needs_reason")) return "Give a reason when closing a follow-up record.";
+  if (text.includes("ee_leads_one_per_booking")) return "That booking is already linked to another follow-up record.";
+  if (text.includes("ee_leads_pax_check")) return "Passengers must be a whole number from 1 to 500.";
   if (error.code === "42501" || text.includes("row-level security")) return "Your role isn't allowed to do that.";
   if (error.code === "23505") return "That already exists.";
   if (error.code === "23503") return "That record is linked to something that no longer exists.";

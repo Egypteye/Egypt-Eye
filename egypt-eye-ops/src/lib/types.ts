@@ -1,4 +1,39 @@
-import type { BookingStatus } from "./options";
+import type { BookingStatus, HistoryKind, ItineraryStatus, LeadStatus } from "./options";
+
+export type Lead = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  country: string | null;
+  platform: string | null;
+  request_date: string;
+  interested_in: string | null;
+  travel_timing: string | null;
+  pax: number | null;
+  itinerary_status: ItineraryStatus;
+  last_followup_on: string | null;
+  next_followup_on: string | null;
+  status: LeadStatus;
+  closed_reason: string | null;
+  notes: string | null;
+  client_id: string | null;
+  booking_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LeadHistoryEntry = {
+  id: string;
+  lead_id: string;
+  kind: HistoryKind;
+  done_on: string;
+  note: string | null;
+  itinerary_status: ItineraryStatus | null;
+  next_followup_on: string | null;
+  by_name: string | null;
+  created_at: string;
+};
 
 export type Client = {
   id: string;

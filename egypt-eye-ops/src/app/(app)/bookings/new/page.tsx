@@ -5,7 +5,7 @@ import { Card, Datalist, Empty, Field, Flash, PageHeader, SelectField, TextArea,
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { LOCATION_SUGGESTIONS, SERVICE_TYPE_SUGGESTIONS } from "@/lib/options";
-import { getClient, isUuid, listClients } from "@/lib/queries";
+import { getClient, getLead, isUuid, listClients } from "@/lib/queries";
 import { canEditBookings } from "@/lib/roles";
 import { createBookingAction } from "../actions";
 
@@ -14,13 +14,26 @@ export const metadata: Metadata = { title: "New booking" };
 export default async function NewBookingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ client?: string; q?: string; error?: string }>;
+  searchParams: Promise<{ client?: string; lead?: string; q?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
   if (!canEditBookings(staff.role)) redirect("/bookings");
-  const { client: clientId, q = "", error } = await searchParams;
+  const { client: clientParam, lead: leadParam, q = "", error } = await searchParams;
 
+  // Coming from a follow-up record: the client is the one linked to it, so
+  // nothing about the customer is asked for again.
+  const lead = leadParam && isUuid(leadParam) ? await getLead(supabase, leadParam) : null;
+  if (leadParam && !lead) redirect("/followups");
+  if (lead) {
+    const back = (message: string): never => redirect(`/followups/${lead.id}?error=${encodeURIComponent(message)}`);
+    if (lead.status === "booked") back("This record is already booked.");
+    if (!lead.client_id) back("Create or choose the client profile first.");
+  }
+  const clientId = lead?.client_id ?? clientParam;
   const client = clientId && isUuid(clientId) ? await getClient(supabase, clientId) : null;
+  if (lead && (!client || client.archived)) {
+    redirect(`/followups/${lead.id}?error=${encodeURIComponent("That client profile is archived or missing. Restore it first.")}`);
+  }
 
   // Step 1: pick the client (an existing one, or add a new one first).
   if (!client || client.archived) {
@@ -67,23 +80,38 @@ export default async function NewBookingPage({
 
   // Step 2: the booking itself.
   const today = todayInCairo();
+  const fromLead = lead
+    ? [
+        lead.interested_in ? `Interested in: ${lead.interested_in}` : null,
+        lead.travel_timing ? `Travel: ${lead.travel_timing}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n") || undefined
+    : undefined;
   return (
     <>
-      <PageHeader title="New booking" subtitle={`Step 2 of 2: for ${client.name}`}>
-        <Link href="/bookings/new" className="text-sm font-semibold text-gold-dark underline">
-          ← Choose a different client
-        </Link>
+      <PageHeader title="New booking" subtitle={lead ? `For ${client.name}, from the follow-up list` : `Step 2 of 2: for ${client.name}`}>
+        {lead ? (
+          <Link href={`/followups/${lead.id}`} className="text-sm font-semibold text-gold-dark underline">
+            ← Back to the follow-up record
+          </Link>
+        ) : (
+          <Link href="/bookings/new" className="text-sm font-semibold text-gold-dark underline">
+            ← Choose a different client
+          </Link>
+        )}
       </PageHeader>
       <Flash error={error} />
       <Card>
         <form action={createBookingAction} className="space-y-4">
           <input type="hidden" name="client_id" value={client.id} />
+          {lead ? <input type="hidden" name="lead" value={lead.id} /> : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First day" name="start" type="date" required defaultValue={today} />
             <Field label="Last day" name="end" type="date" hint="Leave the same as the first day for a single day." defaultValue={today} />
             <Field label="Service" name="service_type" list="service-types" autoComplete="off" />
             <Datalist id="service-types" options={SERVICE_TYPE_SUGGESTIONS} />
-            <Field label="Guests" name="guests" type="number" inputMode="numeric" min={1} step={1} defaultValue={1} required />
+            <Field label="Guests" name="guests" type="number" inputMode="numeric" min={1} step={1} defaultValue={lead?.pax ?? 1} required />
             <Field label="Main location" name="location" list="locations" autoComplete="off" hint="Copied onto each day; change per day afterwards." />
             <Datalist id="locations" options={LOCATION_SUGGESTIONS} />
             <Field label="Total price (USD)" name="total" inputMode="decimal" placeholder="0" hint="Leave blank if not agreed yet." />
@@ -100,7 +128,12 @@ export default async function NewBookingPage({
             />
             <Field label="Itinerary link" name="itinerary_url" type="url" inputMode="url" placeholder="https://…" hint="Optional: a Drive or PDF link." />
           </div>
-          <TextArea label="Notes" name="notes" hint="Anything about the booking itself." />
+          <TextArea
+            label="Notes"
+            name="notes"
+            defaultValue={fromLead}
+            hint={lead ? "Filled in from the follow-up record. Change it as you like." : "Anything about the booking itself."}
+          />
           <p className="text-xs text-ink-soft">
             Only <strong>Confirmed</strong> bookings appear on the Today view. Pickup times and assignments are added on the booking page afterwards.
           </p>

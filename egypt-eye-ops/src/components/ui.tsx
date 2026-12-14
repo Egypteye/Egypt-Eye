@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { STATUS_LABELS, type BookingStatus } from "@/lib/options";
+import { dueBucket, dueLabel, type DueBucket } from "@/lib/dates";
+import { LEAD_STATUS_LABELS, STATUS_LABELS, type BookingStatus, type LeadStatus } from "@/lib/options";
 
 // Shared building blocks. Server components only: no JavaScript is needed for
 // any form in this app, which keeps it fast on a hotel's wifi and works even
@@ -31,6 +32,7 @@ type FieldProps = {
   className?: string;
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email" | "url";
   min?: number | string;
+  max?: number | string;
   step?: number | string;
   autoComplete?: string;
 };
@@ -173,6 +175,37 @@ export function StatusBadge({ status }: { status: BookingStatus }) {
   return (
     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[status]}`}>
       {STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
+  open: "bg-gold/20 text-gold-dark",
+  booked: "bg-nile/15 text-nile",
+  closed: "bg-black/5 text-ink-soft",
+};
+
+export function LeadStatusBadge({ status }: { status: LeadStatus }) {
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${LEAD_STATUS_STYLES[status]}`}>
+      {LEAD_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+const DUE_STYLES: Record<DueBucket, string> = {
+  overdue: "bg-terracotta text-cream",
+  today: "bg-gold text-ink",
+  upcoming: "bg-nile/10 text-nile",
+  none: "bg-black/5 text-ink-soft",
+};
+
+/** The next follow-up, as the one thing you should be able to read at a glance. */
+export function DueBadge({ next, today }: { next: string | null | undefined; today: string }) {
+  const bucket = dueBucket(next, today);
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${DUE_STYLES[bucket]}`}>
+      {dueLabel(next, today)}
     </span>
   );
 }

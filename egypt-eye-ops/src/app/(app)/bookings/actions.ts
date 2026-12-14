@@ -46,7 +46,10 @@ function moneyFrom(form: FormData): { total: number; deposit: number } | string 
 export async function createBookingAction(formData: FormData) {
   const { supabase, staff } = await requireStaff();
   const clientId = String(formData.get("client_id") ?? "");
-  const back = isUuid(clientId) ? `/bookings/new?client=${clientId}` : "/bookings/new";
+  // Started from a follow-up record: the booking and the "booked" mark are made together.
+  const leadRaw = String(formData.get("lead") ?? "");
+  const leadId = isUuid(leadRaw) ? leadRaw : null;
+  const back = leadId ? `/bookings/new?lead=${leadId}` : isUuid(clientId) ? `/bookings/new?client=${clientId}` : "/bookings/new";
   if (!canEditBookings(staff.role)) fail("/bookings", "Your role can't create bookings.");
   if (!isUuid(clientId)) fail(back, "Choose a client first.");
 
@@ -68,7 +71,7 @@ export async function createBookingAction(formData: FormData) {
     fail(back, "Choose Inquiry, Quoted or Confirmed for a new booking.");
   }
 
-  const { data, error } = await supabase.rpc("ee_create_booking", {
+  const args = {
     p_client: clientId,
     p_status: status,
     p_service_type: text(formData, "service_type"),
@@ -80,13 +83,20 @@ export async function createBookingAction(formData: FormData) {
     p_location: text(formData, "location"),
     p_itinerary_url: link,
     p_notes: text(formData, "notes"),
-  });
+  };
+  const { data, error } = leadId
+    ? await supabase.rpc("ee_create_booking_for_lead", { p_lead: leadId, ...args })
+    : await supabase.rpc("ee_create_booking", args);
   if (error || typeof data !== "string") fail(back, friendlyError(error ?? { message: "no reference returned" }));
 
   revalidatePath("/bookings");
   revalidatePath("/ops");
   revalidatePath("/");
-  done(`/bookings/${data}`, `Booking ${data} created.`);
+  if (leadId) {
+    revalidatePath("/followups");
+    revalidatePath(`/followups/${leadId}`);
+  }
+  done(`/bookings/${data}`, leadId ? `Booking ${data} created and the follow-up record marked as booked.` : `Booking ${data} created.`);
 }
 
 export async function updateBookingAction(ref: string, formData: FormData) {

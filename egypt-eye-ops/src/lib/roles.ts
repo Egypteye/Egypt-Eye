@@ -38,6 +38,11 @@ export function canEditDays(role: Role): boolean {
   return role === "admin" || role === "reservations";
 }
 
+/** See and work the follow-up list. Operations has no access to sales enquiries. */
+export function canManageFollowups(role: Role): boolean {
+  return role === "admin" || role === "reservations";
+}
+
 export function canManageTeam(role: Role): boolean {
   return role === "admin";
 }

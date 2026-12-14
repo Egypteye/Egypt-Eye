@@ -74,6 +74,53 @@ export function formatTime(time: string | null | undefined): string | null {
   return match ? `${match[1]}:${match[2]}` : time;
 }
 
+// ---------------------------------------------------------------------------
+// Follow-up reminders
+// ---------------------------------------------------------------------------
+
+export type DueBucket = "overdue" | "today" | "upcoming" | "none";
+
+/** Where a follow-up date sits relative to today. No date at all is its own bucket. */
+export function dueBucket(next: string | null | undefined, today: string): DueBucket {
+  if (!next || !isIsoDate(next)) return "none";
+  if (next < today) return "overdue";
+  if (next === today) return "today";
+  return "upcoming";
+}
+
+/** "Today", "Tomorrow", "In 5 days", "3 days overdue", "No date set". */
+export function dueLabel(next: string | null | undefined, today: string): string {
+  const bucket = dueBucket(next, today);
+  if (bucket === "none" || !next) return "No date set";
+  const n = daysBetween(today, next);
+  if (bucket === "today") return "Today";
+  if (bucket === "overdue") return `${-n} ${-n === 1 ? "day" : "days"} overdue`;
+  return n === 1 ? "Tomorrow" : `In ${n} days`;
+}
+
+/** The quick choices for "next follow-up", as days from today. */
+export const NEXT_PRESET_DAYS = [1, 2, 3, 7, 14, 30] as const;
+
+/**
+ * Works out the next follow-up date from the two form controls: a quick choice
+ * ("In 3 days") or "Pick a date". Today and later only: a reminder in the past
+ * would be overdue the moment it was saved.
+ */
+export function resolveNextDate(
+  preset: string,
+  dateInput: string,
+  today: string,
+): { date: string } | { error: string } {
+  if (preset === "date") {
+    if (!isIsoDate(dateInput)) return { error: "Pick the date for the next follow-up." };
+    if (dateInput < today) return { error: "The next follow-up can't be in the past." };
+    return { date: dateInput };
+  }
+  const days = Number(preset);
+  if ((NEXT_PRESET_DAYS as readonly number[]).includes(days)) return { date: addDays(today, days) };
+  return { error: "Choose when to follow up next." };
+}
+
 /** An error message for a first/last day pair, or null if it is fine. */
 export function checkDateRange(start: string, end: string): string | null {
   if (!isIsoDate(start)) return "Enter a valid first day.";

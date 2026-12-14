@@ -19,7 +19,7 @@ import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { BOOKING_STATUSES, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
-import { getBookingByRef, nameSuggestions } from "@/lib/queries";
+import { getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
 import { canEditBookings, canEditDays, canEditOps } from "@/lib/roles";
 import {
   addDayAction,
@@ -46,6 +46,8 @@ export default async function BookingPage({
   if (!found) notFound();
   const { booking, client, days } = found;
   const names = await nameSuggestions(supabase);
+  // Operations cannot read the follow-up list, so for them this is simply null.
+  const fromLead = await leadForBooking(supabase, booking.id);
 
   const editBooking = canEditBookings(staff.role);
   const editOps = canEditOps(staff.role);
@@ -62,6 +64,15 @@ export default async function BookingPage({
         </Link>
       </PageHeader>
       <Flash error={error} ok={ok} />
+
+      {fromLead ? (
+        <p className="mb-4 text-sm text-ink-soft">
+          From the follow-up list:{" "}
+          <Link className="font-semibold text-gold-dark underline" href={`/followups/${fromLead.id}`}>
+            {fromLead.name}
+          </Link>
+        </p>
+      ) : null}
 
       {cancelled ? (
         <p className="mb-4 rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-sm text-terracotta">

@@ -16,7 +16,7 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatUsd } from "@/lib/money";
-import { clientBookings, getClient } from "@/lib/queries";
+import { clientBookings, getClient, leadsForClient } from "@/lib/queries";
 import { canEditClients } from "@/lib/roles";
 import { archiveClientAction, updateClientAction } from "../actions";
 
@@ -36,6 +36,8 @@ export default async function ClientPage({
   const client = await getClient(supabase, id);
   if (!client) notFound();
   const bookings = await clientBookings(supabase, id);
+  // Operations cannot read the follow-up list, so for them this is simply empty.
+  const followups = await leadsForClient(supabase, id);
   const editable = canEditClients(staff.role);
 
   return (
@@ -71,6 +73,19 @@ export default async function ClientPage({
         </Card>
 
         <Card title={`Bookings (${bookings.length})`} className="lg:col-span-2">
+          {followups.length > 0 ? (
+            <p className="mb-3 text-sm text-ink-soft">
+              Follow-up record:{" "}
+              {followups.map((f, i) => (
+                <span key={f.id}>
+                  {i > 0 ? ", " : ""}
+                  <Link className="font-semibold text-gold-dark underline" href={`/followups/${f.id}`}>
+                    {f.name}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : null}
           {bookings.length === 0 ? (
             <Empty>No bookings for this client yet.</Empty>
           ) : (

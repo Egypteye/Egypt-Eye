@@ -1,8 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays } from "./dates";
-import { BOOKING_STATUSES, OPS_STATUSES, type BookingStatus } from "./options";
-import type { Booking, BookingRow, Client, Day, OpsRow } from "./types";
+import { addDays, dueBucket } from "./dates";
+import { BOOKING_STATUSES, LEAD_PLATFORMS, OPS_STATUSES, type BookingStatus } from "./options";
+import { sameNumber } from "./phone";
+import type { Booking, BookingRow, Client, Day, Lead, LeadHistoryEntry, OpsRow } from "./types";
 
 // Every read goes through the signed-in person's own database session, so the
 // database applies that person's permissions to all of it.
@@ -151,6 +152,120 @@ export async function getBookingByRef(
     .order("service_date", { ascending: true });
   if (daysError) throw new Error(`Could not load that booking's days: ${daysError.message}`);
   return { booking: booking as Booking, client, days: (days ?? []) as Day[] };
+}
+
+// ---------------------------------------------------------------------------
+// Follow-up list (admin and reservations only: for anyone else the database
+// returns nothing at all)
+// ---------------------------------------------------------------------------
+
+export const LEAD_SHOW_OPTIONS = ["open", "booked", "closed", "all"] as const;
+
+export type LeadFilters = { q?: string; platform?: string; show?: string };
+
+/** The date filter is applied afterwards (see leads.ts) so the page can also show counts for every date. */
+export async function listLeads(db: Db, f: LeadFilters): Promise<Lead[]> {
+  const show = (LEAD_SHOW_OPTIONS as readonly string[]).includes(f.show ?? "") ? (f.show as string) : "open";
+  let query = db.from("ee_leads").select("*").limit(500);
+  if (show !== "all") query = query.eq("status", show);
+  if (f.platform && (LEAD_PLATFORMS as readonly string[]).includes(f.platform)) query = query.eq("platform", f.platform);
+  const term = cleanSearch(f.q ?? "");
+  if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
+  query =
+    show === "open"
+      ? query.order("next_followup_on", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false })
+      : query.order("updated_at", { ascending: false });
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load the follow-up list: ${error.message}`);
+  return (data ?? []) as Lead[];
+}
+
+export async function getLead(db: Db, id: string): Promise<Lead | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await db.from("ee_leads").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(`Could not load that follow-up record: ${error.message}`);
+  return (data as Lead | null) ?? null;
+}
+
+/** Newest first; entries for the same day keep the order they were made in. */
+export async function leadHistory(db: Db, leadId: string): Promise<LeadHistoryEntry[]> {
+  if (!isUuid(leadId)) return [];
+  const { data, error } = await db
+    .from("ee_lead_followups")
+    .select("*")
+    .eq("lead_id", leadId)
+    .order("done_on", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`Could not load the follow-up history: ${error.message}`);
+  return (data ?? []) as LeadHistoryEntry[];
+}
+
+/**
+ * Existing client profiles that look like the same person (same email, same
+ * phone number, or the same name), so a customer who already has a profile is
+ * linked to it rather than entered a second time.
+ */
+export async function leadClientMatches(db: Db, lead: Lead): Promise<Client[]> {
+  const { data, error } = await db.from("ee_clients").select("*").eq("archived", false).limit(2000);
+  if (error) throw new Error(`Could not look for matching clients: ${error.message}`);
+  const email = lead.email?.trim().toLowerCase();
+  const name = lead.name.trim().toLowerCase();
+  const scored = ((data ?? []) as Client[])
+    .map((c) => {
+      let score = 0;
+      if (email && c.email?.trim().toLowerCase() === email) score += 3;
+      if (sameNumber(lead.phone, c.phone)) score += 3;
+      if (c.name.trim().toLowerCase() === name) score += 1;
+      return { c, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  return scored.slice(0, 5).map((x) => x.c);
+}
+
+export type LeadLink = Pick<Lead, "id" | "name" | "status">;
+
+export async function leadsForClient(db: Db, clientId: string): Promise<LeadLink[]> {
+  if (!isUuid(clientId)) return [];
+  const { data } = await db.from("ee_leads").select("id, name, status").eq("client_id", clientId);
+  return (data ?? []) as LeadLink[];
+}
+
+export async function leadForBooking(db: Db, bookingId: string): Promise<LeadLink | null> {
+  if (!isUuid(bookingId)) return null;
+  const { data } = await db.from("ee_leads").select("id, name, status").eq("booking_id", bookingId).maybeSingle();
+  return (data as LeadLink | null) ?? null;
+}
+
+/** The reference and status of a booking, by id, for linking from a follow-up record. */
+export async function getBookingSummary(db: Db, bookingId: string): Promise<{ ref: string; status: BookingStatus } | null> {
+  if (!isUuid(bookingId)) return null;
+  const { data } = await db.from("ee_bookings").select("ref, status").eq("id", bookingId).maybeSingle();
+  return (data as { ref: string; status: BookingStatus } | null) ?? null;
+}
+
+export type FollowupSummary ={ overdue: number; today: number; next7: number; top: Lead[] };
+
+/** The three numbers and the most urgent few, for the dashboard. */
+export async function followupSummary(db: Db, today: string): Promise<FollowupSummary> {
+  const { data, error } = await db
+    .from("ee_leads")
+    .select("*")
+    .eq("status", "open")
+    .not("next_followup_on", "is", null)
+    .lte("next_followup_on", addDays(today, 7))
+    .order("next_followup_on", { ascending: true })
+    .limit(500);
+  if (error) throw new Error(`Could not load follow-ups: ${error.message}`);
+  const rows = (data ?? []) as Lead[];
+  const overdue = rows.filter((l) => dueBucket(l.next_followup_on, today) === "overdue");
+  const due = rows.filter((l) => dueBucket(l.next_followup_on, today) === "today");
+  return {
+    overdue: overdue.length,
+    today: due.length,
+    next7: rows.length - overdue.length - due.length,
+    top: [...overdue, ...due].slice(0, 6),
+  };
 }
 
 // ---------------------------------------------------------------------------

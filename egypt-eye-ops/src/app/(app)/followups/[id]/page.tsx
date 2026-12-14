@@ -1,0 +1,327 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { LeadFields } from "@/components/LeadFields";
+import { NextDateFields } from "@/components/NextDateFields";
+import {
+  Card,
+  DueBadge,
+  Empty,
+  Field,
+  Flash,
+  LeadStatusBadge,
+  LinkButton,
+  PageHeader,
+  StatusBadge,
+  TextArea,
+  buttonClass,
+  buttonDangerClass,
+  buttonQuietClass,
+  inputClass,
+} from "@/components/ui";
+import { requireStaff } from "@/lib/auth";
+import { formatDate, todayInCairo } from "@/lib/dates";
+import { HISTORY_LABELS, ITINERARY_LABELS, ITINERARY_STATUSES } from "@/lib/options";
+import { telLink, whatsappLink } from "@/lib/phone";
+import { getBookingSummary, getClient, getLead, leadClientMatches, leadHistory } from "@/lib/queries";
+import { canManageFollowups } from "@/lib/roles";
+import {
+  attachClientAction,
+  closeLeadAction,
+  linkBookingAction,
+  logFollowupAction,
+  reopenLeadAction,
+  rescheduleLeadAction,
+  updateLeadAction,
+} from "../actions";
+
+export const metadata: Metadata = { title: "Follow-up" };
+
+export default async function LeadPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const { supabase, staff } = await requireStaff();
+  if (!canManageFollowups(staff.role)) redirect("/");
+  const { id } = await params;
+  const { ok, error } = await searchParams;
+
+  const lead = await getLead(supabase, id);
+  if (!lead) notFound();
+  const today = todayInCairo();
+
+  const [history, client, booking] = await Promise.all([
+    leadHistory(supabase, id),
+    lead.client_id ? getClient(supabase, lead.client_id) : Promise.resolve(null),
+    lead.booking_id ? getBookingSummary(supabase, lead.booking_id) : Promise.resolve(null),
+  ]);
+  const matches = lead.status !== "booked" && !lead.client_id ? await leadClientMatches(supabase, lead) : [];
+
+  const tel = telLink(lead.phone);
+  const wa = whatsappLink(lead.phone);
+
+  return (
+    <>
+      <PageHeader title={lead.name}>
+        <LeadStatusBadge status={lead.status} />
+        <Link href="/followups" className="text-sm font-semibold text-gold-dark underline">
+          ← Follow-ups
+        </Link>
+      </PageHeader>
+      <Flash error={error} ok={ok} />
+
+      {/* The paper list's columns, at a glance. */}
+      <Card className="mb-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <Fact label="Next follow-up">
+            {lead.status === "open" ? (
+              <>
+                <DueBadge next={lead.next_followup_on} today={today} />
+                {lead.next_followup_on ? <span className="mt-1 block text-sm text-ink">{formatDate(lead.next_followup_on)}</span> : null}
+              </>
+            ) : (
+              "—"
+            )}
+          </Fact>
+          <Fact label="Last follow-up">{lead.last_followup_on ? formatDate(lead.last_followup_on) : "None yet"}</Fact>
+          <Fact label="Asked on">
+            {formatDate(lead.request_date)}
+            {lead.platform ? <span className="block text-xs text-ink-soft">via {lead.platform}</span> : null}
+          </Fact>
+          <Fact label="Itinerary">{ITINERARY_LABELS[lead.itinerary_status]}</Fact>
+          <Fact label="Passengers">{lead.pax ?? "—"}</Fact>
+          <Fact label="Travel dates / length">{lead.travel_timing ?? "—"}</Fact>
+          <Fact label="Interested in" wide>
+            {lead.interested_in ?? "—"}
+          </Fact>
+        </dl>
+        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/5 pt-3 text-sm">
+          {lead.phone ? (
+            <span className="tabular text-ink">
+              {lead.phone}
+              {tel ? (
+                <>
+                  {" "}
+                  <a className="font-semibold text-gold-dark underline" href={tel}>
+                    Call
+                  </a>
+                </>
+              ) : null}
+              {wa ? (
+                <>
+                  {" "}
+                  <a className="font-semibold text-gold-dark underline" href={wa} target="_blank" rel="noopener noreferrer">
+                    WhatsApp
+                  </a>
+                </>
+              ) : null}
+            </span>
+          ) : (
+            <span className="text-ink-soft">No phone yet</span>
+          )}
+          {lead.email ? (
+            <a className="font-semibold text-gold-dark underline" href={`mailto:${lead.email}`}>
+              {lead.email}
+            </a>
+          ) : null}
+          {lead.country ? <span className="text-ink-soft">{lead.country}</span> : null}
+        </p>
+        {lead.notes ? <p className="mt-3 whitespace-pre-line rounded-lg bg-black/5 px-3 py-2 text-sm text-ink">{lead.notes}</p> : null}
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="space-y-4 lg:col-span-3">
+          {lead.status === "open" ? (
+            <Card title="Record a follow-up">
+              <form action={logFollowupAction.bind(null, lead.id)} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Date" name="done_on" type="date" required defaultValue={today} max={today} />
+                  <label className="block">
+                    <span className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">Itinerary</span>
+                    <select name="itinerary_status" defaultValue={lead.itinerary_status} className={inputClass}>
+                      {ITINERARY_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {ITINERARY_LABELS[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <TextArea label="What happened" name="note" rows={3} placeholder="Sent the itinerary, asked about dates, no reply…" />
+                <NextDateFields today={today} />
+                <button type="submit" className={buttonClass}>
+                  Save follow-up
+                </button>
+              </form>
+            </Card>
+          ) : lead.status === "closed" ? (
+            <Card title="Closed">
+              <p className="mb-3 text-sm text-ink">
+                <span className="font-semibold">Reason:</span> {lead.closed_reason}
+              </p>
+              <form action={reopenLeadAction.bind(null, lead.id)} className="space-y-4">
+                <NextDateFields today={today} label="Follow up again" />
+                <button type="submit" className={buttonClass}>
+                  Reopen this record
+                </button>
+              </form>
+            </Card>
+          ) : null}
+
+          <Card title={`History (${history.length})`}>
+            {history.length === 0 ? (
+              <Empty>No follow-ups recorded yet.</Empty>
+            ) : (
+              <ol className="space-y-3">
+                {history.map((h) => (
+                  <li key={h.id} className="rounded-lg border border-black/10 px-3 py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-sm font-bold text-ink">{formatDate(h.done_on)}</span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-gold-dark">{HISTORY_LABELS[h.kind]}</span>
+                    </div>
+                    {h.note ? <p className="mt-1 whitespace-pre-line text-sm text-ink">{h.note}</p> : null}
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {[
+                        h.kind === "followup" && h.itinerary_status ? ITINERARY_LABELS[h.itinerary_status] : null,
+                        h.next_followup_on ? `Next set: ${formatDate(h.next_followup_on)}` : null,
+                        h.by_name ? `by ${h.by_name}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-4 lg:col-span-2">
+          <Card title="Client and booking">
+            {lead.status === "booked" ? (
+              <div className="space-y-2 text-sm">
+                <p className="font-semibold text-nile">Booked.</p>
+                {booking ? (
+                  <p className="flex items-center gap-2">
+                    <Link className="font-bold text-gold-dark underline" href={`/bookings/${booking.ref}`}>
+                      {booking.ref}
+                    </Link>
+                    <StatusBadge status={booking.status} />
+                  </p>
+                ) : null}
+                {client ? (
+                  <p>
+                    Client profile:{" "}
+                    <Link className="font-semibold text-gold-dark underline" href={`/clients/${client.id}`}>
+                      {client.name}
+                    </Link>
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {client ? (
+                  <>
+                    <p className="text-sm">
+                      Client profile:{" "}
+                      <Link className="font-semibold text-gold-dark underline" href={`/clients/${client.id}`}>
+                        {client.name}
+                      </Link>
+                    </p>
+                    <LinkButton href={`/bookings/new?lead=${lead.id}`}>Create the booking</LinkButton>
+                    <p className="text-xs text-ink-soft">The client&apos;s details are carried over. Nothing is typed twice.</p>
+                  </>
+                ) : (
+                  <>
+                    {matches.length > 0 ? (
+                      <div>
+                        <p className="mb-2 text-sm font-semibold text-ink">Already a client?</p>
+                        <ul className="space-y-2">
+                          {matches.map((c) => (
+                            <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2">
+                              <span className="min-w-0 text-sm">
+                                <span className="block truncate font-semibold text-ink">{c.name}</span>
+                                <span className="block truncate text-xs text-ink-soft">{[c.phone, c.email].filter(Boolean).join(" · ") || "No contact details"}</span>
+                              </span>
+                              <form action={attachClientAction.bind(null, lead.id)}>
+                                <input type="hidden" name="client_id" value={c.id} />
+                                <button type="submit" className={buttonQuietClass}>
+                                  Use this one
+                                </button>
+                              </form>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    <form action={attachClientAction.bind(null, lead.id)}>
+                      <button type="submit" className={buttonClass}>
+                        {matches.length > 0 ? "No: create a new client profile" : "Customer is booking: create their client profile"}
+                      </button>
+                      <p className="mt-2 text-xs text-ink-soft">
+                        Copies the name, phone, email and country from this record, then goes straight to the booking.
+                      </p>
+                    </form>
+                  </>
+                )}
+                <form action={linkBookingAction.bind(null, lead.id)} className="border-t border-black/5 pt-4">
+                  <p className="mb-2 text-sm font-semibold text-ink">Already booked?</p>
+                  <div className="flex gap-2">
+                    <input name="ref" placeholder="EE-0001" aria-label="Booking reference" autoComplete="off" className={`${inputClass} !mt-0`} />
+                    <button type="submit" className={buttonQuietClass}>
+                      Link
+                    </button>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-soft">Connect an existing booking by its reference.</p>
+                </form>
+              </div>
+            )}
+          </Card>
+
+          {lead.status === "open" ? (
+            <>
+              <Card title="Change the next follow-up">
+                <form action={rescheduleLeadAction.bind(null, lead.id)} className="space-y-4">
+                  <NextDateFields today={today} label="Move it to" />
+                  <button type="submit" className={buttonQuietClass}>
+                    Move the reminder
+                  </button>
+                </form>
+              </Card>
+              <Card title="Not going ahead?">
+                <form action={closeLeadAction.bind(null, lead.id)} className="space-y-3">
+                  <Field label="Reason" name="reason" required placeholder="Chose another company, dates changed…" autoComplete="off" />
+                  <button type="submit" className={buttonDangerClass}>
+                    Close this record
+                  </button>
+                  <p className="text-xs text-ink-soft">It stays on file with its history and can be reopened any time.</p>
+                </form>
+              </Card>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <Card title="Details" className="mt-4">
+        <form action={updateLeadAction.bind(null, lead.id)} className="space-y-4">
+          <LeadFields lead={lead} today={today} />
+          <button type="submit" className={buttonClass}>
+            Save details
+          </button>
+        </form>
+      </Card>
+    </>
+  );
+}
+
+function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? "col-span-2 sm:col-span-2" : undefined}>
+      <dt className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
+      <dd className="mt-0.5 text-sm font-semibold text-ink">{children}</dd>
+    </div>
+  );
+}
