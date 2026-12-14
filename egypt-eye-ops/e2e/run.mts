@@ -68,6 +68,8 @@ try {
   });
   await step("admin signs in and sees the dashboard", async () => {
     await signIn(page, ADMIN, PASS);
+    expect(new URL(page.url()).pathname === "/home", `sign-in landed on ${page.url()}, not the Home page`);
+    await page.goto(`${BASE}/`); // the booking dashboard now lives at / (Home is the landing page)
     expect((await text(page)).includes("Services today"), "dashboard not shown");
     await page.screenshot({ path: `${OUT}/dashboard-empty.png` });
   });
@@ -217,6 +219,7 @@ try {
   const op = await opsCtx.newPage();
   await step("operations user signs in", async () => {
     await signIn(op, OPS, PASS);
+    await op.goto(`${BASE}/`);
     expect((await text(op)).includes("Services today"), "no dashboard");
   });
   await step("operations cannot open the team page or create bookings", async () => {
