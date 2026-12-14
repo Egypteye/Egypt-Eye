@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ChangeList } from "@/components/ChangeList";
 import { CreatedBy } from "@/components/CreatedBy";
 import { DayForm } from "@/components/DayForm";
+import { DayItems } from "@/components/DayItems";
 import { DriveLink, PhotoJobForm } from "@/components/PhotoJobForm";
 import {
   Card,
@@ -25,6 +26,8 @@ import { requireStaff } from "@/lib/auth";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatStamp } from "@/lib/history";
 import { PHOTO_JOB_LABELS } from "@/lib/photos";
+import { groupByDay } from "@/lib/itinerary";
+import { itemsForBooking, listSuppliersSafe } from "@/lib/itinerary-queries";
 import { photoJobForBooking } from "@/lib/photo-queries";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
@@ -56,7 +59,7 @@ export default async function BookingPage({
   const found = await getBookingByRef(supabase, ref);
   if (!found) notFound();
   const { booking, client, days } = found;
-  const [names, fromLead, changes, photoJob] = await Promise.all([
+  const [names, fromLead, changes, photoJob, items, suppliers] = await Promise.all([
     nameSuggestions(supabase),
     // Operations cannot read the follow-up list, so for them this is simply null.
     leadForBooking(supabase, booking.id),
@@ -64,7 +67,11 @@ export default async function BookingPage({
     bookingChanges(supabase, booking.id),
     // A failed read here must not stop the booking page from opening.
     canReadPhotoJobs(staff.role) ? photoJobForBooking(supabase, booking.id).catch(() => null) : Promise.resolve(null),
+    // Activities and the supplier directory: a failed read must not stop the page either.
+    itemsForBooking(supabase, booking.id).catch(() => []),
+    listSuppliersSafe(supabase),
   ]);
+  const itemsByDay = groupByDay(items);
   const stamps = (
     [
       ["Created", booking.created_at],
@@ -155,6 +162,7 @@ export default async function BookingPage({
                       </span>
                     </summary>
                     <div className="space-y-3 border-t border-black/5 px-3 py-3">
+                      <DayItems bookingRef={booking.ref} dayId={d.id} items={itemsByDay.get(d.id) ?? []} suppliers={suppliers} returnTo={here} canEdit={editOps} />
                       <DayForm bookingRef={booking.ref} day={d} names={names} returnTo={here} canEdit={editOps} canEditDate={editDays} />
                       {editDays && days.length > 1 ? (
                         <form action={removeDayAction.bind(null, booking.ref, d.id)}>

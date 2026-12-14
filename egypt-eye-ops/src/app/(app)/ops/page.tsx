@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RecentChangeList } from "@/components/ChangeList";
 import { TasksDueCard } from "@/components/TasksDueCard";
 import { DayForm } from "@/components/DayForm";
+import { DayItems } from "@/components/DayItems";
 import { Card, Empty, Flash, PageHeader, StatusBadge, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { addDays, formatDate, formatTime, isIsoDate, todayInCairo } from "@/lib/dates";
@@ -13,6 +14,8 @@ import { getOpsDay, nameSuggestions, recentBookingChanges } from "@/lib/queries"
 import { canEditDays, canEditOps, canSeeBookings, taskDepartmentsFor } from "@/lib/roles";
 import { PHOTO_JOB_LABELS, overdueRows } from "@/lib/photos";
 import { photoQueueSafe } from "@/lib/photo-queries";
+import { groupByDay } from "@/lib/itinerary";
+import { itemsForDays, listSuppliersSafe } from "@/lib/itinerary-queries";
 import { tasksDueSafe } from "@/lib/task-queries";
 import { setStatusAction } from "../bookings/actions";
 
@@ -30,6 +33,9 @@ export default async function OpsPage({
   const date = isIsoDate(rawDate) ? rawDate : today;
   const [rows, names, recent, dueTasks, photoRows] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase), tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today), photoQueueSafe(supabase)]);
   const latePhotos = overdueRows(photoRows);
+  // The activities of today's days, and the supplier directory they pick from.
+  const [dayItems, suppliers] = await Promise.all([itemsForDays(supabase, rows.map((r) => r.id)).catch(() => []), listSuppliersSafe(supabase)]);
+  const itemsByDay = groupByDay(dayItems);
   // Only what someone else changed on a booking still to be delivered.
   const changes = recent.filter((c) => worthTellingOperations(c, today, staff.name));
   const guests = rows.reduce((n, r) => n + r.booking.guests, 0);
@@ -146,6 +152,9 @@ export default async function OpsPage({
                   {r.booking.notes ? <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{r.booking.notes}</p> : null}
                 </div>
 
+                <div className="border-t border-black/5 px-4 py-3">
+                  <DayItems bookingRef={r.booking.ref} dayId={r.id} items={itemsByDay.get(r.id) ?? []} suppliers={suppliers} returnTo={here} canEdit={editOps} />
+                </div>
                 {editOps ? (
                   <details className="border-t border-black/5">
                     <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-gold-dark">Edit this day</summary>

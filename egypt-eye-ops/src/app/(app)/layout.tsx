@@ -4,7 +4,7 @@ import { badgeText } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
-import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups, canSeePhotos } from "@/lib/roles";
+import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups, canSeePhotos, canSeeSuppliers } from "@/lib/roles";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/bookings", label: "Bookings", badge: badgeText(counts.deposits), badgeLabel: `${counts.deposits} with a deposit but not confirmed` },
       { href: "/register", label: "Register" },
     );
+  if (canSeeSuppliers(staff.role)) items.push({ href: "/suppliers", label: "Suppliers" });
   if (canSeeCustomers(staff.role)) items.push({ href: "/customers", label: "Customers" });
   if (canSeePhotos(staff.role)) items.push({ href: "/photos", label: "Photos" });
   if (canSeeCalendar(staff.role)) items.push({ href: "/calendar", label: "Calendar" }, { href: "/tasks", label: "Tasks" });

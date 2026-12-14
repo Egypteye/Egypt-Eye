@@ -1,5 +1,6 @@
 import { OPS_TIMEZONE, formatDate, isIsoDate } from "./dates";
 import { formatUsd } from "./money";
+import { ITEM_STATUS_LABELS, isItemStatus } from "./itinerary";
 import { PHOTO_LABELS, STATUS_LABELS } from "./options";
 import type { BookingStatus, PhotoStatus } from "./options";
 
@@ -9,7 +10,7 @@ import type { BookingStatus, PhotoStatus } from "./options";
 // rows); this file only decides how a row reads.
 
 export type ChangeKind = "created" | "changed" | "status" | "removed";
-export type ChangeEntity = "booking" | "day" | "lead";
+export type ChangeEntity = "booking" | "day" | "lead" | "activity";
 
 export type ChangeRow = {
   id: string;
@@ -64,6 +65,21 @@ const DAY_FIELDS: Record<string, string> = {
   notes: "Day notes",
 };
 
+const ACTIVITY_FIELDS: Record<string, string> = {
+  title: "Activity",
+  start_time: "Start time",
+  location: "Where",
+  pickup_time: "Pickup time",
+  pickup_location: "Pickup location",
+  description: "Description",
+  instructions: "Special instructions",
+  status: "Status",
+  guide_id: "Guide",
+  driver_id: "Driver",
+  vehicle_id: "Vehicle",
+  supplier_id: "Supplier",
+};
+
 const LEAD_FIELDS: Record<string, string> = {
   name: "Name",
   phone: "Phone",
@@ -96,7 +112,7 @@ export const MONEY_FIELDS: readonly string[] = ["total_cents", "deposit_cents"];
 
 export function fieldLabel(entity: ChangeEntity, field: string | null): string {
   if (!field) return "";
-  const table = entity === "booking" ? BOOKING_FIELDS : entity === "day" ? DAY_FIELDS : LEAD_FIELDS;
+  const table = entity === "booking" ? BOOKING_FIELDS : entity === "day" ? DAY_FIELDS : entity === "activity" ? ACTIVITY_FIELDS : LEAD_FIELDS;
   return table[field] ?? field.replace(/_/g, " ");
 }
 
@@ -117,7 +133,8 @@ export function displayValue(entity: ChangeEntity, field: string | null, value: 
     return value === "booked" ? "Booking created" : value === "closed" ? "Closed" : value === "open" ? "Open" : value;
   }
   if ((field === "service_date" || field === "travel_date" || field === "request_date") && isIsoDate(value)) return formatDate(value);
-  if (field === "pickup_time") return value.slice(0, 5);
+  if (entity === "activity" && field === "status" && isItemStatus(value)) return ITEM_STATUS_LABELS[value];
+  if (field === "pickup_time" || (entity === "activity" && field === "start_time")) return value.slice(0, 5);
   if (field === "assigned_to" && entity === "lead") return "another person";
   return value;
 }
@@ -128,12 +145,14 @@ export function describeChange(c: Pick<ChangeRow, "entity" | "kind" | "field" | 
     return `Booking created${c.new_value && isBookingStatus(c.new_value) ? ` as ${STATUS_LABELS[c.new_value]}` : ""}`;
   }
   if (c.entity === "lead" && c.kind === "created") return "Inquiry recorded";
+  if (c.entity === "activity" && c.kind === "created") return `Activity added${c.day_date ? ` on ${formatDate(c.day_date)}` : ""}: ${c.new_value ?? ""}`.trim();
+  if (c.entity === "activity" && c.kind === "removed") return `Activity removed${c.day_date ? ` from ${formatDate(c.day_date)}` : ""}: ${c.old_value ?? ""}`.trim();
   if (c.entity === "day" && c.kind === "created") return `Day added: ${c.day_date ? formatDate(c.day_date) : ""}`.trim();
   if (c.entity === "day" && c.kind === "removed") return `Day removed: ${c.day_date ? formatDate(c.day_date) : ""}`.trim();
   const label = fieldLabel(c.entity, c.field);
   const from = displayValue(c.entity, c.field, c.old_value);
   const to = displayValue(c.entity, c.field, c.new_value);
-  const prefix = c.entity === "day" && c.day_date ? `${formatDate(c.day_date)}: ` : "";
+  const prefix = (c.entity === "day" || c.entity === "activity") && c.day_date ? `${formatDate(c.day_date)}: ` : "";
   if (c.kind === "status") return `${prefix}${label} changed from ${from} to ${to}`;
   if (c.old_value === null && c.new_value !== null) return `${prefix}${label} set to ${to}`;
   if (c.new_value === null) return `${prefix}${label} cleared (was ${from})`;

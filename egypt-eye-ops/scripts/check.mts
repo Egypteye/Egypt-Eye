@@ -9,6 +9,7 @@ import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupL
 import { AGENDA_DAYS, WEEK_STARTS_ON, birthdaysBetween, groupByDate, monthGrid, parseView, shiftMonth, shiftView, sortItems, startOfWeek, viewRange, weekDates, withinRange, type CalendarItem } from "../src/lib/calendar";
 import { PHOTO_FILTERS, PHOTO_JOB_STATUSES, countByFilter, inFilter, isDriveLink, isPhotoJobStatus, overdueRows, parsePhotoFilter, sortPhotoRows, statusChoices, type PhotoQueueRow } from "../src/lib/photos";
 import { attentionCount, groupTasks, isTaskDepartment, isTaskStatus, type Task } from "../src/lib/tasks";
+import { ITEM_STATUSES, SUPPLIER_KINDS, groupByDay, isItemStatus, isSupplierKind, itemLine, openCount, parseTimeInput, sortItems as sortItineraryItems, suppliersForSlot, timeOrNull, type Supplier } from "../src/lib/itinerary";
 import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { MONEY_FIELDS, RECENT_HOURS, describeChange, displayValue, fieldLabel, formatStamp, recentSince, worthTellingOperations, type RecentChange } from "../src/lib/history";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
@@ -43,6 +44,8 @@ import {
   canReadPhotoJobs,
   canSeePhotos,
   isPhotoEditor,
+  canManageSuppliers,
+  canSeeSuppliers,
 } from "../src/lib/roles";
 import {
   STAGES,
@@ -780,6 +783,39 @@ check("each of those pages also shows its change history", /customerChanges/.tes
 const createdBy = read("src/components/CreatedBy.tsx");
 check("a missing creator reads 'not recorded', never a guess", /not recorded/.test(createdBy) && /formatStamp/.test(createdBy));
 check("no screen or action sends a creator to the database: it is never typed", !/created_by/.test(read("src/app/(app)/bookings/actions.ts")) && !/created_by/.test(read("src/app/(app)/followups/actions.ts")) && !/created_by/.test(read("src/app/(app)/customers/actions.ts")));
+
+
+// --- Phase 6: itinerary and suppliers ------------------------------------------
+const sup = (o: Partial<Supplier>): Supplier => ({ id: "s", name: "Gamal", kind: "guide", phone: null, notes: null, active: true, ...o });
+check("there are six supplier kinds and four activity statuses, and nothing else is accepted", eq(SUPPLIER_KINDS.length, 6) && isSupplierKind("driver") && !isSupplierKind("spy") && !isSupplierKind(null) && eq(ITEM_STATUSES.length, 4) && isItemStatus("ready") && !isItemStatus("finished") && !isItemStatus(""));
+check("a time is HH:MM; seconds are dropped; empty is fine; anything else is refused", eq(parseTimeInput("08:30"), "08:30") && eq(parseTimeInput(""), null) && eq(parseTimeInput(undefined), null) && eq(parseTimeInput("24:00"), undefined) && eq(parseTimeInput("8:30"), undefined) && eq(parseTimeInput("08:60"), undefined) && eq(timeOrNull("08:30:00"), "08:30") && eq(timeOrNull("nonsense"), null) && eq(timeOrNull(null), null));
+const itm = (o: Partial<{ day_id: string; start_time: string | null; sort_order: number; title: string }>) => ({ day_id: "d1", start_time: null, sort_order: 0, title: "x", ...o });
+check("a day's activities read in time order, timed first, untimed after in the order added", eq(sortItineraryItems([itm({ title: "late", start_time: "15:00" }), itm({ title: "none-b", sort_order: 2 }), itm({ title: "early", start_time: "06:00:00" }), itm({ title: "none-a", sort_order: 1 })]).map((i) => i.title).join(), "early,late,none-a,none-b"));
+const grouped = groupByDay([itm({ day_id: "d1", title: "b", start_time: "10:00" }), itm({ day_id: "d2", title: "z" }), itm({ day_id: "d1", title: "a", start_time: "09:00" })]);
+check("activities are grouped under their own day, each day in time order", eq(grouped.get("d1")?.map((i) => i.title).join(), "a,b") && eq(grouped.get("d2")?.length, 1) && eq(grouped.get("d3"), undefined));
+const pool = [sup({ id: "g1", name: "Zed", kind: "guide" }), sup({ id: "g2", name: "Amr", kind: "guide" }), sup({ id: "g3", name: "Old", kind: "guide", active: false }), sup({ id: "d1", name: "Dina", kind: "driver" })];
+check("a slot offers only the right kind, by name, hides archived suppliers except the one already chosen", eq(suppliersForSlot(pool, "guide", null).map((s) => s.name).join(), "Amr,Zed") && eq(suppliersForSlot(pool, "guide", "g3").map((s) => s.name).join(), "Amr,Old,Zed") && eq(suppliersForSlot(pool, "driver", null).length, 1) && eq(suppliersForSlot(pool, null, null).length, 3));
+check("an activity line shows its time first; open activities exclude done and cancelled", eq(itemLine({ start_time: "06:00:00", title: "Pyramids" }), "06:00 · Pyramids") && eq(itemLine({ start_time: null, title: "Pyramids" }), "Pyramids") && eq(openCount([{ status: "planned" }, { status: "ready" }, { status: "done" }, { status: "cancelled" }]), 2));
+check("the history says an activity was added, removed or changed, in words", /Activity added on .*Pyramids/.test(describeChange({ entity: "activity", kind: "created", field: "title", old_value: null, new_value: "Pyramids", day_date: "2026-12-14" })) && /Activity removed from .*Pyramids/.test(describeChange({ entity: "activity", kind: "removed", field: "title", old_value: "Pyramids", new_value: null, day_date: "2026-12-14" })) && /Status changed from Planned to Ready/.test(describeChange({ entity: "activity", kind: "status", field: "status", old_value: "planned", new_value: "ready", day_date: null })) && eq(fieldLabel("activity", "guide_id"), "Guide") && /Guide changed from Gamal to Dina/.test(describeChange({ entity: "activity", kind: "changed", field: "guide_id", old_value: "Gamal", new_value: "Dina", day_date: null })));
+check("Admin, Reservations, Operations and the Inspector see the supplier directory; only Admin and Operations change it", canSeeSuppliers("admin") && canSeeSuppliers("reservations") && canSeeSuppliers("operations") && canSeeSuppliers("inspector") && !canSeeSuppliers("marketing") && !canSeeSuppliers("photo_editor") && canManageSuppliers("admin") && canManageSuppliers("operations") && !canManageSuppliers("reservations") && !canManageSuppliers("inspector") && !canManageSuppliers("marketing") && !canManageSuppliers("photo_editor"));
+const m14 = read("supabase/014_itinerary.sql").replace(/--[^\n]*/g, "");
+check("migration 014 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m14) && !/\bdelete from\b|\btruncate\b/i.test(m14));
+check("migration 014 holds no money: no price, cost, fee or amount on a supplier or an activity", !/cost|price|fee|amount|cents|currency/i.test(m14));
+check("migration 014: nobody can delete a supplier (archive only)", /grant select, insert, update on public\.ee_suppliers to authenticated/.test(m14) && !/ee_suppliers_delete/.test(m14));
+const itemPolicies = m14.slice(m14.indexOf("create policy ee_day_items_select"), m14.indexOf("revoke all on public.ee_day_items"));
+check("migration 014: Marketing and the Photo Editor have no policy on either table, and the Inspector can only read", !/marketing|photo_editor/.test(m14.replace(/ee_day_items_[a-z_]*|photo_editor/g, "")) && !/inspector/.test(itemPolicies.slice(itemPolicies.indexOf("ee_day_items_insert"))) && /inspector/.test(itemPolicies.slice(0, itemPolicies.indexOf("ee_day_items_insert"))));
+check("migration 014: suppliers are written by Admin and Operations only", /ee_suppliers_insert[\s\S]*?with check \(public\.ee_role\(\) in \('admin', 'operations'\)\)/.test(m14) && /ee_suppliers_update[\s\S]*?using \(public\.ee_role\(\) in \('admin', 'operations'\)\)/.test(m14));
+check("migration 014: the booking always comes from the day, a day cannot be swapped, the creator cannot be rewritten", /new\.booking_id := v_booking/.test(m14) && /new\.day_id := old\.day_id/.test(m14) && /new\.created_by := old\.created_by/.test(m14) && /new\.created_by := auth\.uid\(\)/.test(m14));
+check("migration 014: a guide must be a guide, a driver a driver, a vehicle a vehicle, and an archived supplier cannot be newly picked", /listed as a guide/.test(m14) && /listed as a driver/.test(m14) && /listed as a vehicle/.test(m14) && (m14.match(/is archived/g) ?? []).length >= 4);
+check("migration 014: activity changes go into the same add-only history, in three triggers", /entity in \('booking', 'day', 'lead', 'activity'\)/.test(m14) && ["ins", "upd", "del"].every((t) => new RegExp(`create trigger ee_day_items_history_${t}_trg`).test(m14)) && !/create table[^;]*ee_changes_/i.test(m14));
+check("migration 014: its functions pin their search path and nobody can call the triggers directly", (m14.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 3 && /revoke all on function public\.ee_day_items_guard\(\) from public, anon, authenticated/.test(m14) && /revoke all on function public\.ee_day_items_history\(\) from public, anon, authenticated/.test(m14) && /revoke all on function public\.ee_suppliers_guard\(\) from public, anon, authenticated/.test(m14));
+const itemActs = read("src/app/(app)/bookings/itinerary-actions.ts");
+check("each activity action starts with the signed-in check, and none sends a creator or a booking", (itemActs.match(/await requireStaff\(\)/g) ?? []).length === 3 && !/created_by|booking_id/.test(itemActs));
+const supActs = read("src/app/(app)/suppliers/actions.ts");
+check("each supplier action starts with the signed-in check, checks the role, and never deletes", (supActs.match(/const \{ supabase, staff \} = await requireStaff\(\)/g) ?? []).length === 3 && (supActs.match(/if \(!canManageSuppliers\(staff\.role\)\) fail\(/g) ?? []).length === 3 && !/\.delete\(/.test(supActs) && !/created_by/.test(supActs));
+check("the booking page and the Today view both show a day's activities, and the supplier list is in the menu and on Home", /<DayItems/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /<DayItems/.test(read("src/app/(app)/ops/page.tsx")) && /\/suppliers/.test(read("src/app/(app)/layout.tsx")) && /\/suppliers/.test(read("src/app/(app)/home/page.tsx")));
+check("the supplier page opens only for roles that may see the directory", /canSeeSuppliers\(staff\.role\)\) redirect/.test(read("src/app/(app)/suppliers/page.tsx")));
+check("the older free-text guide, driver and pickup fields on a day are still there", /name="guide"/.test(read("src/components/DayForm.tsx")) && /name="driver"/.test(read("src/components/DayForm.tsx")) && /<DayForm/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

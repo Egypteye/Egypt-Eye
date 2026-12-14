@@ -196,3 +196,16 @@ export function isPhotoEditor(role: Role): boolean {
 export function canReadPhotoJobs(role: Role): boolean {
   return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
 }
+
+// Itinerary and suppliers. Activities on a service day are worked by the team that
+// works bookings; the supplier directory is kept by Operations (and Admin) and read
+// by Reservations and the Inspector. Marketing and the Photo Editor have neither.
+// The database enforces the same (row-level security on ee_suppliers / ee_day_items).
+
+export function canSeeSuppliers(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
+}
+
+export function canManageSuppliers(role: Role): boolean {
+  return role === "admin" || role === "operations";
+}

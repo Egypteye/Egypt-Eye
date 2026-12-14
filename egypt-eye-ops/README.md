@@ -237,6 +237,33 @@ Migration `012_photos.sql` (additive), rules test `supabase/tests/012_photos_tes
 
 ---
 
+## Phase 6: itinerary and suppliers
+
+The itinerary lives **inside the booking card**, on top of the service days that were already there (nothing about a day changed).
+
+- **Activities.** Open a booking, open a day, and under **Activities** type a name (and optionally a time) and press *Add*. Open an
+  activity to add where it is, pickup time and place, a description, special instructions, a **status** (*Planned, Ready, Done,
+  Cancelled*) and its **guide, driver, vehicle and another supplier**. Activities read in time order (untimed ones after). The same
+  list is on the **Today** page, so the crew edits it where they are looking at it. Nothing is mandatory except the name.
+- **Suppliers** (menu → *Suppliers*): a small directory of **guides, drivers, vehicles, operators and photographers** with a phone
+  number and notes. A phone number is a tap-to-call link inside the activity. *Booked for* on a supplier lists the bookings they
+  are on. A supplier is **archived, never deleted**: an archived one cannot be picked for new activities, but past itineraries still
+  show them. The same name for the same kind twice is refused.
+- **Who:** Admin, Reservations and Operations add, edit and remove activities. **Admin and Operations** keep the supplier
+  directory; Reservations and the Inspector read it. Marketing and the Photo Editor see neither. The database enforces it.
+- **No money here.** A supplier's cost is Phase 7 and will be kept apart, so nobody who can read an itinerary can read what it cost.
+- **History:** adding, changing (old value, new value, who, when) or removing an activity goes into the booking's history, and
+  Operations is told on Today when Reservations changes one on a booking still to be delivered.
+- **The old free-text fields** on a day (assigned to, driver, guide, pickup) are still there and still work. Nothing was migrated
+  silently: use the directory when you want it, ignore it when you do not.
+- Rules the database keeps whatever the screen does: a guide must be listed as a guide (same for driver and vehicle), the booking
+  always comes from the day, a day cannot be swapped, and who created an activity cannot be rewritten.
+
+Migration `014_itinerary.sql` (additive; two new tables, one widened history check), rules test
+`supabase/tests/014_itinerary_test.sql`, browser test `e2e/phase6.mts`.
+
+---
+
 ## Who created each record
 
 Every **Customer profile, Lead (inquiry) and Booking** shows, near the top of its page, **"Created by <name> · <date and time>"**
@@ -500,11 +527,12 @@ npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-ins
 npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
+npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql`, `012_photos.sql` and `013_creator.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql`, `012_photos.sql`, `013_creator.sql` and `014_itinerary.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.
