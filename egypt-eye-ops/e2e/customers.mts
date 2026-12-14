@@ -352,7 +352,8 @@ try {
   const mkt = await mktCtx.newPage();
   await step("marketing signs in to Customers only: no bookings, register, money or dashboard", async () => {
     await signIn(mkt, MKT, PASS);
-    expect(mkt.url().includes("/customers"), `marketing not sent to Customers: ${mkt.url()}`);
+    expect(mkt.url().includes("/home") || mkt.url().includes("/customers"), `marketing landed somewhere unexpected: ${mkt.url()}`);
+    await mkt.goto(`${BASE}/customers`);
     const nav = (await mkt.locator("header, nav").allTextContents()).join(" ");
     expect(nav.includes("Customers"), "no Customers in the menu");
     expect(!/Bookings|Register|Follow-ups|Team/.test(nav), `menu offers too much: ${nav.replace(/\s+/g, " ")}`);

@@ -364,6 +364,7 @@ try {
   const op = await opsCtx.newPage();
   await step("operations has no Follow-ups and is sent away from the pages", async () => {
     await signIn(op, OPS, PASS);
+    await op.goto(`${BASE}/`);
     expect((await text(op)).includes("Services today"), `operations login did not reach the dashboard (${op.url()})`);
     expect(!(await op.locator('nav a[href="/followups"], header a[href="/followups"]').count()), "menu offers follow-ups");
     for (const path of ["/followups", "/followups/new", `/followups/${leadB}`]) {

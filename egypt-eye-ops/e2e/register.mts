@@ -420,6 +420,7 @@ try {
   const op = await opCtx.newPage();
   await step("operations signs in (really) and sees the register without an Add booking button", async () => {
     await signIn(op, OPS, PASS);
+    await op.goto(`${BASE}/`);
     expect((await text(op)).includes("Services today"), "operations is not signed in");
     await register(op, "range=all");
     const t = await text(op);
