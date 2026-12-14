@@ -6,6 +6,8 @@
 // which refuses the same actions even if someone bypasses the app entirely.
 // scripts/check.mts keeps the two in step.
 
+import type { TaskDepartment } from "./tasks";
+
 export const ROLES = ["admin", "reservations", "operations", "marketing", "inspector", "photo_editor"] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -140,4 +142,35 @@ export function canSeeCustomerMoney(role: Role): boolean {
 /** Write and manage Home content, review missions, record bonus payments. */
 export function canManageHome(role: Role): boolean {
   return role === "admin";
+}
+
+// ---- Tasks and calendars ---------------------------------------------------
+// A task belongs to one department. A person works their own department's tasks;
+// Admin works all of them; the Inspector reads all and changes nothing; the Photo
+// Editor has neither tasks nor a calendar. The database enforces the same rules
+// (row-level security on ee_tasks); these only decide what the screens offer.
+
+/** Open the calendar and the task list. Everyone except the Photo Editor. */
+export function canSeeCalendar(role: Role): boolean {
+  return role !== "photo_editor";
+}
+
+/** Create, complete, reopen and cancel tasks (in their own department; Admin in any). */
+export function canWorkTasks(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "marketing";
+}
+
+/** Customer birthdays on the calendar: the people who greet and market to customers, plus oversight. */
+export function canSeeBirthdays(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "marketing" || role === "inspector";
+}
+
+/** The task departments a role may see: all for Admin and Inspector, else only their own. */
+export function taskDepartmentsFor(role: Role, department: Department | null): TaskDepartment[] {
+  if (role === "admin" || role === "inspector") return ["reservations", "operations", "marketing"];
+  if (role === "photo_editor") return [];
+  // The same rule as the database (ee_my_department): a department set on the staff row wins, else the role's.
+  // A person placed in Sales has no tasks yet, even if their role would otherwise give them some.
+  if (department) return department === "reservations" || department === "operations" || department === "marketing" ? [department] : [];
+  return role === "reservations" || role === "operations" || role === "marketing" ? [role] : [];
 }

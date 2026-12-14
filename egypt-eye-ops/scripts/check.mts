@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, resolveNextDate, todayInCairo } from "../src/lib/dates";
 import { safeReturnTo } from "../src/lib/flash";
 import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupLeads, isFollowupOutcome, leadStage, parseNextAction, type StageBooking } from "../src/lib/leads";
+import { AGENDA_DAYS, WEEK_STARTS_ON, birthdaysBetween, groupByDate, monthGrid, parseView, shiftMonth, shiftView, sortItems, startOfWeek, viewRange, weekDates, withinRange, type CalendarItem } from "../src/lib/calendar";
+import { attentionCount, groupTasks, isTaskDepartment, isTaskStatus, type Task } from "../src/lib/tasks";
 import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { MONEY_FIELDS, RECENT_HOURS, describeChange, displayValue, fieldLabel, formatStamp, recentSince, worthTellingOperations, type RecentChange } from "../src/lib/history";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
@@ -32,6 +34,10 @@ import {
   canMergeCustomers,
   canSeeBookings,
   canSeeCustomerMoney,
+  canSeeBirthdays,
+  canSeeCalendar,
+  canWorkTasks,
+  taskDepartmentsFor,
 } from "../src/lib/roles";
 import {
   STAGES,
@@ -669,6 +675,53 @@ check("migration 010: price and deposit rows are marked sensitive", /k in \('tot
 check("migration 010: the recent-changes view obeys the caller's own permissions", /ee_recent_changes\s+with \(security_invoker = true\)/.test(m10));
 check("the booking page and the lead page show their history", /bookingChanges/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /leadChanges/.test(read("src/app/(app)/followups/[id]/page.tsx")));
 check("the Operations page shows recent changes", /recentBookingChanges/.test(read("src/app/(app)/ops/page.tsx")));
+
+// --- Phase 4: tasks and calendars -------------------------------------------
+const cal = (o: Partial<CalendarItem>): CalendarItem => ({ id: "i", date: "2026-12-14", time: null, kind: "task", title: "T", detail: null, href: null, done: false, ...o });
+const tk = (o: Partial<Task>): Task => ({
+  id: "t", department: "reservations", title: "T", notes: null, due_on: null, due_time: null, assigned_to: null, status: "todo",
+  lead_id: null, booking_id: null, client_id: null, created_by: null, created_at: "2026-12-01T10:00:00Z", completed_by: null, completed_at: null, ...o,
+});
+check("the week starts on the one configured day (Monday) and always has 7 days", eq(WEEK_STARTS_ON, 1) && eq(startOfWeek("2026-12-14"), "2026-12-14") && eq(startOfWeek("2026-12-20"), "2026-12-14") && eq(weekDates("2026-12-16").length, 7) && eq(weekDates("2026-12-16")[6], "2026-12-20"));
+check("the week can start on Sunday or Saturday instead", eq(startOfWeek("2026-12-16", 0), "2026-12-13") && eq(startOfWeek("2026-12-16", 6), "2026-12-12"));
+const gridDec = monthGrid("2026-12-14");
+check("a month grid is whole weeks that cover the month, padded with the neighbouring months", gridDec.weeks.every((w) => w.length === 7) && eq(gridDec.weeks[0][0], "2026-11-30") && eq(gridDec.weeks[gridDec.weeks.length - 1][6], "2027-01-03") && eq(gridDec.weeks.length, 5));
+check("a month that fills exactly four weeks has four rows, one that spills has six", eq(monthGrid("2027-02-10").weeks.length, 4) && eq(monthGrid("2026-08-10").weeks.length, 6));
+check("stepping a month clamps the day (31 Jan + 1 month = 28 Feb) and crosses the year", eq(shiftMonth("2026-01-31", 1), "2026-02-28") && eq(shiftMonth("2028-01-31", 1), "2028-02-29") && eq(shiftMonth("2026-12-14", 1), "2027-01-14") && eq(shiftMonth("2026-01-14", -1), "2025-12-14"));
+check("each view asks for exactly the dates it shows", eq(viewRange("week", "2026-12-16").from, "2026-12-14") && eq(viewRange("week", "2026-12-16").to, "2026-12-20") && eq(viewRange("agenda", "2026-12-14").to, addDays("2026-12-14", AGENDA_DAYS - 1)) && eq(viewRange("month", "2026-12-14").from, "2026-11-30"));
+check("previous and next move by a month, a week or an agenda page", eq(shiftView("month", "2026-12-14", 1), "2027-01-01") && eq(shiftView("week", "2026-12-14", -1), "2026-12-07") && eq(shiftView("agenda", "2026-12-14", 1), addDays("2026-12-14", AGENDA_DAYS)));
+check("an unknown view falls back to the month", eq(parseView("week"), "week") && eq(parseView("nonsense"), "month") && eq(parseView(undefined), "month"));
+const bd = (birth: string | null) => [{ id: "c1", name: "Amira", birth_date: birth }];
+check("a birthday appears once a year on its own day, with the age", eq(birthdaysBetween(bd("1990-12-20"), "2026-12-14", "2026-12-20").length, 1) && eq(birthdaysBetween(bd("1990-12-20"), "2026-12-14", "2026-12-20")[0].detail, "Turns 36") && eq(birthdaysBetween(bd("1990-12-20"), "2026-12-14", "2026-12-19").length, 0));
+check("a range that spans New Year finds a January birthday in the next year", eq(birthdaysBetween(bd("1990-01-02"), "2026-12-28", "2027-01-03")[0]?.date, "2027-01-02") && eq(birthdaysBetween(bd("1990-01-02"), "2026-12-28", "2027-01-03")[0]?.detail, "Turns 37"));
+check("a 29 February birthday shows on 28 February in a year without a 29th, and on the 29th in a leap year", eq(birthdaysBetween(bd("1992-02-29"), "2027-02-01", "2027-03-01")[0]?.date, "2027-02-28") && eq(birthdaysBetween(bd("1992-02-29"), "2028-02-01", "2028-03-01")[0]?.date, "2028-02-29"));
+check("a 29 February birthday is never shown twice", eq(birthdaysBetween(bd("1992-02-29"), "2027-02-01", "2027-03-01").length, 1) && eq(birthdaysBetween(bd("1992-02-29"), "2028-02-01", "2028-03-01").length, 1));
+check("no birth date, a malformed one or a backwards range gives no birthday", eq(birthdaysBetween(bd(null), "2026-01-01", "2026-12-31").length, 0) && eq(birthdaysBetween(bd("junk"), "2026-01-01", "2026-12-31").length, 0) && eq(birthdaysBetween(bd("1990-12-20"), "2026-12-31", "2026-12-01").length, 0));
+check("an implausible birth year shows the birthday but not an age", eq(birthdaysBetween(bd("1900-12-20"), "2026-12-14", "2026-12-20")[0]?.detail, null) && eq(birthdaysBetween(bd("2026-12-20"), "2026-12-14", "2026-12-20")[0]?.detail, null));
+check("a birthday links to the customer's profile", eq(birthdaysBetween(bd("1990-12-20"), "2026-12-14", "2026-12-20")[0]?.href, "/customers/c1"));
+check("within a day, timed items come first by time, then all-day ones by kind", eq(sortItems([cal({ id: "a", kind: "birthday" }), cal({ id: "b", time: "14:00" }), cal({ id: "c", time: "09:00" }), cal({ id: "d", kind: "service" })]).map((i) => i.id).join(), "c,b,d,a"));
+check("items are grouped by their date and a bad date is dropped from a range", eq(groupByDate([cal({ id: "a", date: "2026-12-14" }), cal({ id: "b", date: "2026-12-15" }), cal({ id: "c", date: "2026-12-14" })]).get("2026-12-14")?.length, 2) && eq(withinRange([cal({ date: "2026-12-14" }), cal({ date: "2026-12-30" }), cal({ date: "junk" })], "2026-12-01", "2026-12-20").length, 1));
+const gt = groupTasks([
+  tk({ id: "over", due_on: "2026-12-10" }), tk({ id: "today2", due_on: "2026-12-14", due_time: "15:00:00" }), tk({ id: "today1", due_on: "2026-12-14", due_time: "09:00:00" }), tk({ id: "today0", due_on: "2026-12-14" }),
+  tk({ id: "later", due_on: "2026-12-20" }), tk({ id: "none" }), tk({ id: "doneold", due_on: "2026-12-01", status: "done", completed_at: "2026-12-02T10:00:00Z" }), tk({ id: "cancelled", due_on: "2026-12-01", status: "cancelled" }),
+], "2026-12-14");
+check("tasks are split into overdue, today, coming up, undated and finished", eq(gt.overdue.map((t) => t.id).join(), "over") && eq(gt.upcoming.map((t) => t.id).join(), "later") && eq(gt.undated.map((t) => t.id).join(), "none") && eq(gt.finished.length, 2));
+check("today's tasks are in time order, with the untimed one last", eq(gt.today.map((t) => t.id).join(), "today1,today2,today0"));
+check("a finished or cancelled task is never counted as overdue", !gt.overdue.some((t) => t.status !== "todo") && eq(attentionCount([tk({ due_on: "2026-12-01", status: "done" }), tk({ due_on: "2026-12-01", status: "cancelled" })], "2026-12-14"), 0) && eq(attentionCount([tk({ due_on: "2026-12-01" }), tk({ due_on: "2026-12-14" }), tk({})], "2026-12-14"), 2));
+check("only the three departments and three statuses are valid", isTaskDepartment("marketing") && !isTaskDepartment("sales") && !isTaskDepartment("admin") && isTaskStatus("done") && !isTaskStatus("deleted"));
+check("Admin and Inspector see every department's tasks, others only their own, the Photo Editor none", eq(taskDepartmentsFor("admin", null).length, 3) && eq(taskDepartmentsFor("inspector", null).length, 3) && eq(taskDepartmentsFor("operations", "operations").join(), "operations") && eq(taskDepartmentsFor("reservations", null).join(), "reservations") && eq(taskDepartmentsFor("photo_editor", null).length, 0));
+check("a person with no department and no matching role sees no tasks, and Sales has none yet", eq(taskDepartmentsFor("marketing", "sales").length, 0));
+check("the calendar and tasks are closed to the Photo Editor; the Inspector can look but not change", !canSeeCalendar("photo_editor") && canSeeCalendar("inspector") && !canWorkTasks("inspector") && !canWorkTasks("photo_editor") && canWorkTasks("admin") && canWorkTasks("marketing"));
+check("birthdays are shown to Admin, Reservations, Marketing and the Inspector, not to Operations or the Editor", canSeeBirthdays("admin") && canSeeBirthdays("reservations") && canSeeBirthdays("marketing") && canSeeBirthdays("inspector") && !canSeeBirthdays("operations") && !canSeeBirthdays("photo_editor"));
+const m11 = read("supabase/011_tasks.sql").replace(/--[^\n]*/g, "");
+check("migration 011 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m11) && !/\bdelete from\b|\btruncate\b/i.test(m11));
+check("migration 011: nobody can delete a task, only cancel it", !/grant[^;]*delete[^;]*ee_tasks/i.test(m11) && !/for delete/i.test(m11) && /grant select, insert, update on public\.ee_tasks to authenticated/.test(m11));
+check("migration 011: the guard stamps who completed a task and when, whatever the caller sends", /completed_by/.test(m11) && /new\.status = 'done'/.test(m11) && /create trigger ee_tasks_guard_trg/.test(m11));
+check("migration 011: the Photo Editor and the Inspector cannot change tasks", /ee_role\(\) = 'admin'\s+or/.test(m11) && !/photo_editor/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))) && !/inspector/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))));
+check("migration 011: its functions pin their search path", (m11.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 3);
+check("the task actions refuse roles that cannot work tasks, and never delete", /canWorkTasks/.test(read("src/app/(app)/tasks/actions.ts")) && !/\.delete\(/.test(read("src/app/(app)/tasks/actions.ts")) && /requireStaff/.test(read("src/app/(app)/tasks/actions.ts")));
+check("the calendar and tasks are in the menu and on Home, Today and Follow-ups", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && ["home", "ops", "followups"].every((p) => /TasksDueCard/.test(read(`src/app/(app)/${p}/page.tsx`))));
+check("the calendar reads its items from the records they live on, not from a copy", /ee_booking_days/.test(read("src/lib/task-queries.ts")) && /next_followup_on/.test(read("src/lib/task-queries.ts")) && /ee_events/.test(read("src/lib/task-queries.ts")) && !/create table[^;]*calendar/i.test(m11));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

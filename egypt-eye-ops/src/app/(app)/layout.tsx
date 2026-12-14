@@ -4,7 +4,7 @@ import { badgeText } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
-import { ROLE_LABELS, canEditBookings, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups } from "@/lib/roles";
+import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups } from "@/lib/roles";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/register", label: "Register" },
     );
   if (canSeeCustomers(staff.role)) items.push({ href: "/customers", label: "Customers" });
+  if (canSeeCalendar(staff.role)) items.push({ href: "/calendar", label: "Calendar" }, { href: "/tasks", label: "Tasks" });
   if (canManageTeam(staff.role)) items.push({ href: "/team", label: "Team" });
 
   return (

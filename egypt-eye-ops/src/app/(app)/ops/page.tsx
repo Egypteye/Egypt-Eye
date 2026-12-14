@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RecentChangeList } from "@/components/ChangeList";
+import { TasksDueCard } from "@/components/TasksDueCard";
 import { DayForm } from "@/components/DayForm";
 import { Card, Empty, Flash, PageHeader, StatusBadge, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
@@ -9,7 +10,8 @@ import { addDays, formatDate, formatTime, isIsoDate, todayInCairo } from "@/lib/
 import { RECENT_HOURS, worthTellingOperations } from "@/lib/history";
 import { formatUsd } from "@/lib/money";
 import { getOpsDay, nameSuggestions, recentBookingChanges } from "@/lib/queries";
-import { canEditDays, canEditOps, canSeeBookings } from "@/lib/roles";
+import { canEditDays, canEditOps, canSeeBookings, taskDepartmentsFor } from "@/lib/roles";
+import { tasksDueSafe } from "@/lib/task-queries";
 import { setStatusAction } from "../bookings/actions";
 
 export const metadata: Metadata = { title: "Today" };
@@ -24,7 +26,7 @@ export default async function OpsPage({
   const { date: rawDate, ok, error } = await searchParams;
   const today = todayInCairo();
   const date = isIsoDate(rawDate) ? rawDate : today;
-  const [rows, names, recent] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase)]);
+  const [rows, names, recent, dueTasks] = await Promise.all([getOpsDay(supabase, date), nameSuggestions(supabase), recentBookingChanges(supabase), tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today)]);
   // Only what someone else changed on a booking still to be delivered.
   const changes = recent.filter((c) => worthTellingOperations(c, today, staff.name));
   const guests = rows.reduce((n, r) => n + r.booking.guests, 0);
@@ -56,6 +58,7 @@ export default async function OpsPage({
         </form>
       </PageHeader>
       <Flash error={error} ok={ok} />
+      <TasksDueCard tasks={dueTasks} today={today} showDepartment={taskDepartmentsFor(staff.role, staff.department).length > 1} />
       <p className="mb-4 text-xs text-ink-soft">Shows confirmed bookings only. A booking with no deposit yet stays out of this list until it is marked Confirmed.</p>
 
       {changes.length > 0 ? (

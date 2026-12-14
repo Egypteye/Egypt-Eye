@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { TasksDueCard } from "@/components/TasksDueCard";
 import { Flash, buttonClass, buttonQuietClass, inputClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, todayInCairo } from "@/lib/dates";
@@ -34,7 +35,8 @@ import {
   type ObjectiveView,
   type Person,
 } from "@/lib/home-queries";
-import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups } from "@/lib/roles";
+import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups, taskDepartmentsFor } from "@/lib/roles";
+import { tasksDueSafe } from "@/lib/task-queries";
 import { AvatarUploader } from "./AvatarUploader";
 import {
   addAnnouncementAction,
@@ -196,6 +198,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return p ? (p.name ?? p.email) : null;
   };
 
+  const dueTasks = await tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today);
   const greeting = greetingForHour(cairoHour());
   const quote = quoteForDate(today);
   const dept = departmentLabel(staff.role);
@@ -215,6 +218,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <div className="-mx-1">
       <Flash error={error} ok={ok} />
+      <TasksDueCard tasks={dueTasks} today={today} showDepartment={taskDepartmentsFor(staff.role, staff.department).length > 1} />
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* A. Welcome */}

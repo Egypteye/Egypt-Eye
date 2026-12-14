@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { TasksDueCard } from "@/components/TasksDueCard";
 import { DueBadge, Empty, Flash, LeadStatusBadge, LinkButton, PageHeader, buttonClass, buttonQuietClass, inputClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, todayInCairo } from "@/lib/dates";
 import { LEAD_WHEN_LABELS, LEAD_WHEN_OPTIONS, filterByWhen, groupLeads, isLeadWhen, type LeadWhen } from "@/lib/leads";
 import { ITINERARY_LABELS, LEAD_PLATFORMS, LEAD_STATUS_LABELS, LEAD_STATUSES } from "@/lib/options";
 import { listLeadOwners, listLeads } from "@/lib/queries";
-import { canManageFollowups, canSeeFollowups } from "@/lib/roles";
+import { canManageFollowups, canSeeFollowups, taskDepartmentsFor } from "@/lib/roles";
+import { tasksDueSafe } from "@/lib/task-queries";
 import type { Lead } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Follow-ups" };
@@ -24,6 +26,7 @@ export default async function FollowupsPage({ searchParams }: { searchParams: Pr
   const when: LeadWhen = isLeadWhen(whenRaw) ? whenRaw : "all";
   const today = todayInCairo();
 
+  const dueTasks = await tasksDueSafe(supabase, taskDepartmentsFor(staff.role, staff.department), today);
   const owners = await listLeadOwners(supabase);
   // A Reservations employee starts on their own leads. This is a view, not a lock: everyone in Reservations can
   // still open any lead (to cover for a colleague and to spot a customer who has already asked).
@@ -42,6 +45,7 @@ export default async function FollowupsPage({ searchParams }: { searchParams: Pr
         {canEdit ? <LinkButton href="/followups/new">New inquiry</LinkButton> : null}
       </PageHeader>
       <Flash error={error} ok={ok} />
+      <TasksDueCard tasks={dueTasks} today={today} showDepartment={taskDepartmentsFor(staff.role, staff.department).length > 1} />
 
       {groups ? (
         <ul className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">

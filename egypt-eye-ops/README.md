@@ -179,6 +179,35 @@ ahead, Cancelled. The lead's own status is still Open / Booking created / Closed
 Database changes (all additive; nothing dropped or rewritten): `007_departments_roles.sql`, `008_unified_intake.sql`,
 `009_lead_owners.sql`, each with a rules test in `supabase/tests/`. A full copy of the data was taken first.
 
+## Phase 3: history and status dates
+
+Every booking now shows **when it was Created, Quoted, Confirmed, Completed and Cancelled**, stamped by the database (a
+typed value is discarded). Bookings made before this existed show "not recorded"; the past is not invented.
+
+Under each booking there is a **History** card, and under each follow-up record a **Changes to this record** card: what
+changed (status, deposit, dates, notes, owner, a service day added or removed), the old and new value, who and when.
+Prices and deposits are shown in dollars. Nobody can edit or delete the history. **Operations** sees the history and a
+"Recent changes, last 48 hours" panel on Today, but never the price and deposit rows. Marketing and the Photo Editor see
+none of it. Migration `010_history.sql` (additive), rules test `supabase/tests/010_history_test.sql`.
+
+## Phase 4: tasks and calendar
+
+**Tasks** (menu → *Tasks*) are for work that has no record to live on ("prepare content for Tuesday's shoot"). A task has a
+title, an optional date and time, an optional person from the same department, and notes. People see and work **their own
+department's** tasks; Admin sees and works all of them (and can filter by department); the Inspector reads all and changes
+nothing; the Photo Editor has no tasks. Tasks are completed, reopened or **cancelled, never deleted**; the database
+stamps who completed a task and when. Tasks due today or overdue show as a small card on Home, Today and Follow-ups.
+Follow-ups, service days and photo jobs are not tasks; they stay on their own records.
+
+**Calendar** (menu → *Calendar*): month, week and list views of what already exists, **nothing copied into a calendar
+table**: follow-up dates of open leads, confirmed service days, tasks, company events (from Home) and customer
+birthdays. Each item links to its record. What you see follows your role: Reservations and the Inspector see
+everything, Operations sees services, tasks and events (no customer follow-ups or birthdays), Marketing sees birthdays,
+tasks and events (no bookings), the Photo Editor has no calendar. A 29 February birthday shows on 28 February in years
+without one. The week starts on **Monday** (one setting, `WEEK_STARTS_ON` in `src/lib/calendar.ts`, until you confirm it).
+
+Migration `011_tasks.sql` (additive), rules test `supabase/tests/011_tasks_test.sql`.
+
 ---
 
 ## The register
@@ -403,7 +432,7 @@ project; they can sign in here but see nothing and are shown a "no access" page.
 ## Ideas for later (not built — decide together after you have used it)
 
 Animal costs and a supplier report (once prices are known); a separate Photographer field if "Assigned to" is not enough; camel/horse counts on the Today view; importing the team's monthly sheets into Customers (needs a one-off review of the repeats first); a manual "inactive" flag or a not-contacted-for-90-days rule;  an itinerary or document attached to a booking; a printable day sheet; a driver/guide list instead of
-free typing; a payments log; a simple weekly calendar; WhatsApp message templates.
+free typing; a payments log; WhatsApp message templates.
 
 ---
 
@@ -420,11 +449,13 @@ npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ an
 npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
 npx tsx e2e/customers.mts            # customer database browser test, needs e2e-admin@, e2e-res@, e2e-ops@ and e2e-mkt@ (a Marketing login)
 npx tsx e2e/home.mts                 # Home page browser test, same four test logins
+npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-insp@, e2e-mkt@ and e2e-photo@
+npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql` and `009_lead_owners.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql` and `011_tasks.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.
