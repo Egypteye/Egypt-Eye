@@ -22,8 +22,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }).catch(() => ({ followups: 0, today: 0, deposits: 0 }));
 
   // Marketing works with customers only: no bookings, prices or daily operations.
-  const items: NavItem[] = [{ href: "/home", label: "Home" }];
-  if (canSeeBookings(staff.role)) items.push({ href: "/", label: "Dashboard" });
+  // My Desk is the work centre; the old booking overview stays at "/" and is linked from its Quick actions.
+  const items: NavItem[] = [{ href: "/home", label: "Home" }, { href: "/desk", label: "My Desk" }];
   if (canSeeFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups", badge: badgeText(counts.followups), badgeLabel: `${counts.followups} overdue or due today` });
   if (canSeeBookings(staff.role)) items.push(
       { href: "/ops", label: "Today", badge: badgeText(counts.today), badgeLabel: `${counts.today} confirmed services this week need a time or a person` },
