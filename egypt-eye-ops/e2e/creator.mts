@@ -101,8 +101,8 @@ try {
 
   console.log("Reservations: sees their own work");
   await signIn(page, RES);
-  await step("the booking, the customer and the lead each say they were created by E2E Res, with a date and time", async () => {
-    for (const path of [`/bookings/${ref}`, `/customers/${clientId}`, `/followups/${leadId}`]) {
+  await step("the booking and the lead each say they were created by E2E Res, with a date and time (the Customers area is Admin only)", async () => {
+    for (const path of [`/bookings/${ref}`, `/followups/${leadId}`]) {
       await page.goto(`${BASE}${path}`);
       const t = await createdBy(page);
       expect(/^Created by E2E Res · \d{1,2} \w{3} \d{4}/.test(t) && /\d{2}:\d{2}$/.test(t), `${path}: "${t}"`);
@@ -144,8 +144,10 @@ try {
 
   console.log("Inspector, Operations, Marketing: see the creator; the Photo Editor sees no records");
   await signIn(page, INSP);
-  await step("the Inspector sees the creator and the history on every record", async () => {
-    for (const path of [`/bookings/${ref}`, `/customers/${clientId}`, `/followups/${leadId}`]) {
+  await step("the Inspector sees the creator and the history on the booking and the lead, and cannot open the Admin-only customer page", async () => {
+    await page.goto(`${BASE}/customers/${clientId}`);
+    expect((await page.locator('[data-testid="created-by"]').count()) === 0 && !page.url().includes(`/customers/${clientId}`), "the customer page opened for the Inspector");
+    for (const path of [`/bookings/${ref}`, `/followups/${leadId}`]) {
       await page.goto(`${BASE}${path}`);
       expect((await createdBy(page)).startsWith("Created by E2E Res"), `${path} for the Inspector`);
     }
@@ -160,9 +162,9 @@ try {
   });
   await signOut(page);
   await signIn(page, MKT);
-  await step("Marketing sees who created the customer", async () => {
+  await step("Marketing cannot open the Admin-only customer page", async () => {
     await page.goto(`${BASE}/customers/${clientId}`);
-    expect((await createdBy(page)).startsWith("Created by E2E Res"), "Marketing");
+    expect((await page.locator('[data-testid="created-by"]').count()) === 0 && !page.url().includes(`/customers/${clientId}`), "the customer page opened for Marketing");
   });
   await signOut(page);
   await signIn(page, PHOTO);

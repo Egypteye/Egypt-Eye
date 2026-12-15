@@ -464,9 +464,9 @@ await step("quick links follow the role: Marketing gets no bookings links, Admin
     return (await p.locator("#links a").allTextContents()).join("|");
   };
   const mkt = await links(MKT), ops = await links(OPS), admin = await links(ADMIN);
-  expect(mkt.includes("Customers") && !/Register|Today|Dashboard|Follow-ups|Team/.test(mkt), `marketing links: ${mkt}`);
-  expect(ops.includes("Today") && !ops.includes("Team"), `operations links: ${ops}`);
-  expect(admin.includes("Team") && admin.includes("Register"), `admin links: ${admin}`);
+  expect(!/Customers|Leads|Dashboard|Follow-ups|Team/.test(mkt) && mkt.includes("Calendar") && mkt.includes("Completed Services"), `marketing links: ${mkt}`);
+  expect(ops.includes("Leads") && ops.includes("Calendar") && !ops.includes("Team") && !ops.includes("Customers"), `operations links: ${ops}`);
+  expect(admin.includes("Team") && admin.includes("Customers") && admin.includes("Completed Services"), `admin links: ${admin}`);
 });
 
 await step("the booking dashboard at / is untouched", async () => {
@@ -475,7 +475,7 @@ await step("the booking dashboard at / is untouched", async () => {
   expect(new URL(a.url()).pathname === "/", `went to ${a.url()}`);
   const m = await as(MKT);
   await m.goto(`${BASE}/`);
-  expect(new URL(m.url()).pathname === "/customers", `marketing went to ${m.url()}`);
+  expect(new URL(m.url()).pathname === "/home", `marketing went to ${m.url()}`);
 });
 
 await step("on a 375px phone the page stacks in one column with no sideways scroll", async () => {
