@@ -31,11 +31,11 @@ Not researched in depth: Pipedrive, Odoo Activities, notification practices. I m
 
 | Phase | Scope | Migration |
 |---|---|---|
-| **D1** | My Desk page `/desk`: **System-Generated Work** from existing records (per department), priority, aging, owner, source link, due buckets; Quick Actions by role; Recent Activity from `ee_changes`; "my workload" summary. Old dashboard kept at `/` (not deleted), linked as "Business overview". | none |
-| D2 | Admin-assigned tasks with Daily / Weekly / Monthly (and one-off): `ee_assignments` (schedule) + `ee_assignment_done` (one row per person per occurrence, unique, history kept). Checklist on My Desk; Admin assign page and completion/overdue view. Existing department tasks (`ee_tasks`) stay and show on My Desk when assigned to the person | 016 |
-| D3 | Attendance: explicit check-in/out (a login is **not** attendance), today / week / month, expected 7 h × 6 days = 42 h, remaining and extra (display only), corrections kept with history, Inspector read | 017 |
-| D4 | Messaging: direct messages optionally linked to a booking, lead or customer, mentions, unread indicator, message history, link back to the record; staff name directory | 018 |
-| D5 | Waiting on Others: derived where the data exists (awaiting deposit, photos with the editor) plus a small explicit "waiting on" mark on a record (a person, management, or external, with a note) | 019 |
+| **D1 (done)** | My Desk page `/desk`: **System-Generated Work** from existing records (per department), priority, aging, owner, source link, due buckets; Quick Actions by role; Recent Activity from `ee_changes`; "my workload" summary. Old dashboard kept at `/` (not deleted), linked as "Business overview". | none |
+| D2 (done) | Admin-assigned tasks with Daily / Weekly / Monthly (and one-off): `ee_assignments` (schedule) + `ee_assignment_done` (one row per person per occurrence, unique, history kept). Checklist on My Desk; Admin assign page and completion/overdue view. Existing department tasks (`ee_tasks`) stay and show on My Desk when assigned to the person | 016 |
+| D3 | Attendance: explicit check-in/out (a login is **not** attendance), today / week / month, expected 7 h × 6 days = 42 h, remaining and extra (display only), corrections kept with history, Inspector read | 019 (was 017; 017 and 018 are now the Admin-only Customers and service-completion migrations) |
+| D4 | Messaging: direct messages optionally linked to a booking, lead or customer, mentions, unread indicator, message history, link back to the record; staff name directory | 020 |
+| D5 | Waiting on Others: derived where the data exists (awaiting deposit, photos with the editor) plus a small explicit "waiting on" mark on a record (a person, management, or external, with a note) | 021 |
 | D6 | Team Workload for Admin: open work vs capacity per person and per department, aging, delayed handovers. No leaderboard, no ranking | none |
 
 ## 4. Where I deliberately differ from, or narrow, the brief
@@ -64,3 +64,11 @@ Not researched in depth: Pipedrive, Odoo Activities, notification practices. I m
 2. Should department members still create their own department tasks (as today), or only Admin?
 3. Should Admin be able to read all messages (oversight), or only participants (my default)?
 4. Home proposal: this brief moves work off Home. Do you approve moving Daily objectives and the Tasks-due card off Home once My Desk exists? (Home itself is unchanged until you say.)
+
+
+## Status after the navigation work
+
+- D1 and D2 are built and verified (preview only).
+- Follow-ups now live inside My Desk (section `#followups`, Reservations/Admin), so the separate Follow-ups tab was removed. See `docs/navigation-architecture.md`.
+- Migration numbers 017 (Admin-only Customers) and 018 (per-day service completion) were taken by the navigation work. D3 attendance becomes 019, D4 messaging 020, D5 waiting-on-others 021.
+- The test-data reset used between browser suites also needs the Home tables (see the reset list in the README testing notes).

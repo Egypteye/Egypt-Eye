@@ -17,6 +17,41 @@ reporting. Those can be added later, one at a time.
 
 ---
 
+## The main menu (current)
+
+Home, **My Desk**, **Team**, **Customers**, **Completed Services**, **Leads**, **Calendar** (then Photos, Suppliers, Tasks).
+The same labels and order everywhere. Older addresses still work and lead to the new place (`/bookings` to Leads,
+`/register` to Completed Services, `/followups` to My Desk).
+
+| Tab | Who | What it is |
+|---|---|---|
+| My Desk | everyone, content depends on role | your own work: system-generated work, assigned tasks, and for Reservations the **Follow-ups** section (overdue, today, upcoming, unplanned) |
+| Team | **Admin only** | people, roles, job titles |
+| Customers | **Admin only** | the customer database, merge, export |
+| Completed Services | everyone (Marketing and Photo Editor see a restricted view: first name, reference, date, service, photos) | work that has actually been done, one row per completed service day |
+| Leads | Admin, Reservations, Operations, Inspector (read only) | **In Progress** (inquiries and bookings before the deposit) and **Confirmed & Upcoming** (confirmed, waiting for the day) |
+| Calendar | everyone except the Photo Editor | Month / Week / Day / List of every confirmed service, plus follow-ups, tasks, events, birthdays |
+
+- **Team and Customers are Admin only in the database**, not just hidden: the customer tables, the customers view, notes
+  and merge refuse everyone else (migration 017). Reservations, Operations and the Inspector see only the customer on a
+  lead or booking they can already read; Marketing and the Photo Editor see none. Marketing can still see birthdays through
+  a narrow function that returns only name and date.
+- **Nothing is copied.** Leads, Calendar and Completed Services are views over the same bookings, service days and leads.
+  Confirming, rescheduling or cancelling a booking changes what all three show. A quoted or cancelled booking is never a
+  calendar service.
+- **Completion is recorded per service day** (migration 018). *Mark this day completed* (Admin, Reservations, Operations)
+  stamps the day; when the last open day of a confirmed booking is stamped the booking becomes Completed by itself. A day
+  in the future cannot be completed, and a booking cannot be marked Completed while it still has a future day, even by
+  Admin. Admin can reopen a day with a reason; it is kept in the history. Older bookings already marked Completed appear
+  in Completed Services as "closed with the whole booking".
+- **Zero deposit:** a Confirmed booking with no deposit recorded is flagged "No deposit recorded" in Leads. It is not
+  refused: the rule for that case is still to be decided by the owner.
+- **Google Calendar** is not built. The design (read-only import, preview, matching, no two-way sync) is in
+  `docs/google-calendar-integration.md`; it needs a Google Cloud OAuth client from the owner.
+- Architecture notes and research: `docs/navigation-architecture.md`.
+
+---
+
 ## The Home page
 
 Everyone lands here after signing in (`/home`). The booking dashboard is still at `/` under **Dashboard**. It is a grid of
@@ -310,9 +345,13 @@ Migration `013_creator.sql` (additive: one column per table and one guard trigge
 
 ---
 
-## The register
+## The register (replaced)
 
-Open **Register** in the menu (everyone can see it). It is the handwritten Photoshoot Checklist, built from the bookings
+> The Register tab was replaced by **Completed Services** (work done), **Leads** (work in progress and confirmed) and the
+> **Calendar** (what is scheduled). This section describes the old list for reference; the animal counts, source and
+> photo-delivery fields it described still live on the booking page and still show on Completed Services.
+
+The old Register was in the menu for everyone. It is the handwritten Photoshoot Checklist, built from the bookings
 themselves: **it is not a second list.** A booking appears here the moment it is created and changes here the moment it is
 edited, because the register is just a live view of the bookings. Nobody types anything twice.
 
@@ -358,9 +397,9 @@ own tables are never touched) and can be hosted on a free Vercel project.
 | | Admin | Reservations | Operations | Marketing | Inspector | Photo Editor |
 |---|---|---|---|---|---|---|
 | See bookings, Today, dashboard | yes | yes | yes | **no** | yes | no |
-| Add customers, correct details, archive, merge | yes | yes | no | no | no | no |
-| Fill in empty customer details, add customer notes | yes | yes | **yes** | **yes** | no | no |
-| See a customer's trips (no prices) | yes | yes | yes | yes | yes | no |
+| Add customers, correct details, archive, merge (Customers tab) | **yes (Admin only)** | no | no | no | no | no |
+| Fill in empty customer details, add customer notes | **yes (Admin only)** | no | no | no | no | no |
+| See a customer through their own lead or booking | yes | yes | yes | no | yes | no |
 | See prices on a customer profile | yes | yes | no | no | yes | no |
 | Export customers to Excel / CSV | **yes** | no | no | no | no | no |
 | Create bookings, change prices and deposit | yes | yes | no | no | no | no |
@@ -374,6 +413,10 @@ own tables are never touched) and can be hosted on a free Vercel project.
 | Mark photos Delivered / Pending, set camels, horses, running horses | yes | yes | **yes** | no | no | no |
 | Change a booking's source | yes | yes | no | no | no | no |
 | Manage the team (including job titles) | **yes** | no | no | no | no | no |
+| Leads tab | yes | yes | yes | no | read only | no |
+| Completed Services | yes | yes | yes | restricted | yes | restricted |
+| Record a service day as completed | yes | yes | yes | no | no | no |
+| Reopen a completed day (with a reason) | **yes** | no | no | no | no | no |
 | Home page: see their own objectives, announcements and missions, tick objectives, take and hand in missions, set their own photo | yes | yes | yes | yes | yes | yes |
 | Home page: write the vision, create objectives, announcements, missions and events, review missions, confirm bonuses | **yes** | no | no | no | no | no |
 
@@ -471,13 +514,16 @@ project; they can sign in here but see nothing and are shown a "no access" page.
   switched-off staff see nothing; the register has no money and cannot be written to; booking changes show up in it;
   photo status and animal counts only accept valid values; Operations can change delivery and animals but not the source
   (including a forged update that mixes both).
-- **The register in a real browser, against the real database:** 48 steps (`e2e/register.mts`) — bookings made the normal
-  way appear by themselves, every date case (first day, second day, the days just outside, ranges, backwards dates), every
-  filter and search, cancelled hidden and not counted, totals, one-tap photo delivery keeping the filters, edits flowing
-  through, refused bad numbers, phone cards without sideways scrolling, Operations limits (page and database) and signed-out
-  access. Proven by deliberately breaking the code (date off-by-one, cancelled counted, photo tap not saving, source unlocked
-  for Operations) and watching the test fail. The 25 booking steps and 35 follow-up steps were re-run and still pass.
-  All test data was removed afterwards.
+- **The old Register browser test (48 steps, `e2e/register.mts`) was retired** when the Register tab was replaced. It tested
+  a page that no longer exists. Its booking-form, animal-count, source-lock and Operations-limit checks are covered by
+  `e2e/phase1b.mts`, `e2e/phase5.mts` and the database rules tests; its list and date checks are replaced by
+  `e2e/services.mts` (Completed Services and the Calendar) and `e2e/nav.mts` (Leads).
+- **Navigation, Completed Services and Calendar (`e2e/nav.mts`, `e2e/services.mts`, `supabase/tests/017_customers_test.sql`,
+  `supabase/tests/018_completion_test.sql`):** the menu by role; direct addresses and the database refusing non-admins for
+  Team and Customers; Leads' two views, deposit flag and filters; Follow-ups inside My Desk linked to the original lead;
+  per-day completion with partial completion, the future-day refusal and Admin reopen; Completed Services listing only
+  finished work; the Calendar showing only confirmed services, operational warnings, rescheduling and cancelling; phone
+  width on every new screen. Rules tests: 53 checks (017) and 46 checks (018). Offline checks: 607.
 - **The customer rules, in the real database:** 176 checks (`supabase/tests/004_customers_test.sql`) as a stranger, a
   website customer, switched-off staff, Marketing, Operations, Reservations and Admin: matching uses phone, WhatsApp,
   email and social handles and never the name; Marketing and Operations can fill empty details and add notes but cannot
@@ -546,7 +592,8 @@ npm run typecheck && npm run lint
 npm run check                        # offline checks, no database needed
 npx tsx e2e/run.mts                  # browser test, needs two test logins (see the header of the file)
 npx tsx e2e/followups.mts            # follow-up browser test, needs e2e-res@ and e2e-ops@ test logins
-npx tsx e2e/register.mts             # register browser test, needs e2e-admin@, e2e-res@ and e2e-ops@ test logins
+npx tsx e2e/nav.mts                  # menu by role, Admin-only Team/Customers, Leads, Follow-ups in My Desk; needs all six test logins
+npx tsx e2e/services.mts             # Completed Services and the Calendar (per-day completion); needs all six test logins
 npx tsx e2e/customers.mts            # customer database browser test, needs e2e-admin@, e2e-res@, e2e-ops@ and e2e-mkt@ (a Marketing login)
 npx tsx e2e/home.mts                 # Home page browser test, same four test logins
 npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-insp@, e2e-mkt@ and e2e-photo@
