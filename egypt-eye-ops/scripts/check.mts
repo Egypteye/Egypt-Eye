@@ -23,6 +23,8 @@ import { MESSAGE_ROLES, canLinkBetween, canOpenLinked, conversations, hasMessage
 import { MAX_NAME, MAX_NOTE, canMarkWaiting, canSeeWaiting, isLiveRecord, isOnKind, isRecordKind, markProblem, openMark, pastMarks, waitHref, type WaitRow } from "../src/lib/waiting";
 import { GROUP_LABELS, HANDOVER_DAYS, buildWorkload, canSeeWorkload, groupOf, markDays, type WorkloadInput } from "../src/lib/workload";
 import { MAX_RANGE_DAYS, MIN_SAMPLE, buildAnalytics, canSeeAnalytics, formatDuration, median, outcomeOf, parseFilters, rateOf, type AnBooking, type AnLead } from "../src/lib/analytics";
+import { customerModel, isPdfKind, pdfFileName, scriptRuns, sheetModel, type SheetInput } from "../src/lib/pdf-content";
+import { canMakeCustomerItinerary, canMakeOperationsSheet } from "../src/lib/roles";
 import { isActive } from "../src/lib/nav";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -1280,6 +1282,69 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
     check("a failed or cut-off read is said on the page, not shown as a complete number", /analytics-failed/.test(page) && /analytics-truncated/.test(page) && (q.match(/failed\.push/g) ?? []).length >= 4 && /capped/.test(q));
     check("response time reads only inquiries with an arrival time, and the range filter is on the date of the request", /\.filter\(\(l\) => l\.received_at\)/.test(q) && /gte\("request_date"/.test(q) && /lte\("request_date"/.test(q));
   }
+}
+
+// Phase 11 booking PDFs
+{
+  const runsText = (t: string) => scriptRuns(t).map((r) => `${r.font}:${r.text}`).join("|");
+  check("fonts: Latin, Latin extended and Arabic text are cut into runs that each use the font that has the letters; spaces and digits stay with the run before", eq(runsText("Sarah محمد Miller 08:30"), "latin:Sarah |arabic:محمد |latin:Miller 08:30") && eq(runsText("Łukasz"), "latinExt:Ł|latin:ukasz") && eq(runsText("محمد"), "arabic:محمد") && eq(runsText(""), "") && eq(runsText("  hi"), "latin:  hi"));
+  check("fonts: text is never lost or reordered by the cutting (runs joined give back the text), and a letter no font has becomes a visible ?", ["Sarah محمد علي Miller 08:30", "Ahmed (3 guests) — Giza", "Żółć café"].every((t) => scriptRuns(t).map((r) => r.text).join("") === t) && eq(scriptRuns("李雷 ok").map((r) => r.text).join(""), "?? ok"));
+
+  const secret = "SECRET-MUST-NOT-APPEAR";
+  const rawDay = (o: object = {}) => ({ date: "2026-12-16", place: "Giza", plan: "See the pyramids", pickup_time: "08:30", pickup_place: "Hotel", notes: secret, guide: secret, driver: secret, assigned_to: secret, price: secret, total_cents: 61234, activities: [], ...o });
+  const raw = { ref: "EE-0001", service_type: "Giza tour", guests: 3, guest_name: "Sarah", days: [rawDay({ date: "2026-12-17", place: "Cairo" }), rawDay({ activities: [{ title: "Lunch", start_time: "13:00", place: "Nile", description: "Fish", pickup_time: null, pickup_place: null, instructions: secret, supplier: secret, cost_cents: 5000 }, { title: "Early start", start_time: "07:00:00", place: null, description: null, pickup_time: null, pickup_place: null, notes: secret }, { title: "Untimed", start_time: null, place: null, description: null, pickup_time: null, pickup_place: null }] })], notes: secret, ops_notes: secret, total_cents: 61234, deposit_cents: 20000, itinerary_url: secret, phone: secret, email: secret, status: "confirmed" };
+  const model = customerModel(raw);
+  const dump = JSON.stringify(model);
+  check("customer model: only the listed fields are copied across, so a secret, price, note, supplier, staff name or contact detail handed to it never reaches the document", model !== null && !dump.includes(secret) && !/cents|total|deposit|notes|guide|driver|assigned|price|supplier|instructions|phone|email|status|itinerary_url/i.test(dump));
+  check("customer model: exactly the fields the customer may see", model !== null && eq(Object.keys(model).join(), "ref,service,guests,guestName,days") && eq(Object.keys(model.days[0]).join(), "date,dateLabel,place,plan,pickupTime,pickupPlace,activities") && eq(Object.keys(model.days[0].activities[0]).join(), "title,startTime,place,description,pickupTime,pickupPlace"));
+  check("customer model: days in date order, activities by time (untimed last), times as HH:MM", model !== null && eq(model.days.map((d) => d.date).join(), "2026-12-16,2026-12-17") && eq(model.days[0].activities.map((a) => a.title).join(), "Early start,Lunch,Untimed") && eq(model.days[0].activities[0].startTime, "07:00"));
+  check("customer model: not an itinerary means no document (null), never a half-empty one", customerModel(null) === null && customerModel("x") === null && customerModel([]) === null && customerModel({ ref: "EE-1" }) === null && customerModel({ days: [] }) === null && customerModel({ ref: "EE-1", days: [] }) !== null);
+  check("customer model: bad entries are dropped, not drawn (a day without a date, an activity without a title)", eq(customerModel({ ref: "EE-1", days: [{ place: "x" }, { date: "2026-12-16", activities: [{ start_time: "09:00" }, "junk", { title: "Ok" }] }, 7] })!.days.length, 1) && eq(customerModel({ ref: "EE-1", days: [{ date: "2026-12-16", activities: [{ start_time: "09:00" }, "junk", { title: "Ok" }] }] })!.days[0].activities.length, 1));
+
+  const sInput = (): SheetInput => ({
+    booking: { ref: "EE-0002", status: "confirmed", service_type: "Giza tour", guests: 2, notes: "n", ops_notes: "o", cancellation_reason: null },
+    client: { name: "Sarah", phone: "+20 100", special_requests: "no nuts" },
+    days: [
+      { id: "d2", service_date: "2026-12-17", pickup_time: null, pickup_location: null, location: null, itinerary: null, assigned_to: null, driver: null, guide: null, notes: null, completed_at: null },
+      { id: "d1", service_date: "2026-12-16", pickup_time: "08:30:00", pickup_location: "Hotel", location: "Giza", itinerary: "Plan", assigned_to: "Mo", driver: "Ali", guide: "Dina", notes: "dn", completed_at: "2026-12-16T20:00:00Z" },
+    ],
+    items: [
+      { day_id: "d1", sort_order: 2, title: "B", start_time: "10:00", location: null, pickup_time: null, pickup_location: null, description: null, instructions: "bring water", status: "ready", guide_id: "s1", driver_id: "s2", vehicle_id: null, supplier_id: "gone" },
+      { day_id: "d1", sort_order: 1, title: "A", start_time: "09:00", location: null, pickup_time: null, pickup_location: null, description: null, instructions: null, status: "planned", guide_id: null, driver_id: null, vehicle_id: null, supplier_id: null },
+    ],
+    suppliers: [{ id: "s1", name: "Gamal", phone: "+20 111" }, { id: "s2", name: "Dina", phone: null }],
+  });
+  const sheet = sheetModel(sInput());
+  check("operations sheet: days in date order, activities by time, supplier names and phones resolved, a supplier that cannot be read is simply left out", eq(sheet.days.map((d) => d.date).join(), "2026-12-16,2026-12-17") && eq(sheet.days[0].activities.map((a) => a.title).join(), "A,B") && eq(sheet.days[0].activities[1].contacts.map((c) => `${c.role}:${c.name}:${c.phone}`).join(), "Guide:Gamal:+20 111,Driver:Dina:null") && sheet.days[0].completed && eq(sheet.days[0].pickupTime, "08:30"));
+  {
+    // Money handed to the sheet by mistake (a whole booking row, as the page reads it) must not be copied.
+    const dirty = sInput() as unknown as { booking: Record<string, unknown> };
+    Object.assign(dirty.booking, { total_cents: 61234, deposit_cents: 20000, balance_cents: 41234, itinerary_url: "https://x.invalid" });
+    const d = JSON.stringify(sheetModel(dirty as unknown as SheetInput));
+    check("operations sheet: no money, however much of the booking row is handed over", !/cents|61234|20000|41234|itinerary_url|x\.invalid/.test(d));
+  }
+  check("file names: a reference is made safe for a header and the file says what it is", eq(pdfFileName("EE-0042", "customer"), "EE-0042-itinerary.pdf") && eq(pdfFileName("EE-0042", "internal"), "EE-0042-operations-sheet.pdf") && eq(pdfFileName('EE-1";\r\nSet-Cookie: x', "customer"), "EE-1Set-Cookiex-itinerary.pdf") && eq(pdfFileName("", "internal"), "booking-operations-sheet.pdf") && isPdfKind("customer") && isPdfKind("internal") && !isPdfKind("other") && !isPdfKind(undefined));
+  check("who may make which document: the customer itinerary is Admin, Reservations and Operations only; the sheet is for everyone who can read bookings", ["admin", "reservations", "operations"].every((r) => canMakeCustomerItinerary(r as never)) && !["inspector", "marketing", "photo_editor"].some((r) => canMakeCustomerItinerary(r as never)) && ["admin", "reservations", "operations", "inspector"].every((r) => canMakeOperationsSheet(r as never)) && !["marketing", "photo_editor"].some((r) => canMakeOperationsSheet(r as never)));
+
+  const noComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const pdfTsx = read("src/lib/itinerary-pdf.tsx");
+  const customerDoc = noComments(pdfTsx.slice(pdfTsx.indexOf("function CustomerDocument"), pdfTsx.indexOf("function SheetDocument")));
+  const content = read("src/lib/pdf-content.ts");
+  const customerPart = noComments(content.slice(content.indexOf("export type CustomerActivity"), content.indexOf("// The internal Operations sheet")));
+  check("the customer document and its model name no price, note, staff, supplier, instruction or contact field at all", customerDoc.length > 500 && customerPart.length > 500 && !/cents|total|deposit|balance|profit|cost|price|notes|ops_notes|guide|driver|assigned|supplier|instructions|phone|email|itinerary_url|contacts/i.test(customerDoc + customerPart.replace(/guestName|guest_name/g, "")));
+  const sheetPart = noComments(content.slice(content.indexOf("export type SheetContact"), content.indexOf("/** A file name")));
+  check("the operations sheet and its model name no money field", !/cents|total|deposit|balance|profit|cost|price/i.test(sheetPart + noComments(pdfTsx.slice(pdfTsx.indexOf("function SheetDocument"), pdfTsx.indexOf("export async function renderCustomerPdf"))).replace(/no prices or costs/g, "")));
+  const route = read("src/app/(app)/bookings/[ref]/pdf/[kind]/route.ts");
+  check("the route checks sign-in, team membership and the role for that document BEFORE reading any booking, and never caches", route.indexOf("getSession()") > 0 && route.indexOf("status: 401") < 0 && route.indexOf(", 401)") > 0 && route.indexOf("canMakeCustomerItinerary(role)") > 0 && route.indexOf("canMakeCustomerItinerary(role)") < route.indexOf("getBookingByRef(session") && route.indexOf("canMakeOperationsSheet(role)") < route.indexOf("getBookingByRef(session") && /no-store/.test(route) && /force-dynamic/.test(route) && /isPdfKind\(kind\)/.test(route));
+  check("the customer PDF is built only from the database function's answer (customerModel(data)), and the booking row is not handed to it", /rpc\("ee_customer_itinerary"/.test(route) && /customerModel\(data\)/.test(route) && /renderCustomerPdf\(model\)/.test(route) && !/renderCustomerPdf\([^)]*(booking|client|days)/.test(route));
+  const sql = noComments(read("supabase/022_customer_itinerary.sql").replace(/--.*$/gm, ""));
+  check("the database function selects none of: prices, deposits, notes, itinerary link, guide, driver, assigned person, supplier, instructions, phone, e-mail", sql.length > 500 && !/total_cents|deposit_cents|balance_cents|cost|quote|ops_notes|\bnotes\b|itinerary_url|\bguide|\bdriver|assigned_to|supplier|instructions|\bphone|\bemail|whatsapp/i.test(sql));
+  check("the database function checks the role itself, is security definer with a fixed search path, and is closed to the public", /security definer/.test(sql) && /set search_path = public, pg_temp/.test(sql) && /not in \('admin', 'reservations', 'operations'\)/.test(sql) && /revoke all on function public\.ee_customer_itinerary\(uuid\) from public, anon/.test(sql) && /grant execute on function public\.ee_customer_itinerary\(uuid\) to authenticated/.test(sql) && /cancelled/.test(sql));
+  const page = read("src/app/(app)/bookings/[ref]/page.tsx");
+  check("the booking page offers real links (not buttons that pretend), the customer one only to those who may and never on a cancelled booking", /canMakeCustomerItinerary\(staff\.role\) && !cancelled/.test(page) && /href=\{`\$\{here\}\/pdf\/customer`\}/.test(page) && /href=\{`\$\{here\}\/pdf\/internal`\}/.test(page) && /canMakeOperationsSheet\(staff\.role\)/.test(page));
+  const cfg = read("next.config.ts");
+  const fonts = readdirSync("fonts");
+  check("the fonts the PDFs need ship with the app (six files and their licences) and the build is told to include them with the route", ["noto-sans-latin", "noto-sans-latin-ext", "noto-naskh-arabic-arabic"].every((f) => fonts.includes(`${f}-400-normal.woff`) && fonts.includes(`${f}-700-normal.woff`)) && fonts.some((f) => /OFL/.test(f)) && /outputFileTracingIncludes/.test(cfg) && /fonts\/\*\*\/\*/.test(cfg) && /noto-naskh-arabic-arabic/.test(pdfTsx));
 }
 
 console.log(`\n${total - failed} passed, ${failed} failed`);

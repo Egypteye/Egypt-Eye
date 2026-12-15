@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // This app lives in a sub-folder of a repository that also holds the
   // website; pin the build to this folder so it never picks up the other one.
   turbopack: { root: process.cwd() },
+  // The booking PDFs read their fonts from ./fonts at run time; make sure a
+  // deployed build ships them with that route.
+  outputFileTracingIncludes: { "/bookings/[ref]/pdf/[kind]": ["./fonts/**/*"] },
   // "Clients" became "Customers": old bookmarks and links keep working.
   async redirects() {
     return [

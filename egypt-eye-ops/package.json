@@ -13,6 +13,7 @@
     "e2e": "tsx e2e/run.mts"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.9.2",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "next": "16.4.6",

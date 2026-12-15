@@ -40,7 +40,7 @@ import { photoJobForBooking } from "@/lib/photo-queries";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { bookingChanges, getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
-import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings, canSeeCosts, canSeeCustomers, canSeeQuotes } from "@/lib/roles";
+import { canEditBookings, canEditDays, canEditOps, canMakeCustomerItinerary, canMakeOperationsSheet, canManagePhotos, canReadPhotoJobs, canSeeBookings, canSeeCosts, canSeeCustomers, canSeeQuotes } from "@/lib/roles";
 import {
   addDayAction,
   removeDayAction,
@@ -114,6 +114,17 @@ export default async function BookingPage({
         <Link href="/bookings" className="text-sm font-semibold text-gold-dark underline">
           ← All bookings
         </Link>
+        {/* Real downloads, checked again on the server for the role (and, for the customer one, by the database). */}
+        {canMakeCustomerItinerary(staff.role) && !cancelled ? (
+          <a href={`${here}/pdf/customer`} target="_blank" rel="noopener noreferrer" data-testid="pdf-customer" className="text-sm font-semibold text-gold-dark underline">
+            Customer itinerary (PDF)
+          </a>
+        ) : null}
+        {canMakeOperationsSheet(staff.role) ? (
+          <a href={`${here}/pdf/internal`} target="_blank" rel="noopener noreferrer" data-testid="pdf-internal" className="text-sm font-semibold text-gold-dark underline">
+            Operations sheet (PDF, staff only)
+          </a>
+        ) : null}
         {canOpenLinked(staff.role, "booking") ? (
           <Link href={`/messages?kind=booking&link=${booking.id}`} data-testid="message-about" className="text-sm font-semibold text-gold-dark underline">
             Message someone about this

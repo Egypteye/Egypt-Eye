@@ -115,6 +115,19 @@ export function canExportCustomers(role: Role): boolean {
   return role === "admin";
 }
 
+/**
+ * The itinerary a customer receives. Only the people who prepare and send it
+ * (the database function behind it refuses everyone else too).
+ */
+export function canMakeCustomerItinerary(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations";
+}
+
+/** The internal Operations sheet: everyone who may read a booking. Staff only, never for customers. */
+export function canMakeOperationsSheet(role: Role): boolean {
+  return canSeeBookings(role);
+}
+
 /** Bookings, the register, the daily view. Marketing sees customers only. */
 export function canSeeBookings(role: Role): boolean {
   return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
