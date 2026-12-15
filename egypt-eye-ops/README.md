@@ -458,6 +458,33 @@ one inquiry of its own and closes it; the page's totals are compared with a sepa
 
 ---
 
+## Booking PDFs (Phase 11)
+
+Two documents, both on the booking page as **real links** (they open the PDF; nothing pretends):
+
+- **Customer itinerary (PDF)** — what you can send a guest: the reference, the experience, the guests, the guest's **name** (nothing else about them),
+  then each day with its place, written plan, pickup time and place, and its activities in time order (cancelled activities are left out).
+  **For Admin, Reservations and Operations only**; there is no link on a cancelled booking and a cancelled booking has no itinerary to send.
+- **Operations sheet (PDF, staff only)** — the working paper for the day: customer and phone, special requests, booking and operations notes, per day
+  the pickup, who is assigned, driver and guide, day notes, each activity with its instructions and the supplier's name and phone. Marked
+  "INTERNAL — STAFF ONLY" on every page. For everyone who can read bookings (Admin, Reservations, Operations, Inspector).
+- **No money on either.** No price, deposit, balance, cost or profit: how currencies and balances are handled has not been decided.
+
+**How the customer copy is kept clean.** It is not the sheet with things hidden. Its only source is a database function (`ee_customer_itinerary`,
+migration 022) that selects *only* the fields above, checks the caller's role itself, and refuses a cancelled booking. The code then copies only the
+named fields again, so even a field added to the function later would not reach the page. The browser test fills a booking with "secret" notes, names,
+phones, a price and a link and checks none of them is in the customer PDF.
+
+- **Arabic and accents:** the PDFs carry their own fonts (Noto Sans and Noto Naskh Arabic, SIL Open Font License, in `fonts/`), so a guest called
+  "Sarah محمد علي" prints correctly with no internet access. A character none of the fonts has (for example Chinese) prints as `?` rather than a blank box.
+- Safe to download as often as you like; nothing is stored, nothing is emailed. Files are named `EE-0042-itinerary.pdf` and `EE-0042-operations-sheet.pdf`.
+- **Not in this version (decided on purpose, ask if you want them):** the company's contact line or logo (not known, so not invented), an "included /
+  not included" list (the booking has no such field), prices, sending by e-mail or WhatsApp, and the guest's own language (English only).
+
+Migration `022_customer_itinerary.sql` is additive (one function; no table or row touched); its rules test is
+`supabase/tests/022_customer_itinerary_test.sql` (36 checks). Browser test `e2e/pdf.mts` (16 steps; makes its own booking, re-runnable) reads the PDFs
+with `pdftotext`.
+
 ## The register (replaced)
 
 > The Register tab was replaced by **Completed Services** (work done), **Leads** (work in progress and confirmed) and the
@@ -716,6 +743,7 @@ npx tsx e2e/creator.mts             # who created each record, needs all six tes
 npx tsx e2e/messages.mts            # messages (send/read/mark read, links, privacy, Inspector), needs all six test logins; re-runnable
 npx tsx e2e/waiting.mts             # waiting-on marks (mark, replace, clear, roles, finished records), needs all six test logins; re-runnable
 npx tsx e2e/workload.mts            # Admin team workload (A to Z, numbers match the database, Admin only, phone layout), needs all six test logins; re-runnable
+npx tsx e2e/pdf.mts                 # booking PDFs: customer copy has no secrets or money, sheet is staff only, Arabic name prints, who may download, phone layout; needs pdftotext and all six test logins; re-runnable
 npx tsx e2e/analytics.mts           # Admin/Inspector lead analytics (totals match the database, filters, who can open it, phone layout), needs all six test logins; re-runnable
 npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins

@@ -110,6 +110,7 @@ async function download(page: Page, path: string) {
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
 let ref = "";
 let bookingId = "";
+let supplierId = "";
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   ctx.setDefaultTimeout(15000);
@@ -141,6 +142,7 @@ try {
     expect(!o.error && o.data?.length === 1, `ops notes failed: ${o.error?.message}`);
     const sup = await ops.from("ee_suppliers").insert({ name: S.supplier, kind: "guide", phone: S.supplierPhone }).select("id").single();
     expect(!sup.error, `supplier failed: ${sup.error?.message}`);
+    supplierId = sup.data!.id as string;
     const days = await ops.from("ee_booking_days").select("id, service_date").eq("booking_id", bookingId).order("service_date");
     expect(days.data?.length === 2, `expected 2 days, got ${days.data?.length}`);
     const d1 = days.data![0].id as string;
@@ -294,6 +296,14 @@ try {
     expect((await bodyText(page)).length > 100, "page is empty");
   });
 } finally {
+  // Tidy up what can be tidied without a reset: archive the supplier so it does not clutter the real directory.
+  if (supplierId) {
+    try {
+      await (await dbAs(OPS)).from("ee_suppliers").update({ active: false }).eq("id", supplierId);
+    } catch {
+      /* best effort */
+    }
+  }
   await browser.close();
 }
 console.log(`\n${passed} passed, ${failures.length} failed${failures.length ? `: ${failures.join("; ")}` : ""}`);

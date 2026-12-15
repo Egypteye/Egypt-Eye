@@ -459,6 +459,8 @@ Each phase: one additive migration (with undo notes), a backup copy first, a dat
 
 The earlier plan's **Phase 2** (booking history, Recent Changes, customer timeline) becomes **my phase 3**, and **Phase 3** ("My Work Today", attention indicators) is absorbed by phases 2 and 4. Nothing you approved is dropped.
 
+**Phase 11 (PDFs) — built.** The library check found that `@react-pdf/renderer` handles Arabic correctly (it applies right-to-left ordering itself), so the "weak Arabic support" worry in §12 does not apply; fonts are bundled (Noto Sans, Noto Naskh Arabic, SIL OFL). The customer PDF's whitelist source is the database function `ee_customer_itinerary` (migration 022). Neither PDF carries money (still pending your decision on currency); the company contact line and an "included" list are not included because the data does not exist yet. See the README section "Booking PDFs (Phase 11)".
+
 The order is a suggestion. Attendance (phase 8) has no dependencies and can move forward if it is more urgent for you.
 
 ---
