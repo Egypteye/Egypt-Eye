@@ -59,8 +59,7 @@ export function scriptRuns(text: string): Run[] {
     font = font as FontKey;
     const last = runs[runs.length - 1];
     if (last && last.font === font) {
-      last.text += pending + ch;
-      pending = "";
+      last.text += ch;
     } else {
       runs.push({ text: pending + ch, font });
       pending = "";
