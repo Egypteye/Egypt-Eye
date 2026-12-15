@@ -345,6 +345,28 @@ Migration `013_creator.sql` (additive: one column per table and one guard trigge
 
 ---
 
+## Attendance (My Desk, D3)
+
+People **check in and check out on purpose**, from the **Attendance card on My Desk** or the **Attendance** page. A login is never
+counted as attendance. Admin, Reservations, Operations, Marketing and Photo Editor have attendance; the **Inspector has none** but
+can read everyone's, read-only.
+
+- **Hours count only after check-out.** The card shows Today / This week / This month, with the time left or the extra time against
+  the expected **7 hours a working day, 6 days a week (42 hours)**. This is information only: nothing is deducted or enforced.
+- **A forgotten check-out is never guessed.** A check-in still open after 16 hours is "not closed": it counts for nothing, is flagged,
+  and only Admin can correct it.
+- **Only Admin can add a missed session, correct one or void one**, and must give a reason. The old times stay in the history; nothing
+  is deleted. A person sees only their own sessions and history; Admin and the Inspector see everyone's.
+- **The day off is a setting per person** (Admin sets it; Friday until the business says otherwise). The week runs from the day after
+  the day off. It affects attendance only, not task scheduling.
+- **No location, IP address, device or photo is stored.** No holiday or leave records exist yet, so a day on leave looks like a day not worked.
+- All of it is enforced in the database: people cannot write attendance rows directly, only through the check-in / check-out functions.
+
+Migration `019_attendance.sql` (additive: three tables and their functions), rules test `supabase/tests/019_attendance_test.sql`
+(96 checks), browser test `e2e/attendance.mts` (25 steps; it can be re-run without a reset because it voids what it adds).
+
+---
+
 ## The register (replaced)
 
 > The Register tab was replaced by **Completed Services** (work done), **Leads** (work in progress and confirmed) and the
@@ -600,6 +622,7 @@ npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-ins
 npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
+npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
