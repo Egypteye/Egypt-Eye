@@ -11,7 +11,7 @@ Work that already lives on a record is *read from that record*, never copied int
 | Work signals on records | Leads: `next_followup_on`, `status`, `assigned_to` (uuid), `itinerary_status`. Bookings: `status`, `total_cents`, `deposit_cents`, `photo_status`, timestamps. Days: `pickup_time`, `pickup_location`, `assigned_to` (text), `driver`, `guide`, `itinerary`. `ee_day_items` (activities, supplier). `ee_quotes`. `ee_photo_jobs` (6 statuses, editor). Existing "needs attention" rules (deposit recorded but not confirmed; no time/person) | Never combined per person |
 | Tasks | `ee_tasks` (Phase 4): department tasks, todo/done/cancelled, optional assignee; **any department member may create them** | No recurrence, no priority, no start date; not "Admin assigns" |
 | Attendance | **Built (D3, migration 019)** | Holidays/leave not recorded |
-| Messaging / notifications | **Nothing built** | Whole feature |
+| Messaging | **Built (D4, migration 020)**: one-to-one, optional booking/inquiry link, unread count, explicit mark-read | No groups, no @-mentions, no customer link, no push or e-mail notifications |
 | History | `ee_changes` (add-only, has `by_user`, `by_name`, entity, ref, field) | Reusable for Recent Activity as is |
 | Names of colleagues | Non-admins cannot read other staff names | Small safe directory function needed (name only) |
 | Marketing content records | **None exist yet** (Marketing prototype is Phase 9) | Marketing's system-generated work cannot exist until those records do |
@@ -34,7 +34,7 @@ Not researched in depth: Pipedrive, Odoo Activities, notification practices. I m
 | **D1 (done)** | My Desk page `/desk`: **System-Generated Work** from existing records (per department), priority, aging, owner, source link, due buckets; Quick Actions by role; Recent Activity from `ee_changes`; "my workload" summary. Old dashboard kept at `/` (not deleted), linked as "Business overview". | none |
 | D2 (done) | Admin-assigned tasks with Daily / Weekly / Monthly (and one-off): `ee_assignments` (schedule) + `ee_assignment_done` (one row per person per occurrence, unique, history kept). Checklist on My Desk; Admin assign page and completion/overdue view. Existing department tasks (`ee_tasks`) stay and show on My Desk when assigned to the person | 016 |
 | **D3 (done)** | Attendance: explicit check-in/out (a login is **not** attendance), today / week / month, expected 7 h × 6 days = 42 h, remaining and extra (display only), corrections kept with history, Inspector read | 019 (was 017; 017 and 018 are now the Admin-only Customers and service-completion migrations) |
-| D4 | Messaging: direct messages optionally linked to a booking, lead or customer, mentions, unread indicator, message history, link back to the record; staff name directory | 020 |
+| **D4 (done)** | Messaging: one-to-one messages, optionally about one booking or inquiry (only when both people can open it), unread count, explicit mark-read, permanent history, name directory without e-mail. Left out on purpose: customer link (Admin-only data), @-mentions, groups, Inspector access | 020 |
 | D5 | Waiting on Others: derived where the data exists (awaiting deposit, photos with the editor) plus a small explicit "waiting on" mark on a record (a person, management, or external, with a note) | 021 |
 | D6 | Team Workload for Admin: open work vs capacity per person and per department, aging, delayed handovers. No leaderboard, no ranking | none |
 

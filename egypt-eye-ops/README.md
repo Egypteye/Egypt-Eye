@@ -367,6 +367,27 @@ Migration `019_attendance.sql` (additive: three tables and their functions), rul
 
 ---
 
+## Messages (My Desk, D4)
+
+A small, plain way for two people on the team to write to each other. It is **not** an inbox for customers and not a chat room.
+
+- **One person to one person.** Pick a name from the Team list, write, send. Admin, Reservations, Operations, Marketing and Photo Editor
+  have it. The **Inspector has none** (read-only role).
+- **Only the sender and the recipient can read a message.** Admin cannot read other people's conversations (database rule, not only
+  a hidden screen). Nothing is edited or deleted, so a conversation is a permanent record.
+- **A message can be about one booking or one inquiry**, from the **Message someone about this** link on that record. A record is linked
+  only when **both people can open it**; otherwise the message goes without the link and the screen says so. No customer link is offered,
+  because customer details are Admin-only. The reference shown on the link is written by the database, not by the sender.
+- **Unread count on My Desk.** Opening a conversation does **not** mark it read; the person presses **Mark N as read** on purpose. The sender
+  sees "not read yet" or "read" with the time.
+- The team list shows names and job titles only, never e-mail addresses.
+- All of it is enforced in the database: people cannot write the messages table directly, only through the send and mark-read functions.
+
+Migration `020_messages.sql` (additive: one table and three functions), rules test `supabase/tests/020_messages_test.sql` (68 checks),
+browser test `e2e/messages.mts` (24 steps; re-runnable without a reset because it tags its own messages and nothing is ever deleted).
+
+---
+
 ## The register (replaced)
 
 > The Register tab was replaced by **Completed Services** (work done), **Leads** (work in progress and confirmed) and the
@@ -622,6 +643,7 @@ npx tsx e2e/phase3.mts              # history, needs e2e-res@, e2e-ops@, e2e-ins
 npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test logins
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
+npx tsx e2e/messages.mts            # messages (send/read/mark read, links, privacy, Inspector), needs all six test logins; re-runnable
 npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins
