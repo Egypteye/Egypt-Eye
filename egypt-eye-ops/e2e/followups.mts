@@ -375,7 +375,10 @@ try {
     await op.goto(`${BASE}/`);
     const t = await text(op);
     expect(t.includes("Services today"), "operations is not signed in");
-    expect(!t.includes("Follow-ups") && !t.includes("E2E Lead Bruno") && !t.includes("E2E Lead Chloe"), "follow-up records leaked to operations");
+    for (const w of ["Follow-ups", "E2E Lead Bruno", "E2E Lead Chloe"]) {
+      const i = t.indexOf(w);
+      expect(i < 0, `follow-up records leaked to operations: "${w}" near "${t.slice(Math.max(0, i - 80), i + 80).replace(/\s+/g, " ")}"`);
+    }
   });
   await step("the database itself returns nothing to operations", async () => {
     const odb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
