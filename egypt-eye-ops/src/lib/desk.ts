@@ -394,6 +394,7 @@ export function quickActions(role: Role, department: Department | null): QuickAc
   if (scope === "Marketing") out.push({ label: "Find a customer", href: "/customers" });
   out.push({ label: "Calendar", href: "/calendar" }, { label: "Tasks", href: "/tasks" });
   if (canSeeBookings(role)) out.push({ label: "Business overview", href: "/" });
-  if (role === "admin") out.push({ label: "Team", href: "/team" });
+  if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team", href: "/team" });
+  if (role === "inspector") out.push({ label: "Assigned tasks", href: "/desk/assignments" });
   return out.filter((a, i, all) => all.findIndex((b) => b.href === a.href) === i);
 }

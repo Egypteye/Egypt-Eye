@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, ReadOnlyNote } from "@/components/ui";
-import { WorkRow } from "@/components/DeskParts";
+import { AssignedRow, WorkRow } from "@/components/DeskParts";
+import { countAssigned, groupByRecurrence } from "@/lib/assignments";
+import { myAssignedWork, myDepartmentTasks } from "@/lib/assignment-queries";
 import { requireStaff } from "@/lib/auth";
-import { formatDate, todayInCairo } from "@/lib/dates";
+import { dueBucket, formatDate, todayInCairo } from "@/lib/dates";
 import { KIND_LABELS, deskScope, groupByKind, quickActions, sortWork, summarize, type WorkItem } from "@/lib/desk";
 import { loadDesk, myRecentActivity } from "@/lib/desk-queries";
 import { formatStamp } from "@/lib/history";
+import { canWorkTasks } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "My Desk" };
 
@@ -21,11 +24,20 @@ export default async function DeskPage() {
   const { supabase, staff } = await requireStaff();
   const today = todayInCairo();
   const scope = deskScope(staff.role, staff.department);
-  const [desk, recent] = await Promise.all([
+  const [desk, recent, assigned, teamTasks] = await Promise.all([
     loadDesk(supabase, { userId: staff.userId, role: staff.role, department: staff.department }, today),
     myRecentActivity(supabase, staff.userId),
+    myAssignedWork(supabase, staff.userId, today),
+    canWorkTasks(staff.role) ? myDepartmentTasks(supabase, staff.userId) : Promise.resolve({ tasks: [], failed: false }),
   ]);
-  const summary = summarize(desk.items);
+  const failedParts = [...desk.failed, ...(assigned.failed ? ["assigned tasks"] : []), ...(teamTasks.failed ? ["department tasks"] : [])];
+  const mine = countAssigned(assigned.items);
+  const base = summarize(desk.items);
+  // Assigned tasks and department tasks count with the rest of the person's work, so the chips tell one story.
+  const teamLate = teamTasks.tasks.filter((t) => dueBucket(t.due_on, today) === "overdue").length;
+  const teamToday = teamTasks.tasks.filter((t) => dueBucket(t.due_on, today) === "today").length;
+  const summary = { ...base, overdue: base.overdue + mine.overdue + teamLate, dueToday: base.dueToday + mine.today + teamToday };
+  const taskGroups = groupByRecurrence(assigned.items);
   const now = needsNow(desk.items);
   const shown = new Set(now.map((i) => i.key));
   const live = desk.items.filter((i) => i.bucket !== "blocked" && !shown.has(i.key));
@@ -50,9 +62,9 @@ export default async function DeskPage() {
 
       {scope.readOnly ? <ReadOnlyNote>You are viewing this desk for review. Nothing here can be changed from the desk.</ReadOnlyNote> : null}
 
-      {desk.failed.length > 0 ? (
+      {failedParts.length > 0 ? (
         <p data-testid="desk-failed" className="mb-3 rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-sm text-terracotta">
-          Some work could not be loaded just now ({desk.failed.join(", ")}). This list may be incomplete. Reload to try again.
+          Some work could not be loaded just now ({failedParts.join(", ")}). This list may be incomplete. Reload to try again.
         </p>
       ) : null}
 
@@ -88,6 +100,44 @@ export default async function DeskPage() {
           </ul>
         </Card>
 
+        {taskGroups.length > 0 ? (
+          <Card
+            title={`My tasks${mine.open > 0 ? ` (${mine.open} open)` : ""}`}
+            className="md:col-span-6"
+            action={<span className="text-[11px] text-ink-soft">Given to you by an admin</span>}
+          >
+            <div data-testid="my-tasks" className="grid gap-4 sm:grid-cols-2">
+              {taskGroups.map((g) => (
+                <div key={g.recurrence} data-testid={`tasks-${g.recurrence}`}>
+                  <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">{g.label}</h3>
+                  <ul className="space-y-2">
+                    {g.items.map((i) => <AssignedRow key={i.key} item={i} canTick={!scope.readOnly} />)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {teamTasks.tasks.length > 0 ? (
+          <Card
+            title={`Department tasks for me (${teamTasks.tasks.length})`}
+            className="md:col-span-3"
+            action={<Link href="/tasks" className="text-sm font-semibold text-gold-dark underline">Open</Link>}
+          >
+            <ul data-testid="team-tasks" className="space-y-2">
+              {teamTasks.tasks.slice(0, PER_CARD).map((t) => (
+                <li key={t.id}>
+                  <Link href="/tasks" className="block rounded-lg border border-black/10 bg-white px-3 py-2 hover:border-gold-dark">
+                    <span className="font-semibold text-ink">{t.title}</span>
+                    <span className="mt-0.5 block text-[11px] text-ink-soft">{t.due_on ? `Due ${formatDate(t.due_on)}` : "No date"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+
         {groups.map((g, idx) => (
           <Card
             key={g.kind}
@@ -122,7 +172,7 @@ export default async function DeskPage() {
         </Card>
       </div>
 
-      {desk.items.length === 0 && scope.kinds.length > 0 && desk.failed.length === 0 ? (
+      {desk.items.length === 0 && assigned.items.length === 0 && scope.kinds.length > 0 && failedParts.length === 0 ? (
         <div className="mt-4">
           <Empty>Everything is up to date. There is no unfinished work waiting for you.</Empty>
         </div>
