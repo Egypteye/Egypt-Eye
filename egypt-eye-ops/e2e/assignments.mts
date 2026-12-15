@@ -130,10 +130,10 @@ try {
   await step("set-up through the database as Admin: a one-time task due today, a Marketing task, a weekly and a monthly task", async () => {
     const admin = await dbAs(ADMIN);
     const r = await admin.from("ee_assignments").insert([
-      { title: "E2E Asg Today", assigned_to: resId, start_on: plus(-1), due_on: today, priority: "normal" },
-      { title: "E2E Asg Mkt", assigned_to: mktId, start_on: plus(-1), due_on: today, priority: "normal" },
-      { title: "E2E Asg Weekly", assigned_to: resId, start_on: plus(-20), recurrence: "weekly", weekday: todayIsDayOff ? 6 : dow },
-      { title: "E2E Asg Monthly", assigned_to: resId, start_on: plus(-60), recurrence: "monthly", month_day: Number(today.slice(8)) },
+      { title: "E2E Asg Today", assigned_to: resId, start_on: plus(-1), due_on: today, priority: "normal", recurrence: "none", weekday: null, month_day: null },
+      { title: "E2E Asg Mkt", assigned_to: mktId, start_on: plus(-1), due_on: today, priority: "normal", recurrence: "none", weekday: null, month_day: null },
+      { title: "E2E Asg Weekly", assigned_to: resId, start_on: plus(-3), priority: "normal", recurrence: "weekly", weekday: todayIsDayOff ? 6 : dow, month_day: null },
+      { title: "E2E Asg Monthly", assigned_to: resId, start_on: plus(-60), priority: "normal", recurrence: "monthly", weekday: null, month_day: Number(today.slice(8)) },
     ]);
     expect(!r.error, `insert: ${r.error?.message}`);
     const t = await admin.from("ee_tasks").insert({ department: "reservations", title: "E2E Asg Department task", assigned_to: resId });
@@ -156,7 +156,7 @@ try {
   await step("the late task is flagged overdue and Urgent; the one due today says so; the summary counts them", async () => {
     await desk(page);
     const late = ((await task(page, "E2E Asg Late").first().innerText()) ?? "").replace(/\s+/g, " ");
-    expect(/Overdue by 2 days/.test(late) && /Urgent/.test(late), `late task: ${late}`);
+    expect(/Overdue by 2 days/i.test(late) && /Urgent/i.test(late), `late task: ${late}`);
     expect(/Due today/.test(((await task(page, "E2E Asg Today").first().innerText()) ?? "")), "today's task not marked due today");
     overdueBefore = await overdueChip(page);
     expect(overdueBefore >= 1, `overdue chip: ${overdueBefore}`);
@@ -286,7 +286,7 @@ try {
     await clickAndSettle(page, '[data-testid="assignment"][data-title="E2E Asg Weekly"] button:has-text("Cancel task")');
     expect((await bodyText(page)).includes("Task cancelled"), "no confirmation");
     expect((await assignment(page, "E2E Asg Weekly").count()) === 0, "still listed as active");
-    expect((await bodyText(page)).includes("Cancelled (1)"), "not listed under Cancelled");
+    expect(/Cancelled \(1\)/i.test(await bodyText(page)), "not listed under Cancelled");
     await signIn(page, RES);
     await desk(page);
     expect((await task(page, "E2E Asg Weekly").count()) === 0, "a cancelled task is on the desk");

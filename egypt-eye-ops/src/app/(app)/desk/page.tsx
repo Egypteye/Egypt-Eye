@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, Empty, ReadOnlyNote } from "@/components/ui";
+import { Card, Empty, Flash, ReadOnlyNote } from "@/components/ui";
 import { AssignedRow, WorkRow } from "@/components/DeskParts";
 import { countAssigned, groupByRecurrence } from "@/lib/assignments";
 import { myAssignedWork, myDepartmentTasks } from "@/lib/assignment-queries";
@@ -20,8 +20,9 @@ function needsNow(items: WorkItem[]): WorkItem[] {
 
 const PER_CARD = 4;
 
-export default async function DeskPage() {
+export default async function DeskPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, staff } = await requireStaff();
+  const { ok, error } = await searchParams;
   const today = todayInCairo();
   const scope = deskScope(staff.role, staff.department);
   const [desk, recent, assigned, teamTasks] = await Promise.all([
@@ -48,6 +49,7 @@ export default async function DeskPage() {
 
   return (
     <>
+      <Flash error={error} ok={ok} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-ink">My Desk{first ? ` · ${first}` : ""}</h1>
