@@ -212,7 +212,7 @@ try {
     expect(/read-only|for review/i.test(await bodyText(page)), "no read-only note");
     await desk(page, "/desk/work");
     expect((await items(page, "day_not_ready").count()) > 0, "Inspector does not see operations work");
-    expect((await page.locator("form").count()) <= 1, "forms on the Inspector's desk");
+    expect((await page.locator("main form").count()) === 0, "forms on the Inspector's desk (the header holds only sign-out and search)");
   });
   await step("the Photo Editor's desk holds only photo editing, with first names only", async () => {
     const admin = await dbAs(ADMIN);

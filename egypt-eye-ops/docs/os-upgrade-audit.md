@@ -135,3 +135,28 @@ Everything in `docs/navigation-architecture.md` (menu order, Customers and Team 
 | Moving the live address to the new build, and checking the Vercel production branch | production change |
 | Deleting the 98 test customers / 60 test bookings and the test accounts | destructive, needs go-ahead |
 | Vision 2027 wording; quote management by Admin | content decisions |
+
+## 10. Implementation record (what was done, what was verified, what is not)
+
+**Branch** `claude/egypt-eye-os-design-qk2zdv`. Commits: `29f22c5` audit · `86ed2f6` design system and dark mode (migration 025) · `079f115` search, task links, Home grid, Team help text · `88bad9e` search suite and guards · later commits add the test fixes and this record. Preview deployments only; production was not touched.
+
+| Area | Status | Notes |
+|---|---|---|
+| Design tokens, light/dark/system, per-person saved theme, no flash | **Completed** | `ee_staff.theme` + `ee_set_my_theme()`; server-read cookie; Auto is plain CSS. 13/13 mutation proofs. |
+| Shell: light header, pill navigation, build stamp | **Completed** | Menu order and roles unchanged. |
+| Home bento: cards no longer stretch to equal height | **Completed** | Concept and content unchanged. |
+| Global search | **Completed** | `/search`, header box. Kinds a role is not offered are never queried; database row rules apply on top; no autocomplete and no API route. |
+| Task → booking / lead / customer links | **Completed (dormant today)** | Shown only where the role may open the page. No screen creates a task with a source yet, and none of the 7 live tasks has one, so nothing shows until one does. Proven with an E2E task. |
+| Stale Team help text | **Completed** | |
+| Breadcrumbs / related-record panels | **Partial** | Lead ↔ booking ↔ customer links and "← back" links already existed and are role-gated; no new breadcrumb component was added. |
+| Employee profile page | **Proposed** | Needs a decision on what Admin sees per person. |
+| Customer feedback, marketing content records | **Proposed** | No tables exist; new features. |
+
+### Verification (all against the one live Supabase project, `E2E` rows only)
+
+- Offline checks: **846 passed, 0 failed** (includes 11 for search; each new guard was broken on purpose and caught).
+- Theme suite: 26/26. Every page, every role, both themes legible, no sideways scroll on a phone.
+- Search suite: 31/31 (six roles, address tampering, phone, a customer name searched by the Photo Editor and Marketing returns nothing).
+- Navigation 27/27 · Home 20/20 · Culture 28/28 · Desk 20/20 · Messages 24/24 · Attendance 25/25 · Waiting 19/19 · Workload 11/11 · Analytics 14/14 · PDF 16/16 · Creator 10/10 · Phase 3 14/14 · Phase 7 17/17.
+- **Not passing, and why (none is a code defect found so far):** `assignments`, `customers`, `followups`, `phase1`, `phase1b`, `phase5`, `phase6`, `services` assume an empty database or the pre-navigation menu. The live project holds 98 test customers, 60 test bookings and a second copy of every `E2E Asg …` assignment from an earlier run, so their "list starts empty", "exactly one listed" and "badge is zero" checks fail. Their behaviour is covered offline and by the rules tests, but **it was not re-proven in a browser on this build.** They can be re-run once the test data is cleaned up, which needs the owner's go-ahead.
+- The `desk` suite counted forms in the header; the new search box is a form. The assertion now counts forms in the page body (a test fix, not a product change).
