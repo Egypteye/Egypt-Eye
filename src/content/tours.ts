@@ -3337,9 +3337,9 @@ export const tours: Tour[] = [
     destinations: ["Cairo", "Giza", "Alexandria", "Fayoum"],
     imageLabel: "Alexandria Coast",
     imageTone: "redsea",
-    image: "https://images.unsplash.com/photo-1538826190883-cae85065dfda?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600",
+    image: "/photos/tours/cairo-alexandria-fayoum.webp",
     description:
-      "A short trip covering three very different sides of Egypt: Cairo and Giza's ancient sites, a day on Alexandria's Mediterranean coast, and a closing day in Fayoum's lake country with its waterfalls and desert dunes.",
+"A short trip covering three very different sides of Egypt: Cairo and Giza's ancient sites, a day on Alexandria's Mediterranean coast, and a closing day in Fayoum's lake country with its waterfalls and desert dunes.",
     highlights: [
       "The Pyramids of Giza",
       "Alexandria's Bibliotheca and Qaitbay Citadel",
