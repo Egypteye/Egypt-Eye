@@ -136,8 +136,8 @@ try {
     const t = await regionText(page, "tasks-today");
     expect(t.includes("E2E Cal call Maya") && t.includes("10:30"), `today list: ${t.slice(0, 200)}`);
   });
-  await step("the task shows on Home and on Follow-ups as due today", async () => {
-    for (const path of ["/home", "/followups"]) {
+  await step("the task shows on Home and on Today as due today", async () => {
+    for (const path of ["/home", "/ops"]) {
       await page.goto(`${BASE}${path}`);
       const t = await regionText(page, "tasks-due");
       expect(t.includes("E2E Cal call Maya"), `${path} card: ${t.slice(0, 200)}`);
@@ -214,7 +214,7 @@ try {
     const f = await page.locator(`[data-date="${followDate}"] [data-kind="followup"]`).first().getAttribute("href");
     expect(f?.startsWith("/followups/"), `follow-up link: ${f}`);
     const b = await page.locator(`[data-date="${bday}"] [data-kind="birthday"]`).first().getAttribute("href");
-    expect(b === `/customers/${clientId}`, `birthday link: ${b}`);
+    expect(b === null, `a non-admin must not be linked into Customers from a birthday: ${b}`);
   });
   await step("the month and week views open, name the period, and previous/next move it", async () => {
     await page.goto(`${BASE}/calendar?view=month&date=2026-12-14`);

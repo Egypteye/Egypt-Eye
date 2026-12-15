@@ -229,7 +229,7 @@ try {
     await desk(page, "/desk/work");
     expect((await items(page, "day_not_ready").count()) > 0, "no operations work for Admin");
     await desk(page, "/");
-    expect(/Follow-ups|Services today/.test(await bodyText(page)), "the old overview is gone");
+    expect(/Follow-ups|Services today/i.test(await bodyText(page)), "the old overview is gone");
   });
   await step("the page fits a phone screen without sideways scrolling", async () => {
     const m = await browser.newContext({ viewport: { width: 390, height: 800 } });

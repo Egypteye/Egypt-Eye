@@ -78,7 +78,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         <Chip label="Waiting 14+ days" value={summary.aging} bad />
       </ul>
 
-      <div className="grid gap-4 md:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-6 [&>*]:min-w-0">
         <Card title="Needs you now" className="md:col-span-4">
           {now.length === 0 ? (
             <p data-testid="desk-clear" className="text-sm text-ink-soft">

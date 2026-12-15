@@ -215,8 +215,9 @@ try {
     const admin = await dbAs(ADMIN);
     const b = await admin.from("ee_bookings").select("photo_status").eq("ref", ref1);
     expect(b.data?.[0]?.photo_status === "delivered", `register status: ${JSON.stringify(b.data)}`);
-    await page.goto(`${BASE}/register?photos=delivered`);
-    expect((await bodyText(page)).includes(ref1), "the Register does not list it as delivered");
+    // Completed Services lists only finished work (this booking is still to come), so it must not list it yet.
+    await page.goto(`${BASE}/completed?photos=delivered&all=1`);
+    expect(!(await bodyText(page)).includes(ref1), "Completed Services lists a booking whose service has not happened");
   });
   await step("flipping the Register's photo status back reopens the job (Ready for review)", async () => {
     const ops = await dbAs(OPS);

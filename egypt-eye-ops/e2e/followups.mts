@@ -37,6 +37,7 @@ async function step(name: string, fn: () => Promise<void>) {
 function expect(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
 }
+const fuText = async (page: Page) => ((await page.locator("#followups").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
 async function text(page: Page) {
   return ((await page.locator("body").textContent()) ?? "").replace(/\s+/g, " ");
 }
@@ -164,7 +165,7 @@ try {
   });
   await step("the list groups them: Overdue, Today, Next 7 days", async () => {
     await page.goto(`${BASE}/followups`);
-    const sections = await page.locator("section h2").allTextContents();
+    const sections = await page.locator("#followups section h2").allTextContents();
     const joined = sections.join(" | ");
     expect(/Overdue \(1\)/.test(joined), `sections: ${joined}`);
     expect(/Today \(1\)/.test(joined), `sections: ${joined}`);
@@ -179,19 +180,19 @@ try {
   });
   await step("filter: date, platform, status and search", async () => {
     await page.goto(`${BASE}/followups?when=overdue`);
-    let t = await text(page);
+    let t = await fuText(page);
     expect(t.includes("E2E Lead Amira") && !t.includes("E2E Lead Bruno") && !t.includes("E2E Lead Chloe"), "overdue filter wrong");
     await page.goto(`${BASE}/followups?when=today`);
-    t = await text(page);
+    t = await fuText(page);
     expect(t.includes("E2E Lead Bruno") && !t.includes("E2E Lead Amira"), "today filter wrong");
     await page.goto(`${BASE}/followups?platform=Instagram`);
-    t = await text(page);
+    t = await fuText(page);
     expect(t.includes("E2E Lead Bruno") && !t.includes("E2E Lead Amira") && !t.includes("E2E Lead Chloe"), "platform filter wrong");
     await page.goto(`${BASE}/followups?q=111%20222`);
-    t = await text(page);
+    t = await fuText(page);
     expect(t.includes("E2E Lead Amira") && !t.includes("E2E Lead Bruno"), "phone search wrong");
     await page.goto(`${BASE}/followups?show=booked`);
-    expect(!(await text(page)).includes("E2E Lead"), "booked filter should be empty");
+    expect(!(await fuText(page)).includes("E2E Lead"), "booked filter should be empty");
   });
   await step("the dashboard shows the follow-up counts", async () => {
     await page.goto(`${BASE}/`);
@@ -236,7 +237,7 @@ try {
   });
   await step("the customer left the overdue group after being followed up", async () => {
     await page.goto(`${BASE}/followups?when=overdue`);
-    expect(!(await text(page)).includes("E2E Lead Amira"), "still overdue");
+    expect(!(await fuText(page)).includes("E2E Lead Amira"), "still overdue");
   });
   await step("move the reminder", async () => {
     await page.goto(`${BASE}/followups/${leadC}`);
@@ -308,17 +309,18 @@ try {
     expect(t.includes("Client profile"), "client link missing");
     await page.screenshot({ path: `${OUT}/followup-booked.png`, fullPage: true });
   });
-  await step("the client profile points back to the follow-up record", async () => {
+  await step("Reservations sees the client on the follow-up page but is not linked into the Admin-only Customers pages", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
-    await page.click('a:has-text("E2E Lead Amira"):not([href*="followups"])');
-    await page.waitForURL(/\/customers\//);
-    expect((await text(page)).includes("follow-up"), "no follow-up link on the client");
+    expect((await text(page)).includes("E2E Lead Amira"), "client name missing");
+    expect((await page.locator('a[href^="/customers/"]').count()) === 0, "Reservations is linked to a customer profile");
+    await page.goto(`${BASE}/customers`);
+    expect(!page.url().includes("/customers"), "Reservations opened Customers");
   });
   await step("a booked record is off the open list, and shows under Booked", async () => {
     await page.goto(`${BASE}/followups`);
-    expect(!(await text(page)).includes("E2E Lead Amira"), "booked record still on the open list");
+    expect(!(await fuText(page)).includes("E2E Lead Amira"), "booked record still on the open list");
     await page.goto(`${BASE}/followups?show=booked`);
-    expect((await text(page)).includes("E2E Lead Amira"), "not under Booked");
+    expect((await fuText(page)).includes("E2E Lead Amira"), "not under Booked");
   });
   await step("a booked record accepts no more follow-ups", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);

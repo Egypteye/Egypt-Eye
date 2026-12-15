@@ -65,6 +65,9 @@ async function badge(page: Page, href: string): Promise<string | null> {
 }
 
 const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const adm = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const { error: admErr } = await adm.auth.signInWithPassword({ email: "e2e-admin@example.invalid", password: PASS });
+if (admErr) throw new Error(`admin test login failed: ${admErr.message}`);
 const { error: loginErr } = await db.auth.signInWithPassword({ email: RES, password: PASS });
 if (loginErr) throw new Error(`test login failed: ${loginErr.message}`);
 
@@ -154,11 +157,10 @@ try {
     expect((await text(page)).includes("too long"), "no refusal shown");
     expect(((await page.locator('[data-testid="next-action"]').innerText()) ?? "").includes("Send the Fayoum quotation"), "the old action was lost");
   });
-  await step("closing a record drops its planned action, and the customer profile shows the action of an open one", async () => {
+  await step("closing a record drops its planned action, and the lead page shows the action of an open one", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
-    const { data } = await db.from("ee_leads").select("client_id").eq("id", leadA).single();
-    await page.goto(`${BASE}/customers/${data!.client_id}`);
-    expect((await text(page)).includes("Send the Fayoum quotation"), "the profile does not show the open inquiry's action");
+    expect((await text(page)).includes("Send the Fayoum quotation"), "the lead page does not show the open inquiry's action");
+    expect((await page.locator('a[href^="/customers/"]').count()) === 0, "Reservations is linked to the Admin-only Customers pages");
     await page.goto(`${BASE}/followups/${leadA}`);
     await page.fill('input[name="reason"], textarea[name="reason"]', "Not interested");
     await clickAndSettle(page, 'button:has-text("Close this record")');
@@ -169,7 +171,7 @@ try {
   console.log("Menu badges");
   await step("no badge on Follow-ups while nothing is overdue or due today", async () => {
     await page.goto(`${BASE}/home`);
-    expect((await badge(page, "/followups")) === null, "a badge shows with nothing due");
+    expect((await badge(page, "/desk")) === null, "a badge shows with nothing due");
   });
   await step("overdue and due-today records show a count on Follow-ups", async () => {
     const { error } = await db.from("ee_leads").update({ next_followup_on: addDays(today, -3) }).eq("id", leadB);
@@ -177,8 +179,8 @@ try {
     const l3 = await addLead(page, { name: "E2E P1 Chloe", action: "Contact the customer again", preset: "1" });
     await db.from("ee_leads").update({ next_followup_on: today }).eq("id", l3);
     await page.goto(`${BASE}/home`);
-    expect((await badge(page, "/followups")) === "2", `badge was ${await badge(page, "/followups")}`);
-    const label = await page.locator('nav a[href="/followups"] [data-testid="nav-badge"]').getAttribute("aria-label");
+    expect((await badge(page, "/desk")) === "2", `badge was ${await badge(page, "/desk")}`);
+    const label = await page.locator('nav a[href="/desk"] [data-testid="nav-badge"]').getAttribute("aria-label");
     expect(/overdue or due today/.test(label ?? ""), "the badge has no accessible label");
     await page.screenshot({ path: `${OUT}/phase1-badges.png` });
   });
@@ -190,8 +192,8 @@ try {
 
   console.log("Deposit recorded but not confirmed");
   await step("set up: a quoted booking with a deposit, and a confirmed one with none", async () => {
-    const { data: c1 } = await db.from("ee_clients").insert({ name: "E2E P1 Deposit Dina" }).select("id").single();
-    const { data: c2 } = await db.from("ee_clients").insert({ name: "E2E P1 Confirmed Carim" }).select("id").single();
+    const { data: c1 } = await adm.from("ee_clients").insert({ name: "E2E P1 Deposit Dina" }).select("id").single();
+    const { data: c2 } = await adm.from("ee_clients").insert({ name: "E2E P1 Confirmed Carim" }).select("id").single();
     const { data: b1 } = await db.from("ee_bookings").insert({ client_id: c1!.id, status: "quoted", guests: 2, total_cents: 30000, deposit_cents: 5000, service_type: "Tour" }).select("id, ref").single();
     const { data: b2 } = await db.from("ee_bookings").insert({ client_id: c2!.id, status: "confirmed", guests: 3, total_cents: 20000, deposit_cents: 0, service_type: "Photoshoot" }).select("id, ref").single();
     refQuoted = b1!.ref;
@@ -206,11 +208,16 @@ try {
     const { data } = await db.from("ee_bookings").select("status").eq("ref", refQuoted).single();
     expect(data?.status === "quoted", "viewing the page changed the status");
   });
-  await step("the bookings list tags it, and the confirmed booking with no deposit is NOT tagged", async () => {
-    await page.goto(`${BASE}/bookings`);
-    expect((await page.locator('[data-testid="deposit-tag"]').count()) === 1, "wrong number of tags");
-    const tagged = await page.locator('li:has([data-testid="deposit-tag"])').innerText();
-    expect(tagged.includes(refQuoted) && !tagged.includes(refConfirmed), "the wrong booking is tagged");
+  await step("Leads lists it as 'Deposit entered' in In Progress, and the confirmed booking with no deposit is in Confirmed with a 'No deposit recorded' flag", async () => {
+    await page.goto(`${BASE}/leads`);
+    await page.waitForLoadState("networkidle");
+    expect((await page.locator('[data-testid="lead-row"][data-stage="deposit"]').count()) === 1, "wrong number of deposit rows");
+    const tagged = await page.locator('[data-testid="lead-row"][data-stage="deposit"]').innerText();
+    expect(tagged.includes(refQuoted) && !tagged.includes(refConfirmed), "the wrong booking is at the deposit stage");
+    await page.goto(`${BASE}/leads?view=confirmed`);
+    await page.waitForLoadState("networkidle");
+    const conf = await page.locator('[data-testid="lead-row"]', { hasText: refConfirmed }).innerText();
+    expect(/No deposit recorded/.test(conf), "the confirmed booking with no deposit is not flagged");
     await page.screenshot({ path: `${OUT}/phase1-deposit-tag.png` });
   });
   await step("the dashboard lists it under 'Deposit recorded, not confirmed'", async () => {
@@ -218,9 +225,9 @@ try {
     const t = await page.locator('[data-testid="deposit-attention"]').innerText();
     expect(t.includes("E2E P1 Deposit Dina") && !t.includes("E2E P1 Confirmed Carim"), `dashboard section: ${t}`);
   });
-  await step("the Bookings menu link carries the count", async () => {
+  await step("the Leads menu link carries the deposit count", async () => {
     await page.goto(`${BASE}/home`);
-    expect((await badge(page, "/bookings")) === "1", `badge was ${await badge(page, "/bookings")}`);
+    expect((await badge(page, "/leads")) === "1", `badge was ${await badge(page, "/leads")}`);
   });
   await step("confirming the booking (by a person) clears the hint, the tag and the count", async () => {
     await page.goto(`${BASE}/bookings/${refQuoted}`);
@@ -231,7 +238,7 @@ try {
     await page.goto(`${BASE}/bookings/${refQuoted}`);
     expect((await page.locator('[data-testid="deposit-hint"]').count()) === 0, "hint still shown");
     await page.goto(`${BASE}/home`);
-    expect((await badge(page, "/bookings")) === null, "badge still shown");
+    expect((await badge(page, "/leads")) === null, "badge still shown");
   });
 
   console.log("Today badge and roles");
@@ -242,16 +249,16 @@ try {
     await signIn(op, OPS, PASS);
     await op.goto(`${BASE}/home`);
     // Carim's day today has no time and nobody assigned; Dina's (confirmed above) has neither either.
-    expect((await badge(op, "/ops")) === "2", `Today badge was ${await badge(op, "/ops")}`);
-    expect((await badge(op, "/followups")) === null && (await op.locator('nav a[href="/followups"]').count()) === 0, "operations sees a follow-up badge or link");
-    expect((await badge(op, "/bookings")) === null, "operations sees the deposit count");
+    expect((await badge(op, "/calendar")) === "2", `Today badge was ${await badge(op, "/calendar")}`);
+    expect((await badge(op, "/desk")) === null, "operations sees a follow-up badge on My Desk");
+    expect((await badge(op, "/leads")) === null, "operations sees the deposit count");
   });
   await step("assigning a person and a time clears that service from the count", async () => {
     const { data: days } = await db.from("ee_booking_days").select("id, booking_id, ee_bookings!inner(ref)").eq("ee_bookings.ref", refConfirmed);
     const { error } = await db.from("ee_booking_days").update({ pickup_time: "08:00", assigned_to: "E2E Driver" }).eq("id", days![0].id);
     expect(!error, `${error?.message}`);
     await op.goto(`${BASE}/home`);
-    expect((await badge(op, "/ops")) === "1", `Today badge was ${await badge(op, "/ops")}`);
+    expect((await badge(op, "/calendar")) === "1", `Today badge was ${await badge(op, "/calendar")}`);
   });
   await step("operations never sees the deposit hint, on the page or the list", async () => {
     await db.from("ee_bookings").update({ status: "quoted" }).eq("ref", refConfirmed);

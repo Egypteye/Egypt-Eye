@@ -412,7 +412,8 @@ try {
     await page.selectOption('select[name="category"]', "marketing");
     await page.fill('textarea[name="body"]', "Followed us after the reel");
     await clickAndSettle(page, 'button:has-text("Add note")');
-    { const t = await text(page); expect(t.includes("Followed us after the reel"), `note missing (${t.slice(0, 160)})`); }
+    await page.goto(`${BASE}/customers/${gamma}`);
+    { const t = await text(page); expect(t.includes("Followed us after the reel"), "note missing"); }
     await clickAndSettle(page, 'button:has-text("Archive this customer")');
     expect(!(await listHas(page, "q=E2E%20Cust%20Gamma", "E2E Cust Gamma")), "archived customer still in the default list");
     expect(await listHas(page, "q=E2E%20Cust%20Gamma&archived=1", "E2E Cust Gamma"), "archived customer not found with 'include archived'");

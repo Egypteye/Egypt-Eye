@@ -121,8 +121,9 @@ try {
     expect(!t.includes("Booking created") || t.includes("No booking"), "no booking should exist");
   });
   await step("the customer exists in the customer database, separate from the lead", async () => {
-    await page.goto(`${BASE}/customers?q=E2E+P1B+Amal`);
-    expect((await bodyText(page)).includes("E2E P1B Amal"), "customer missing");
+    const c = await dbAs(RES);
+    const { data } = await c.from("ee_clients").select("id").eq("name", "E2E P1B Amal");
+    expect((data?.length ?? 0) === 1, "customer missing");
   });
   await step("the same phone again shows the duplicate warning and saves nothing", async () => {
     await page.goto(`${BASE}/followups/new`);
@@ -149,8 +150,7 @@ try {
   await step("opening the form from a customer profile locks the customer and adds a new inquiry", async () => {
     const c = await dbAs(RES);
     const { data: cl } = await c.from("ee_clients").select("id").eq("name", "E2E P1B Amal").single();
-    await page.goto(`${BASE}/customers/${cl!.id}`);
-    await Promise.all([page.waitForURL(/\/followups\/new\?customer=/), page.click("text=New inquiry")]);
+    await page.goto(`${BASE}/followups/new?customer=${cl!.id}`);
     const t = await bodyText(page);
     expect(t.includes("existing customer") && !(await page.locator('input[name="name"]').count()), "customer fields should be replaced by a summary");
     await page.selectOption('select[name="platform"]', "Website");
@@ -249,10 +249,11 @@ try {
   });
   await step("the default list is My leads; Everyone's leads shows all", async () => {
     await page.goto(`${BASE}/followups?show=all`);
-    const mine = await bodyText(page);
+    const fu = async () => ((await page.locator("#followups").innerText()) ?? "").replace(/\s+/g, " ");
+    const mine = await fu();
     expect(!mine.includes("E2E P1B Nour"), "someone else's lead shown under My leads");
     await page.goto(`${BASE}/followups?show=all&owner=all`);
-    expect((await bodyText(page)).includes("E2E P1B Nour"), "Everyone's leads should include it");
+    expect((await fu()).includes("E2E P1B Nour"), "Everyone's leads should include it");
   });
 
   console.log("Roles");
