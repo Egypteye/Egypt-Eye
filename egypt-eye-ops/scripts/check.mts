@@ -18,6 +18,7 @@ import { isCostKind, latestQuote, profitFor, quoteGap, sortCostLines, summarizeC
 import { AGING_DAYS, bookingWork, bucketFor, deskScope, groupByKind, leadWork, operationsWork, photoWork, priorityByLateness, priorityByServiceDate, quickActions, sortWork, summarize, withAging, ageInDays, type DeskBooking, type DeskLead } from "../src/lib/desk";
 import { DAY_OFF, countAssigned, deskAssignments, groupByRecurrence, occurrencesBetween, occursOn, scheduleLabel, summarizeAssignment, weekdayOf, workingDayOnOrAfter, type Assignment, type Completion } from "../src/lib/assignments";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
+import { EXPECTED_WEEK_MINUTES, cairoToIso, canCorrectAttendance, canSeeAllAttendance, countedMinutes, dayOffOf, formatMinutes, hasAttendance, monthRange, runningSession, sessionState, staleSessions, totalsFor, weekRange, workingDaysIn, type AttendanceRow } from "../src/lib/attendance";
 import { isActive } from "../src/lib/nav";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -1038,6 +1039,53 @@ check("only the completion function stamps a day, and only Admin reopens one, wi
   check("the day sheet no longer offers 'Mark whole booking completed'", !/Mark whole booking completed/.test(read("src/app/(app)/ops/page.tsx")) && /Mark this day completed/.test(read("src/app/(app)/ops/page.tsx")));
 }
 check("Reservations quick actions: Add a lead or booking and Open Leads; only Admin finds customers", quickActions("reservations", "reservations").some((a) => a.href === "/followups/new") && quickActions("reservations", "reservations").some((a) => a.href === "/leads") && !quickActions("reservations", "reservations").some((a) => a.href === "/customers") && quickActions("admin", null).some((a) => a.href === "/customers"));
+
+
+// ---------------------------------------------------------------------------
+// D3 attendance
+// ---------------------------------------------------------------------------
+{
+  const m19 = read("supabase/019_attendance.sql");
+  const NOW = Date.parse("2026-12-15T12:00:00Z");
+  const row = (o: Partial<AttendanceRow>): AttendanceRow => ({ id: "x", user_id: "u", work_date: "2026-12-14", checked_in_at: "2026-12-14T07:00:00Z", checked_out_at: "2026-12-14T14:00:00Z", source: "self", voided_at: null, void_reason: null, ...o });
+  check("the week runs from the day after the day off: Friday off means Saturday to Friday", eq(weekRange("2026-12-15", 5).from, "2026-12-12") && eq(weekRange("2026-12-15", 5).to, "2026-12-18") && eq(weekRange("2026-12-12", 5).from, "2026-12-12") && eq(weekRange("2026-12-18", 5).from, "2026-12-12"));
+  check("a different day off moves the week with it", eq(weekRange("2026-12-15", 0).from, "2026-12-14") && eq(weekRange("2026-12-15", 0).to, "2026-12-20"));
+  check("month range, including a short February", eq(monthRange("2026-12-15").to, "2026-12-31") && eq(monthRange("2026-02-10").from, "2026-02-01") && eq(monthRange("2026-02-10").to, "2026-02-28") && eq(monthRange("2028-02-10").to, "2028-02-29"));
+  check("six working days in a week and 42 hours expected", workingDaysIn("2026-12-12", "2026-12-18", 5) === 6 && EXPECTED_WEEK_MINUTES === 2520);
+  check("the day off setting falls back to Friday when none or nonsense", dayOffOf(null) === 5 && dayOffOf(undefined) === 5 && dayOffOf(9) === 5 && dayOffOf(0) === 0 && dayOffOf(6) === 6);
+  check("only a finished, live session counts towards hours", countedMinutes(row({}), NOW) === 420 && countedMinutes(row({ checked_out_at: null, checked_in_at: "2026-12-15T10:00:00Z" }), NOW) === 0 && countedMinutes(row({ voided_at: "2026-12-14T15:00:00Z" }), NOW) === 0);
+  check("a check-in open for 16 hours is stale and counts for nothing; the system never guesses a check-out", sessionState(row({ checked_out_at: null, checked_in_at: "2026-12-14T20:00:00Z" }), NOW) === "stale" && sessionState(row({ checked_out_at: null, checked_in_at: "2026-12-15T09:00:00Z" }), NOW) === "running" && countedMinutes(row({ checked_out_at: null, checked_in_at: "2026-12-14T20:00:00Z" }), NOW) === 0);
+  check("the running session is found; a stale or voided one is not", runningSession([row({ checked_out_at: null, checked_in_at: "2026-12-15T09:00:00Z" })], NOW) !== null && runningSession([row({ checked_out_at: null, checked_in_at: "2026-12-14T20:00:00Z" })], NOW) === null && runningSession([row({ checked_out_at: null, checked_in_at: "2026-12-15T09:00:00Z", voided_at: "2026-12-15T09:30:00Z" })], NOW) === null && staleSessions([row({ checked_out_at: null, checked_in_at: "2026-12-14T20:00:00Z" })], NOW).length === 1);
+  {
+    const wk = weekRange("2026-12-15", 5);
+    const t = totalsFor([row({}), row({ id: "y", work_date: "2026-12-13", checked_in_at: "2026-12-13T07:00:00Z", checked_out_at: "2026-12-13T09:30:00Z" }), row({ id: "z", work_date: "2026-12-01", checked_in_at: "2026-12-01T07:00:00Z", checked_out_at: "2026-12-01T14:00:00Z" })], wk.from, wk.to, 5, NOW);
+    check("week totals add only sessions that began in the week, and show remaining time", t.workedMinutes === 570 && t.expectedMinutes === 2520 && t.remainingMinutes === 1950 && t.extraMinutes === 0 && t.sessions === 2);
+    const x = totalsFor([row({ checked_out_at: "2026-12-14T23:00:00Z" })], wk.from, wk.to, 5, NOW);
+    check("extra time is worked minus expected, never negative", totalsFor(Array.from({ length: 7 }, (_, i) => row({ id: `d${i}`, work_date: "2026-12-14" })), wk.from, wk.to, 5, NOW).extraMinutes === 420 * 7 - 2520 && x.extraMinutes === 0);
+    check("a voided session is excluded from totals", totalsFor([row({ voided_at: "2026-12-14T15:00:00Z" })], wk.from, wk.to, 5, NOW).workedMinutes === 0);
+  }
+  check("durations read as hours and minutes", formatMinutes(425) === "7h 05m" && formatMinutes(45) === "45m" && formatMinutes(0) === "0m" && formatMinutes(-5) === "0m");
+  check("Cairo local time converts to the exact instant, winter and summer", cairoToIso("2026-12-14", "09:30") === "2026-12-14T07:30:00.000Z" && cairoToIso("2026-07-15", "09:30") === "2026-07-15T06:30:00.000Z");
+  check("an impossible date or time is refused, not turned into something else", cairoToIso("2026-02-30", "09:00") === null && cairoToIso("2026-12-14", "25:00") === null && cairoToIso("2026-12-14", "9:30") === null && cairoToIso("", "") === null);
+  check("who has attendance: Admin, Reservations, Operations, Marketing, Photo Editor; the Inspector reads but has none", hasAttendance("admin") && hasAttendance("reservations") && hasAttendance("operations") && hasAttendance("marketing") && hasAttendance("photo_editor") && !hasAttendance("inspector"));
+  check("Admin and the Inspector see everyone's attendance; only Admin corrects", canSeeAllAttendance("admin") && canSeeAllAttendance("inspector") && !canSeeAllAttendance("reservations") && !canSeeAllAttendance("photo_editor") && canCorrectAttendance("admin") && !canCorrectAttendance("inspector") && !canCorrectAttendance("operations"));
+  check("migration 019 is additive: no drop, truncate or change to an existing table", !/drop\s+table|drop\s+column|truncate|alter\s+table\s+public\.ee_(staff|bookings|clients|leads|booking_days)/i.test(m19.replace(/--[^\n]*/g, "")));
+  check("nobody writes attendance directly: the app role has SELECT only on all three tables", /grant select on public\.ee_attendance to authenticated/.test(m19) && /grant select on public\.ee_attendance_edits to authenticated/.test(m19) && /grant select on public\.ee_attendance_settings to authenticated/.test(m19) && !/grant[^;]*\b(insert|update|delete)\b[^;]*on public\.ee_attendance/.test(m19));
+  check("check-in and check-out are for the signed-in person only, on the database clock, one open session at a time", /function public\.ee_check_in/.test(m19) && /auth\.uid\(\), \(v_now at time zone/.test(m19) && /clock_timestamp\(\)/.test(m19) && /pg_advisory_xact_lock/.test(m19) && /You are already checked in/.test(m19) && /more than 16 hours old/.test(m19));
+  check("add, correct, void and day off are Admin-only in the database, and each needs a reason (day off excepted)", (m19.match(/Only Admin can/g) ?? []).length >= 4 && (m19.match(/Give a reason\./g) ?? []).length >= 3);
+  check("every correction keeps the old and new times in an add-only history", /insert into public\.ee_attendance_edits/.test(m19) && (m19.match(/insert into public\.ee_attendance_edits/g) ?? []).length === 3 && /old_in, old_out, new_in, new_out/.test(m19));
+  check("a person sees only their own sessions; Admin and the Inspector see all (row-level security)", /ee_attendance_select[\s\S]*ee_role\(\) in \('admin', 'inspector'\) or \(user_id = auth\.uid\(\)/.test(m19) && /enable row level security/.test(m19) && (m19.match(/enable row level security/g) ?? []).length === 3);
+  check("every function is SECURITY DEFINER with a fixed search_path, and none is open to anon", (m19.match(/security definer/g) ?? []).length === 8 && (m19.match(/set search_path = public, pg_temp/g) ?? []).length === (m19.match(/^create or replace function/gm) ?? []).length && !/grant execute[^;]*to anon/.test(m19));
+  check("no location, IP, device or screen capture is stored", !/\b(latitude|longitude|geo|ip_address|user_agent|device|screenshot)\b/i.test(m19.replace(/--[^\n]*/g, "")));
+  {
+    const appSrc = [read("src/app/(app)/attendance/actions.ts"), read("src/app/(app)/attendance/page.tsx"), read("src/lib/attendance-queries.ts"), read("src/components/AttendanceCard.tsx")].join("\n");
+    check("the app never writes attendance tables directly: only the database functions", !/from\("ee_attendance[a-z_]*"\)\s*\.\s*(insert|update|delete|upsert)/.test(appSrc) && /rpc\("ee_check_in"\)/.test(appSrc) && /rpc\("ee_check_out"\)/.test(appSrc) && /rpc\("ee_attendance_correct"/.test(appSrc));
+    const pg = read("src/app/(app)/attendance/page.tsx");
+    check("the Attendance page sends away anyone who has neither their own attendance nor the right to review", /if \(!own && !all\) redirect\("\/desk"\)/.test(pg));
+    check("the desk shows the attendance card only to people who have attendance", /attendanceOn \? myAttendance/.test(read("src/app/(app)/desk/page.tsx")) && quickActions("admin", null).some((a) => a.href === "/attendance") && quickActions("inspector", null).some((a) => a.href === "/attendance") && !quickActions("reservations", "reservations").some((a) => a.href === "/attendance"));
+    check("every attendance action starts with requireStaff and re-checks the role first", (read("src/app/(app)/attendance/actions.ts").match(/await requireStaff\(\)/g) ?? []).length === 6 && (read("src/app/(app)/attendance/actions.ts").match(/canCorrectAttendance\(staff\.role\)/g) ?? []).length === 4);
+  }
+}
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

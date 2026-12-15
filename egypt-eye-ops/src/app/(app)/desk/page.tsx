@@ -5,6 +5,9 @@ import { AssignedRow, WorkRow } from "@/components/DeskParts";
 import { FollowupsSection, type FollowupParams } from "@/components/FollowupsSection";
 import { countAssigned, groupByRecurrence } from "@/lib/assignments";
 import { myAssignedWork, myDepartmentTasks } from "@/lib/assignment-queries";
+import { AttendanceCard } from "@/components/AttendanceCard";
+import { hasAttendance } from "@/lib/attendance";
+import { myAttendance } from "@/lib/attendance-queries";
 import { requireStaff } from "@/lib/auth";
 import { dueBucket, formatDate, todayInCairo } from "@/lib/dates";
 import { KIND_LABELS, deskScope, groupByKind, quickActions, sortWork, summarize, type WorkItem } from "@/lib/desk";
@@ -26,11 +29,14 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const { ok, error, ...followupParams } = await searchParams;
   const today = todayInCairo();
   const scope = deskScope(staff.role, staff.department);
-  const [desk, recent, assigned, teamTasks] = await Promise.all([
+  const attendanceOn = hasAttendance(staff.role);
+  const nowMs = Date.now();
+  const [desk, recent, assigned, teamTasks, attendance] = await Promise.all([
     loadDesk(supabase, { userId: staff.userId, role: staff.role, department: staff.department }, today),
     myRecentActivity(supabase, staff.userId),
     myAssignedWork(supabase, staff.userId, today),
     canWorkTasks(staff.role) ? myDepartmentTasks(supabase, staff.userId) : Promise.resolve({ tasks: [], failed: false }),
+    attendanceOn ? myAttendance(supabase, staff.userId, `${today.slice(0, 7)}-01`) : Promise.resolve(null),
   ]);
   const failedParts = [...desk.failed, ...(assigned.failed ? ["assigned tasks"] : []), ...(teamTasks.failed ? ["department tasks"] : [])];
   const mine = countAssigned(assigned.items);
@@ -102,6 +108,10 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         </Card>
+
+        {attendance ? (
+          <AttendanceCard rows={attendance.rows} dayOff={attendance.dayOff} today={today} nowMs={nowMs} returnTo="/desk" failed={attendance.failed} />
+        ) : null}
 
         {canSeeFollowups(staff.role) ? <FollowupsSection supabase={supabase} staff={staff} params={followupParams} /> : null}
 
