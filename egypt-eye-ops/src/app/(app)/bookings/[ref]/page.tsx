@@ -26,7 +26,7 @@ import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { latestQuote, quoteGap, type CostLine, type Quote } from "@/lib/costs";
 import { costsForBooking, quotesForLead } from "@/lib/cost-queries";
-import { formatDate, formatTime } from "@/lib/dates";
+import { formatDate, formatTime, todayInCairo } from "@/lib/dates";
 import { formatStamp } from "@/lib/history";
 import { PHOTO_JOB_LABELS } from "@/lib/photos";
 import { groupByDay } from "@/lib/itinerary";
@@ -35,11 +35,12 @@ import { photoJobForBooking } from "@/lib/photo-queries";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { bookingChanges, getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
-import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings, canSeeCosts, canSeeQuotes } from "@/lib/roles";
+import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings, canSeeCosts, canSeeCustomers, canSeeQuotes } from "@/lib/roles";
 import {
   addDayAction,
   removeDayAction,
   setStatusAction,
+  completeDayAction,
   updateBookingAction,
   updateRegisterDetailsAction,
   updateOpsNotesAction,
@@ -55,7 +56,7 @@ export default async function BookingPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
-  if (!canSeeBookings(staff.role)) redirect("/customers");
+  if (!canSeeBookings(staff.role)) redirect("/home");
   const { ref } = await params;
   const { ok, error } = await searchParams;
 
@@ -133,9 +134,13 @@ export default async function BookingPage({
         <div className="space-y-4 lg:col-span-3">
           <Card title="Client">
             <p className="text-lg font-semibold text-ink">
-              <Link href={`/customers/${client.id}`} className="underline decoration-gold-dark/50 hover:decoration-gold-dark">
-                {client.name}
-              </Link>
+              {canSeeCustomers(staff.role) ? (
+                <Link href={`/customers/${client.id}`} className="underline decoration-gold-dark/50 hover:decoration-gold-dark">
+                  {client.name}
+                </Link>
+              ) : (
+                client.name
+              )}
             </p>
             {client.phone ? (
               <p className="text-sm">
@@ -165,7 +170,10 @@ export default async function BookingPage({
                 <li key={d.id} className="rounded-lg border border-black/10">
                   <details open={days.length === 1}>
                     <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2">
-                      <span className="font-semibold text-ink">{formatDate(d.service_date)}</span>
+                      <span className="font-semibold text-ink">
+                        {formatDate(d.service_date)}
+                        {d.completed_at ? <span className="ml-2 rounded-full bg-nile/10 px-2 py-0.5 text-xs font-semibold text-nile">Completed</span> : null}
+                      </span>
                       <span className="text-sm text-ink-soft">
                         {formatTime(d.pickup_time) ?? "Time TBC"} · {d.assigned_to ?? "Unassigned"}
                       </span>
@@ -173,7 +181,15 @@ export default async function BookingPage({
                     <div className="space-y-3 border-t border-black/5 px-3 py-3">
                       <DayItems bookingRef={booking.ref} dayId={d.id} items={itemsByDay.get(d.id) ?? []} suppliers={suppliers} returnTo={here} canEdit={editOps} />
                       <DayForm bookingRef={booking.ref} day={d} names={names} returnTo={here} canEdit={editOps} canEditDate={editDays} />
-                      {editDays && days.length > 1 ? (
+                      {!d.completed_at && editOps && booking.status === "confirmed" && d.service_date <= todayInCairo() ? (
+                        <form action={completeDayAction.bind(null, d.id, booking.ref)}>
+                          <input type="hidden" name="returnTo" value={here} />
+                          <button type="submit" className={buttonQuietClass} data-testid="complete-day">
+                            Mark this day completed
+                          </button>
+                        </form>
+                      ) : null}
+                      {editDays && days.length > 1 && !d.completed_at ? (
                         <form action={removeDayAction.bind(null, booking.ref, d.id)}>
                           <button type="submit" className={buttonDangerClass}>
                             Remove this day

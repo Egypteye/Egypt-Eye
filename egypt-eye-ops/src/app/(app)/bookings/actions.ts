@@ -263,6 +263,41 @@ export async function setStatusAction(ref: string, formData: FormData) {
 }
 
 // ---------------------------------------------------------------------------
+// Completion, one service day at a time
+// ---------------------------------------------------------------------------
+
+/** Record that one service day was delivered. The booking becomes completed
+ *  only when no open day is left (the database decides). */
+export async function completeDayAction(dayId: string, ref: string, formData: FormData) {
+  const { supabase, staff } = await requireStaff();
+  const back = safeReturnTo(formData.get("returnTo"), `/bookings/${encodeURIComponent(ref)}`);
+  if (!isUuid(dayId)) fail(back, "That day doesn't exist.");
+  if (!canEditOps(staff.role)) fail(back, "Your role can't record a service as completed.");
+
+  const { data, error } = await supabase.rpc("ee_complete_service_day", { p_day: dayId });
+  if (error) fail(back, friendlyError(error));
+
+  for (const path of [`/bookings/${encodeURIComponent(ref)}`, "/ops", "/completed", "/leads", "/calendar", "/"]) revalidatePath(path);
+  done(back, data === "booking" ? "That was the last day: the booking is now completed." : "Day recorded as completed.");
+}
+
+/** Admin only: undo a completion, with a reason that is kept in the history. */
+export async function reopenDayAction(dayId: string, ref: string, formData: FormData) {
+  const { supabase, staff } = await requireStaff();
+  const back = safeReturnTo(formData.get("returnTo"), `/bookings/${encodeURIComponent(ref)}`);
+  if (!isUuid(dayId)) fail(back, "That day doesn't exist.");
+  if (staff.role !== "admin") fail(back, "Only an admin can reopen a completed day.");
+  const reason = text(formData, "reason");
+  if (!reason) fail(back, "Give a reason for reopening this day.");
+
+  const { error } = await supabase.rpc("ee_reopen_service_day", { p_day: dayId, p_reason: reason });
+  if (error) fail(back, friendlyError(error));
+
+  for (const path of [`/bookings/${encodeURIComponent(ref)}`, "/ops", "/completed", "/leads", "/calendar", "/"]) revalidatePath(path);
+  done(back, "Day reopened.");
+}
+
+// ---------------------------------------------------------------------------
 // Days
 // ---------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@ import { photoQueueSafe } from "@/lib/photo-queries";
 import { groupByDay } from "@/lib/itinerary";
 import { itemsForDays, listSuppliersSafe } from "@/lib/itinerary-queries";
 import { tasksDueSafe } from "@/lib/task-queries";
-import { setStatusAction } from "../bookings/actions";
+import { completeDayAction, reopenDayAction } from "../bookings/actions";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -27,7 +27,7 @@ export default async function OpsPage({
   searchParams: Promise<{ date?: string; ok?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
-  if (!canSeeBookings(staff.role)) redirect("/customers");
+  if (!canSeeBookings(staff.role)) redirect("/home");
   const { date: rawDate, ok, error } = await searchParams;
   const today = todayInCairo();
   const date = isIsoDate(rawDate) ? rawDate : today;
@@ -163,12 +163,30 @@ export default async function OpsPage({
                     </div>
                   </details>
                 ) : null}
-                {editOps && r.booking.status === "confirmed" ? (
-                  <form action={setStatusAction.bind(null, r.booking.ref)} className="border-t border-black/5 px-4 py-3">
-                    <input type="hidden" name="status" value="completed" />
+                {r.completed_at ? (
+                  <div className="border-t border-black/5 px-4 py-3 text-sm" data-testid="day-done">
+                    <p className="font-semibold text-nile">
+                      Completed {formatDate(todayInCairo(new Date(r.completed_at)))}
+                      {r.completed_by_name ? ` by ${r.completed_by_name}` : ""}
+                    </p>
+                    {staff.role === "admin" ? (
+                      <form action={reopenDayAction.bind(null, r.id, r.booking.ref)} className="mt-2 flex flex-wrap items-end gap-2">
+                        <input type="hidden" name="returnTo" value={here} />
+                        <label className="text-xs font-semibold text-ink-soft">
+                          Reason to reopen
+                          <input name="reason" required className="mt-1 block min-h-11 rounded-lg border border-black/15 px-3 text-sm" />
+                        </label>
+                        <button type="submit" className={buttonQuietClass}>
+                          Reopen this day
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
+                ) : editOps && r.booking.status === "confirmed" && r.service_date <= today ? (
+                  <form action={completeDayAction.bind(null, r.id, r.booking.ref)} className="border-t border-black/5 px-4 py-3">
                     <input type="hidden" name="returnTo" value={here} />
-                    <button type="submit" className={buttonQuietClass}>
-                      Mark whole booking completed
+                    <button type="submit" className={buttonQuietClass} data-testid="complete-day">
+                      Mark this day completed
                     </button>
                   </form>
                 ) : null}

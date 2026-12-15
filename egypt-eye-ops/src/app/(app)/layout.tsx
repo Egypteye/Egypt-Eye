@@ -1,10 +1,11 @@
-import { Nav, type NavItem } from "@/components/Nav";
+import { Nav } from "@/components/Nav";
+import type { NavItem } from "@/lib/nav";
 import { buttonQuietClass } from "@/components/ui";
 import { badgeText } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
-import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups, canSeePhotos, canSeeSuppliers } from "@/lib/roles";
+import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCompleted, canSeeCustomers, canSeeFollowups, canSeeLeads, canSeePhotos, canSeeSuppliers } from "@/lib/roles";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -21,20 +22,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     confirm: canEditBookings(staff.role),
   }).catch(() => ({ followups: 0, today: 0, deposits: 0 }));
 
-  // Marketing works with customers only: no bookings, prices or daily operations.
-  // My Desk is the work centre; the old booking overview stays at "/" and is linked from its Quick actions.
-  const items: NavItem[] = [{ href: "/home", label: "Home" }, { href: "/desk", label: "My Desk" }];
-  if (canSeeFollowups(staff.role)) items.push({ href: "/followups", label: "Follow-ups", badge: badgeText(counts.followups), badgeLabel: `${counts.followups} overdue or due today` });
-  if (canSeeBookings(staff.role)) items.push(
-      { href: "/ops", label: "Today", badge: badgeText(counts.today), badgeLabel: `${counts.today} confirmed services this week need a time or a person` },
-      { href: "/bookings", label: "Bookings", badge: badgeText(counts.deposits), badgeLabel: `${counts.deposits} with a deposit but not confirmed` },
-      { href: "/register", label: "Register" },
-    );
-  if (canSeeSuppliers(staff.role)) items.push({ href: "/suppliers", label: "Suppliers" });
-  if (canSeeCustomers(staff.role)) items.push({ href: "/customers", label: "Customers" });
-  if (canSeePhotos(staff.role)) items.push({ href: "/photos", label: "Photos" });
-  if (canSeeCalendar(staff.role)) items.push({ href: "/calendar", label: "Calendar" }, { href: "/tasks", label: "Tasks" });
+  // One list, one order, the same words for everybody; a tab appears only if the
+  // person may use it (and the database refuses it to everyone else anyway).
+  //   My Desk -> Team -> Customers -> Completed Services -> Leads -> Calendar
+  // Follow-ups no longer have a tab: they live on My Desk, on the same lead records.
+  const items: NavItem[] = [
+    { href: "/home", label: "Home" },
+    { href: "/desk", label: "My Desk", badge: badgeText(counts.followups), badgeLabel: `${counts.followups} follow-ups overdue or due today`, match: ["/followups"] },
+  ];
   if (canManageTeam(staff.role)) items.push({ href: "/team", label: "Team" });
+  if (canSeeCustomers(staff.role)) items.push({ href: "/customers", label: "Customers" });
+  if (canSeeCompleted(staff.role)) items.push({ href: "/completed", label: "Completed Services", match: ["/register"] });
+  if (canSeeLeads(staff.role)) {
+    items.push({ href: "/leads", label: "Leads", badge: badgeText(counts.deposits), badgeLabel: `${counts.deposits} with a deposit but not confirmed`, match: ["/bookings"] });
+  }
+  if (canSeeCalendar(staff.role)) {
+    items.push({
+      href: "/calendar",
+      label: "Calendar",
+      badge: canSeeBookings(staff.role) ? badgeText(counts.today) : null,
+      badgeLabel: `${counts.today} confirmed services this week need a time or a person`,
+      match: ["/ops"],
+    });
+  }
+  // Still here, a little quieter: nothing useful was removed.
+  if (canSeePhotos(staff.role)) items.push({ href: "/photos", label: "Photos", secondary: true });
+  if (canSeeSuppliers(staff.role)) items.push({ href: "/suppliers", label: "Suppliers", secondary: true });
+  if (canSeeCalendar(staff.role)) items.push({ href: "/tasks", label: "Tasks", secondary: true });
 
   return (
     <div className="min-h-screen">

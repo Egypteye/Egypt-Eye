@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, Flash, ReadOnlyNote } from "@/components/ui";
 import { AssignedRow, WorkRow } from "@/components/DeskParts";
+import { FollowupsSection, type FollowupParams } from "@/components/FollowupsSection";
 import { countAssigned, groupByRecurrence } from "@/lib/assignments";
 import { myAssignedWork, myDepartmentTasks } from "@/lib/assignment-queries";
 import { requireStaff } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { dueBucket, formatDate, todayInCairo } from "@/lib/dates";
 import { KIND_LABELS, deskScope, groupByKind, quickActions, sortWork, summarize, type WorkItem } from "@/lib/desk";
 import { loadDesk, myRecentActivity } from "@/lib/desk-queries";
 import { formatStamp } from "@/lib/history";
-import { canWorkTasks } from "@/lib/roles";
+import { canSeeFollowups, canWorkTasks } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "My Desk" };
 
@@ -20,9 +21,9 @@ function needsNow(items: WorkItem[]): WorkItem[] {
 
 const PER_CARD = 4;
 
-export default async function DeskPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function DeskPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string } & FollowupParams> }) {
   const { supabase, staff } = await requireStaff();
-  const { ok, error } = await searchParams;
+  const { ok, error, ...followupParams } = await searchParams;
   const today = todayInCairo();
   const scope = deskScope(staff.role, staff.department);
   const [desk, recent, assigned, teamTasks] = await Promise.all([
@@ -101,6 +102,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         </Card>
+
+        {canSeeFollowups(staff.role) ? <FollowupsSection supabase={supabase} staff={staff} params={followupParams} /> : null}
 
         {taskGroups.length > 0 ? (
           <Card

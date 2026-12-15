@@ -388,10 +388,11 @@ export function quickActions(role: Role, department: Department | null): QuickAc
   if (role === "photo_editor") return [{ label: "Open the photo queue", href: "/photos" }];
   const scope = deskScope(role, department).label;
   const out: QuickAction[] = [];
-  if (role === "admin" || scope === "Reservations") out.push({ label: "Add a lead or booking", href: "/followups/new" }, { label: "Find a customer", href: "/customers" }, { label: "Open follow-ups", href: "/followups" });
+  if (role === "admin" || scope === "Reservations") out.push({ label: "Add a lead or booking", href: "/followups/new" }, { label: "Open Leads", href: "/leads" });
+  if (role === "admin") out.push({ label: "Find a customer", href: "/customers" });
   if (role === "admin" || scope === "Operations") out.push({ label: "Today's services", href: "/ops" }, { label: "Manage suppliers", href: "/suppliers" });
-  if (role === "inspector") out.push({ label: "Open the register", href: "/register" }, { label: "Open follow-ups", href: "/followups" });
-  if (scope === "Marketing") out.push({ label: "Find a customer", href: "/customers" });
+  if (role === "inspector") out.push({ label: "Open Leads", href: "/leads" }, { label: "Completed Services", href: "/completed" });
+  if (scope === "Marketing") out.push({ label: "Completed Services", href: "/completed" });
   out.push({ label: "Calendar", href: "/calendar" }, { label: "Tasks", href: "/tasks" });
   if (canSeeBookings(role)) out.push({ label: "Business overview", href: "/" });
   if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team", href: "/team" });

@@ -35,7 +35,7 @@ import {
   type ObjectiveView,
   type Person,
 } from "@/lib/home-queries";
-import { canManageHome, canManageTeam, canSeeBookings, canSeeFollowups, canSeePhotos, canSeeSuppliers, taskDepartmentsFor } from "@/lib/roles";
+import { canManageHome, canManageTeam, canSeeBookings, canSeeCustomers, canSeeFollowups, canSeePhotos, canSeeSuppliers, taskDepartmentsFor } from "@/lib/roles";
 import { tasksDueSafe } from "@/lib/task-queries";
 import { AvatarUploader } from "./AvatarUploader";
 import {
@@ -209,12 +209,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const links: { href: string; label: string; hint: string }[] = [];
   if (canSeeBookings(staff.role)) links.push({ href: "/", label: "Dashboard", hint: "Bookings at a glance" });
-  if (canSeeFollowups(staff.role)) links.push({ href: "/followups", label: "Follow-ups", hint: "Who to contact today" });
-  if (canSeeBookings(staff.role)) links.push({ href: "/ops", label: "Today", hint: "What is happening on the ground" });
+  if (canSeeFollowups(staff.role)) links.push({ href: "/desk#followups", label: "Follow-ups", hint: "Who to contact today" });
+  if (canSeeBookings(staff.role)) links.push({ href: "/leads", label: "Leads", hint: "In progress, and confirmed and upcoming" });
+  links.push({ href: "/calendar", label: "Calendar", hint: "Every confirmed service, past and future" });
   if (canSeePhotos(staff.role)) links.push({ href: "/photos", label: "Photos", hint: "Photo editing and delivery" });
   if (canSeeSuppliers(staff.role)) links.push({ href: "/suppliers", label: "Suppliers", hint: "Guides, drivers and vehicles" });
-  if (staff.role !== "photo_editor") links.push({ href: "/customers", label: "Customers", hint: "Everyone we have worked with" });
-  if (canSeeBookings(staff.role)) links.push({ href: "/register", label: "Register", hint: "Every booking, in order" });
+  if (canSeeCustomers(staff.role)) links.push({ href: "/customers", label: "Customers", hint: "Everyone we have worked with" });
+  links.push({ href: "/completed", label: "Completed Services", hint: "Work that has been done" });
   if (canManageTeam(staff.role)) links.push({ href: "/team", label: "Team", hint: "Roles, titles and access" });
 
   return (

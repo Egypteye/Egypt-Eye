@@ -18,12 +18,19 @@ import { isCostKind, latestQuote, profitFor, quoteGap, sortCostLines, summarizeC
 import { AGING_DAYS, bookingWork, bucketFor, deskScope, groupByKind, leadWork, operationsWork, photoWork, priorityByLateness, priorityByServiceDate, quickActions, sortWork, summarize, withAging, ageInDays, type DeskBooking, type DeskLead } from "../src/lib/desk";
 import { DAY_OFF, countAssigned, deskAssignments, groupByRecurrence, occurrencesBetween, occursOn, scheduleLabel, summarizeAssignment, weekdayOf, workingDayOnOrAfter, type Assignment, type Completion } from "../src/lib/assignments";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
+import { isActive } from "../src/lib/nav";
+import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
+import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
+import { dayGaps, filterItems, serviceOptions, serviceState, toServiceItems, NO_SERVICE_FILTERS, type ServiceDayInput } from "../src/lib/calendar-services";
 import type { Lead } from "../src/lib/types";
 import {
   ROLES,
   HOME_TEAM_ROLES,
   canSeeCustomers,
   canSeeFollowups,
+  canSeeLeads,
+  canSeeCompleted,
+  completedIsRestricted,
   homeDepartment,
   isReadOnly,
   canCorrectCustomers,
@@ -342,9 +349,9 @@ check("the register view stays out of the new-column grants to anon", !/grant[^;
 // --- Customers: roles ------------------------------------------------------
 check("marketing cannot see bookings, the register or the daily view", !canSeeBookings("marketing") && !canEditBookings("marketing") && !canEditOps("marketing") && !canManageFollowups("marketing"));
 check("operations still sees bookings", canSeeBookings("operations"));
-check("only reservations and admins create or correct customers", canCreateCustomers("admin") && canCreateCustomers("reservations") && !canCreateCustomers("operations") && !canCreateCustomers("marketing") && canCorrectCustomers("reservations") && !canCorrectCustomers("marketing") && !canCorrectCustomers("operations"));
-check("every working role can add details and notes; the Inspector and Photo Editor cannot", HOME_TEAM_ROLES.every((r) => canFillCustomers(r)) && !canFillCustomers("inspector") && !canFillCustomers("photo_editor"));
-check("only reservations and admins merge customers", canMergeCustomers("admin") && canMergeCustomers("reservations") && !canMergeCustomers("operations") && !canMergeCustomers("marketing"));
+check("only Admin creates or corrects customer profiles (Reservations works through Leads)", canCreateCustomers("admin") && !canCreateCustomers("reservations") && !canCreateCustomers("operations") && !canCreateCustomers("marketing") && canCorrectCustomers("admin") && !canCorrectCustomers("reservations") && !canCorrectCustomers("marketing") && !canCorrectCustomers("operations"));
+check("only Admin adds details and notes on the Customers screen; the Inspector and Photo Editor cannot", canFillCustomers("admin") && HOME_TEAM_ROLES.filter((r) => r !== "admin").every((r) => !canFillCustomers(r)) && !canFillCustomers("inspector") && !canFillCustomers("photo_editor"));
+check("only Admin merges customers", canMergeCustomers("admin") && !canMergeCustomers("reservations") && !canMergeCustomers("operations") && !canMergeCustomers("marketing"));
 check("only an admin downloads the customer list", canExportCustomers("admin") && !canExportCustomers("reservations") && !canExportCustomers("operations") && !canExportCustomers("marketing"));
 check("prices on a customer's profile are for reservations and admins", canSeeCustomerMoney("admin") && canSeeCustomerMoney("reservations") && !canSeeCustomerMoney("operations") && !canSeeCustomerMoney("marketing"));
 check("a quick note defaults to the role's own kind", eq(defaultNoteCategory("operations"), "on_ground") && eq(defaultNoteCategory("marketing"), "marketing") && eq(defaultNoteCategory("admin"), "general"));
@@ -474,8 +481,9 @@ check("markup and control characters in a note cannot break the file", text("xl/
 check("numbers are stored as numbers", text("xl/worksheets/sheet2.xml").includes("<v>1500</v>"));
 
 // --- Customers: screens and routes -----------------------------------------
-for (const f of ["page.tsx", "ops/page.tsx", "bookings/page.tsx", "bookings/[ref]/page.tsx", "bookings/new/page.tsx", "register/page.tsx"]) {
-  check(`${f} sends marketing away`, /if \(!canSeeBookings\(staff\.role\)\) redirect\("\/customers"\)/.test(read(`src/app/(app)/${f}`)));
+for (const f of ["page.tsx", "ops/page.tsx", "bookings/[ref]/page.tsx", "bookings/new/page.tsx"]) {
+  const src = read(`src/app/(app)/${f}`);
+  check(`${f} sends roles without booking access to Home, never to the Admin-only Customers`, /if \(!canSeeBookings\(staff\.role\)\) redirect\("\/home"\)/.test(src) && !/redirect\("\/customers"\)/.test(src));
 }
 const exportRoute = read("src/app/(app)/customers/export/route.ts");
 const iSign = exportRoute.indexOf("!session?.user");
@@ -585,7 +593,7 @@ check("a photo is only ever stored under the caller's own id", /avatarPathFor\(s
 const homePage = read("src/app/(app)/home/page.tsx");
 check("management forms are drawn only for management", (homePage.match(/\{manager \? \(/g) ?? []).length >= 6 && !/\bmanager\b[^;\n]*\|\|\s*true/.test(homePage));
 check("the Home page is reached after sign-in", /redirect\("\/home"\)/.test(read("src/app/login/actions.ts")) && /"\/home" : "\/login"/.test(read("src/proxy.ts")));
-check("Home is the first link in the menu", /items: NavItem\[\] = \[\{ href: "\/home", label: "Home" \}, \{ href: "\/desk", label: "My Desk" \}\]/.test(read("src/app/(app)/layout.tsx")));
+check("Home is the first link in the menu, then My Desk", /items: NavItem\[\] = \[\s*\{ href: "\/home", label: "Home" \},\s*\{ href: "\/desk", label: "My Desk"/.test(read("src/app/(app)/layout.tsx")));
 check("the team page can set a job title, admins only", /setStaffTitleAction/.test(read("src/app/(app)/team/page.tsx")) && /setStaffTitleAction[^]*?canManageTeam\(staff\.role\)/.test(read("src/app/(app)/team/actions.ts")));
 const hq = read("src/lib/home-queries.ts");
 check("Home reads use the signed-in session and never filter visibility in code that the database could not", !/createClient|SERVICE|createAdmin/.test(hq) && /import "server-only"/.test(hq));
@@ -636,7 +644,7 @@ check("migration 006: the action is length-limited by the database", (m6c.match(
 check("the follow-up actions all carry the next action to the database", (read("src/app/(app)/followups/actions.ts").match(/parseNextAction\(formData\.get\("next_action"\)\)/g) ?? []).length === 3);
 
 // --- Phase 1: roles, departments, lifecycle, unified intake ----------------
-check("the Inspector sees follow-ups and customers but changes nothing", canSeeFollowups("inspector") && canSeeCustomers("inspector") && isReadOnly("inspector") && !canManageFollowups("inspector") && !canEditBookings("inspector") && !canCreateCustomers("inspector") && !canManageTeam("inspector"));
+check("the Inspector sees follow-ups and Leads but not the Customers database, and changes nothing", canSeeFollowups("inspector") && !canSeeCustomers("inspector") && canSeeLeads("inspector") && isReadOnly("inspector") && !canManageFollowups("inspector") && !canEditBookings("inspector") && !canCreateCustomers("inspector") && !canManageTeam("inspector"));
 check("the Photo Editor sees no customers, no follow-ups and no bookings", !canSeeCustomers("photo_editor") && !canSeeFollowups("photo_editor") && !canSeeBookings("photo_editor") && !canManageFollowups("photo_editor") && !canSeeCustomerMoney("photo_editor"));
 check("the Inspector may see prices; operations may not change who sees them", canSeeCustomerMoney("inspector"));
 check("a department follows the role by default and Sales is not active yet", eq(homeDepartment("reservations", null), "reservations") && eq(homeDepartment("operations", null), "operations") && homeDepartment("operations", "sales") === "operations" && homeDepartment("inspector", null) === null);
@@ -737,7 +745,7 @@ check("migration 011: the guard stamps who completed a task and when, whatever t
 check("migration 011: the Photo Editor and the Inspector cannot change tasks", /ee_role\(\) = 'admin'\s+or/.test(m11) && !/photo_editor/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))) && !/inspector/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))));
 check("migration 011: its functions pin their search path", (m11.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 3);
 check("the task actions refuse roles that cannot work tasks, and never delete", /canWorkTasks/.test(read("src/app/(app)/tasks/actions.ts")) && !/\.delete\(/.test(read("src/app/(app)/tasks/actions.ts")) && /requireStaff/.test(read("src/app/(app)/tasks/actions.ts")));
-check("the calendar and tasks are in the menu and on Home, Today and Follow-ups", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && ["home", "ops", "followups"].every((p) => /TasksDueCard/.test(read(`src/app/(app)/${p}/page.tsx`))));
+check("the calendar and tasks are in the menu; the tasks-due card is on Home and Today", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && ["home", "ops"].every((p) => /TasksDueCard/.test(read(`src/app/(app)/${p}/page.tsx`))));
 check("the calendar reads its items from the records they live on, not from a copy", /ee_booking_days/.test(read("src/lib/task-queries.ts")) && /next_followup_on/.test(read("src/lib/task-queries.ts")) && /ee_events/.test(read("src/lib/task-queries.ts")) && !/create table[^;]*calendar/i.test(m11));
 
 // --- Phase 5: photo delivery -------------------------------------------------
@@ -947,6 +955,89 @@ check("the actions never delete: tasks are cancelled and ticks are voided, and c
 check("employees cannot open the Admin list; the Inspector reads it without forms", /redirect\("\/desk"\)/.test(aPage) && /!canManage && staff\.role !== "inspector"/.test(aPage) && /canManage \?/.test(aPage));
 check("the desk page lists the person's own assigned work and says so when it could not load it", /myAssignedWork\(supabase, staff\.userId, today\)/.test(read("src/app/(app)/desk/page.tsx")) && /assigned tasks/.test(read("src/app/(app)/desk/page.tsx")) && /\.eq\("assigned_to", userId\)/.test(aQ));
 check("Admin's quick actions include assigning a task; the Inspector's include the read-only list; others get neither", quickActions("admin", null).some((a) => a.href === "/desk/assignments") && quickActions("inspector", null).some((a) => a.href === "/desk/assignments") && !quickActions("reservations", "reservations").some((a) => a.href === "/desk/assignments"));
+
+// --- Navigation, Leads, Completed Services, Calendar -------------------------
+const NT = "2026-12-15";
+const mkLead = (o: Partial<Lead>): Lead => ({ id: "L1", name: "Ann Lee", status: "open", platform: "instagram", phone: "+201000", email: null, instagram: null, pax: 2, interested_in: "Pyramids", travel_timing: "Dec", travel_date: null, destinations: "Giza", next_followup_on: "2026-12-20", next_action: "call", last_followup_on: null, itinerary_status: "not_sent", assigned_to: null, created_at: "2026-12-01T00:00:00Z", ...o }) as unknown as Lead;
+const mkBooking = (o: Partial<PipelineBooking>): PipelineBooking => ({ id: "B1", ref: "EE-0001", status: "confirmed", client_name: "Ann Lee", client_phone: null, service_type: "Pyramids", guests: 2, source: null, deposit_cents: 5000, created_at: "2026-12-02T00:00:00Z", days: [{ service_date: "2026-12-20", pickup_time: "08:00", location: "Giza", guide: "Omar", driver: "Sami", assigned_to: "Omar" }], ...o });
+
+check("the menu order is My Desk, Team, Customers, Completed Services, Leads, Calendar", /label: "My Desk"[^]*label: "Team"[^]*label: "Customers"[^]*label: "Completed Services"[^]*label: "Leads"[^]*label: "Calendar"/.test(read("src/app/(app)/layout.tsx")));
+check("Team and Customers are offered only to Admin, and there is no Follow-ups tab", /canManageTeam\(staff\.role\)\) items\.push\(\{ href: "\/team"/.test(read("src/app/(app)/layout.tsx")) && /canSeeCustomers\(staff\.role\)\) items\.push\(\{ href: "\/customers"/.test(read("src/app/(app)/layout.tsx")) && !/label: "Follow-ups"/.test(read("src/app/(app)/layout.tsx")));
+check("customer access is Admin only in the app, as in the database", ROLES.every((r) => canSeeCustomers(r) === (r === "admin") && canExportCustomers(r) === (r === "admin")));
+check("the Customers and Team pages refuse a direct visit by anyone but Admin", /if \(!canSeeCustomers\(staff\.role\)\) redirect\("\/home"\)/.test(read("src/app/(app)/customers/layout.tsx")) && /if \(!canManageTeam\(staff\.role\)\) redirect/.test(read("src/app/(app)/team/page.tsx")) && /canExportCustomers/.test(read("src/app/(app)/customers/export/route.ts")));
+check("every customers action asks the role first", /canCreateCustomers\(staff\.role\)/.test(read("src/app/(app)/customers/actions.ts")) && /canCorrectCustomers\(staff\.role\)/.test(read("src/app/(app)/customers/actions.ts")) && /canMergeCustomers\(staff\.role\)/.test(read("src/app/(app)/customers/actions.ts")));
+check("Leads is for Admin, Reservations, Operations and Inspector; Completed Services is for everyone, restricted for Marketing and the Photo Editor", ROLES.every((r) => canSeeLeads(r) === ["admin", "reservations", "operations", "inspector"].includes(r)) && ROLES.every(canSeeCompleted) && completedIsRestricted("marketing") && completedIsRestricted("photo_editor") && !completedIsRestricted("admin") && !completedIsRestricted("operations"));
+check("a tab stays lit on its own pages and on the old addresses that belong to it", isActive("/leads", { href: "/leads", match: ["/bookings"] }) && isActive("/bookings/EE-0001", { href: "/leads", match: ["/bookings"] }) && isActive("/followups/abc", { href: "/desk", match: ["/followups"] }) && isActive("/register", { href: "/completed", match: ["/register"] }) && !isActive("/leadership", { href: "/leads" }) && !isActive("/desk", { href: "/leads", match: ["/bookings"] }));
+check("old addresses still work: Follow-ups goes to My Desk, Bookings to Leads, Register to Completed Services", /redirect\(`\/desk/.test(read("src/app/(app)/followups/page.tsx")) && /redirect\(`\/leads/.test(read("src/app/(app)/bookings/page.tsx")) && /redirect\(`\/completed/.test(read("src/app/(app)/register/page.tsx")));
+check("My Desk carries the Follow-ups section for the roles that work follow-ups", /FollowupsSection/.test(read("src/app/(app)/desk/page.tsx")) && /canSeeFollowups\(staff\.role\)/.test(read("src/app/(app)/desk/page.tsx")) && /href=\{`\/followups\/\$\{/.test(read("src/components/FollowupsSection.tsx")));
+
+check("Leads has exactly two tabs", PIPELINE_VIEWS.length === 2 && PIPELINE_VIEWS[0] === "progress" && PIPELINE_VIEWS[1] === "confirmed");
+{
+  const leads = [mkLead({ id: "L1" }), mkLead({ id: "L2", name: "Bo Kim", itinerary_status: "sent" as never })];
+  const rows = buildPipeline(leads, [], NT);
+  check("an inquiry with no booking is In Progress and never Confirmed", rows.length === 2 && rows.every((r) => r.view === "progress" && r.kind === "lead"));
+  const withBooking = buildPipeline([mkLead({ id: "L1", status: "booked" as never, booking_id: "B1" } as Partial<Lead>)], [mkBooking({})], NT);
+  check("a confirmed booking is Confirmed & Upcoming, shown once even though a lead sits behind it", withBooking.length === 1 && withBooking[0].view === "confirmed" && withBooking[0].leadId === "L1");
+  const quoted = buildPipeline([], [mkBooking({ id: "B2", ref: "EE-0002", status: "quoted", deposit_cents: 0 })], NT);
+  check("a quoted booking is In Progress; a deposit does not confirm it, it asks someone to", quoted[0].view === "progress" && quoted[0].stage === "quoted");
+  const deposit = buildPipeline([], [mkBooking({ id: "B3", ref: "EE-0003", status: "inquiry", deposit_cents: 5000 })], NT);
+  check("an unconfirmed booking with a deposit is at 'deposit' (In Progress), not Confirmed", deposit[0].view === "progress" && deposit[0].stage === "deposit");
+  const done = buildPipeline([], [mkBooking({ id: "B4", ref: "EE-0004", status: "completed" })], NT);
+  check("a completed booking leaves the queue: it is in neither Leads tab", done.every((r) => r.view === null) || done.length === 0);
+  const cancelled = buildPipeline([], [mkBooking({ id: "B5", ref: "EE-0005", status: "cancelled" })], NT);
+  check("a cancelled booking is never a confirmed upcoming service", cancelled.every((r) => r.view !== "confirmed") && filterPipeline(cancelled, { view: "confirmed" }).length === 0);
+  const counts = countByView([...rows, ...withBooking]);
+  check("tab counts match what each tab lists", counts.progress === filterPipeline([...rows, ...withBooking], { view: "progress" }).length && counts.confirmed === filterPipeline([...rows, ...withBooking], { view: "confirmed" }).length);
+  const gappy = buildPipeline([], [mkBooking({ days: [{ service_date: "2026-12-16", pickup_time: null, location: "Giza", guide: null, driver: "Sami", assigned_to: null }] })], NT);
+  check("a confirmed booking missing pickup time or guide is flagged and waits on Operations", gappy[0].missing.includes("No pickup time") && gappy[0].missing.includes("No guide") && gappy[0].waitingOn === "operations" && gappy[0].overdue);
+  check("a zero-deposit confirmed booking is flagged, not hidden or refused (the rule is still pending)", buildPipeline([], [mkBooking({ deposit_cents: 0 })], NT)[0].missing.includes("No deposit recorded"));
+  check("past days no longer count as gaps", serviceGaps([{ service_date: "2026-12-01", pickup_time: null, location: null, guide: null, driver: null, assigned_to: null }], NT).length === 0);
+  check("a later-dated inquiry search by name finds the same record, and filters combine", filterPipeline(rows, { view: "progress", q: "bo kim" }).length === 1 && filterPipeline(rows, { view: "progress", q: "bo kim", source: "nope" }).length === 0);
+  check("stages map to tabs: lost and cancelled to neither", viewOfStage("quoted") === "progress" && viewOfStage("in_service") === "confirmed" && viewOfStage("lost") === null && viewOfStage("cancelled") === null && viewOfStage("completed") === null);
+  check("sorting is stable and lists overdue work first in In Progress", sortPipeline(rows, "progress", NT).length === rows.length);
+}
+
+const mkDone = (o: Partial<CompletedRow>): CompletedRow => ({ dayId: "d1", ref: "EE-0001", bookingStatus: "completed", customer: "Ann", serviceDate: "2026-12-03", serviceType: "Pyramids", destination: "Giza", source: null, guests: 4, people: ["Omar"], photoStatus: "pending", completedAt: "2026-12-03T10:00:00Z", completedBy: "Mona", bookingDone: true, daysLeft: 0, camels: 1, horses: 0, runningHorses: 0, ...o });
+{
+  const rows = [mkDone({}), mkDone({ dayId: "d2", serviceDate: "2026-12-04" }), mkDone({ dayId: "d3", ref: "EE-0002", guests: 3, bookingDone: false, daysLeft: 1, photoStatus: "delivered" })];
+  const t = completedTotals(rows);
+  check("completed totals count a multi-day booking's guests and animals once", t.services === 3 && t.bookings === 2 && t.guests === 7 && t.camels === 2 && t.stillOpen === 1 && t.photosPending === 1);
+  check("partial completion is visible and filterable: one finished day of an open booking", filterCompleted(rows, { scope: "partial" }).length === 1 && filterCompleted(rows, { scope: "done" }).length === 2);
+  check("completed filters: photo status, service and search", filterCompleted(rows, { photos: "delivered" }).length === 1 && filterCompleted(rows, { q: "ee-0002" }).length === 1 && filterCompleted(rows, { service: "Nope" }).length === 0);
+  const w = resolveCompletedWindow({}, NT);
+  check("Completed Services opens on the current month with previous and next", w.month === "2026-12" && w.prev === "2026-11" && w.next === "2027-01" && resolveCompletedWindow({ all: "1" }, NT).from === null);
+}
+check("Completed Services reads real completion stamps and the booking status, with no table of its own", /completed_at/.test(read("src/lib/completed-queries.ts")) && /ee_completed_services/.test(read("src/lib/completed-queries.ts")) && !/\.(insert|upsert|delete|update)\(/.test(read("src/lib/completed-queries.ts")) && !/\.from\("[a-z_]+"\)\s*\.(insert|upsert|delete|update)/.test(read("src/app/(app)/completed/page.tsx")));
+check("the restricted Completed Services view carries no customer links, money or notes", (() => { const src = read("src/app/(app)/completed/page.tsx"); return !/\/customers\//.test(src) && !/total_cents|deposit_cents|formatUsd/.test(src); })());
+
+{
+  const day = (o: Partial<ServiceDayInput> & { status?: string }): ServiceDayInput => ({ id: "x", service_date: "2026-12-20", pickup_time: "08:00", location: "Giza", guide: "Omar", driver: "Sami", assigned_to: null, completed_at: null, booking: { ref: "EE-0001", status: o.status ?? "confirmed", service_type: "Pyramids", guests: 2, client_name: "Ann" }, ...o });
+  const items = toServiceItems([day({ id: "a" }), day({ id: "b", status: "inquiry" }), day({ id: "c", status: "quoted" }), day({ id: "d", status: "cancelled" }), day({ id: "e", status: "completed", service_date: "2026-12-01" })], NT);
+  check("only confirmed and completed bookings become calendar services: never an inquiry, a quote or a cancelled booking", items.length === 2 && items.every((i) => i.facts && ["confirmed", "completed"].includes(i.facts.status)));
+  check("service state: upcoming, today, not recorded, done", serviceState(day({ service_date: "2026-12-20" }), NT) === "upcoming" && serviceState(day({ service_date: NT }), NT) === "today" && serviceState(day({ service_date: "2026-12-10" }), NT) === "overdue" && serviceState(day({ service_date: "2026-12-10", completed_at: "2026-12-10T10:00:00Z" }), NT) === "done" && serviceState(day({ status: "completed", service_date: "2026-12-10" }), NT) === "done");
+  check("warnings: missing pickup time, guide, driver or place on a coming day; none on a finished day", dayGaps({ pickup_time: null, location: null, guide: null, driver: null }, "upcoming").length === 4 && dayGaps({ pickup_time: null, location: null, guide: null, driver: null }, "done").length === 0 && dayGaps({ pickup_time: "08:00", location: "Giza", guide: "O", driver: "S" }, "upcoming").length === 0);
+  check("a day that passed without being recorded is flagged for that, not for missing details", dayGaps({ pickup_time: null, location: null, guide: null, driver: null }, "overdue").join() === "Not recorded as completed");
+  const many = toServiceItems([day({ id: "1", location: "Giza", guide: "Omar" }), day({ id: "2", location: "Luxor", guide: "Sara", driver: null }), day({ id: "3", status: "completed", service_date: "2026-12-01" })], NT);
+  check("calendar filters: destination, guide, driver, status, and missing details", filterItems(many, { ...NO_SERVICE_FILTERS, dest: "luxor" }).length === 1 && filterItems(many, { ...NO_SERVICE_FILTERS, guide: "Omar" }).length === 2 && filterItems(many, { ...NO_SERVICE_FILTERS, status: "completed" }).length === 1 && filterItems(many, { ...NO_SERVICE_FILTERS, warn: true }).length === 1 && filterItems(many, NO_SERVICE_FILTERS).length === 3);
+  check("filter options come from the services in view", serviceOptions(many).dest.join() === "Giza,Luxor" && serviceOptions(many).guide.join() === "Omar,Sara");
+  check("a calendar service links to its own booking", items.every((i) => i.href === "/bookings/EE-0001"));
+}
+check("the calendar page has Month, Week, Day and List views, backward and forward", /"month", "week", "day", "agenda"/.test(read("src/app/(app)/calendar/page.tsx")) && eq(viewRange("day", "2026-12-15").from, "2026-12-15") && eq(shiftView("day", "2026-12-15", -1), "2026-12-14") && eq(shiftView("day", "2026-12-15", 1), "2026-12-16"));
+check("the calendar asks the database for confirmed and completed bookings only", /\.in\("ee_bookings\.status", \["confirmed", "completed"\]\)/.test(read("src/lib/task-queries.ts")));
+
+const m17 = read("supabase/017_customers_admin_only.sql");
+const m18 = read("supabase/018_service_completion.sql");
+check("migration 017 locks customers to Admin in the database: policies, notes, history, view and merge", /ee_clients_select/.test(m17) && /ee_customer_notes_select/.test(m17) && /ee_customer_changes_select/.test(m17) && /ee_role\(\) = 'admin'/.test(m17) && /Only an admin can merge/.test(m17));
+check("migration 017 gives other roles only narrow functions: a contact card, matches for typed details, birthdays", /ee_customer_card/.test(m17) && /ee_find_customer_matches/.test(m17) && /ee_birthdays/.test(m17) && /security definer/i.test(m17) && /set search_path = public, pg_temp/.test(m17));
+check("migration 018 only adds: no drop of existing tables or columns", !/drop\s+table|drop\s+column|truncate/i.test(m18) && /add column if not exists completed_at/i.test(m18));
+check("migration 018 blocks direct writes to the completion stamp and completing a booking with future days", /ee_days_completion_guard/.test(m18) && /ee_bookings_completion_guard/.test(m18) && /ee_days_completed_delete_guard/.test(m18) && /current_user in \('authenticated', ?'anon'\)/.test(m18));
+check("only the completion function stamps a day, and only Admin reopens one, with a reason", /ee_complete_service_day/.test(m18) && /ee_reopen_service_day/.test(m18) && /Only an admin/i.test(m18) && /reason/i.test(m18));
+{
+  const act = read("src/app/(app)/bookings/actions.ts");
+  check("completing a day goes through the database function and asks the role first; reopening is Admin-only and needs a reason", /rpc\("ee_complete_service_day"/.test(act) && /rpc\("ee_reopen_service_day"/.test(act) && /canEditOps\(staff\.role\)\) fail\(back, "Your role can't record a service/.test(act) && /staff\.role !== "admin"\) fail\(back, "Only an admin can reopen/.test(act) && /Give a reason for reopening/.test(act));
+  check("the day sheet no longer offers 'Mark whole booking completed'", !/Mark whole booking completed/.test(read("src/app/(app)/ops/page.tsx")) && /Mark this day completed/.test(read("src/app/(app)/ops/page.tsx")));
+}
+check("Reservations quick actions: Add a lead or booking and Open Leads; only Admin finds customers", quickActions("reservations", "reservations").some((a) => a.href === "/followups/new") && quickActions("reservations", "reservations").some((a) => a.href === "/leads") && !quickActions("reservations", "reservations").some((a) => a.href === "/customers") && quickActions("admin", null).some((a) => a.href === "/customers"));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

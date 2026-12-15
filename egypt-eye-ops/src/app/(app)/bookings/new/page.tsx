@@ -17,7 +17,7 @@ export default async function NewBookingPage({
   searchParams: Promise<{ client?: string; lead?: string; q?: string; error?: string }>;
 }) {
   const { supabase, staff } = await requireStaff();
-  if (!canSeeBookings(staff.role)) redirect("/customers");
+  if (!canSeeBookings(staff.role)) redirect("/home");
   if (!canEditBookings(staff.role)) redirect("/bookings");
   const { client: clientParam, lead: leadParam, q = "", error } = await searchParams;
 
@@ -42,8 +42,8 @@ export default async function NewBookingPage({
     return (
       <>
         <PageHeader title="New booking" subtitle="Step 1 of 2: who is it for?">
-          <Link href="/bookings" className="text-sm font-semibold text-gold-dark underline">
-            ← All bookings
+          <Link href="/leads" className="text-sm font-semibold text-gold-dark underline">
+            ← Leads
           </Link>
         </PageHeader>
         <Flash error={client?.archived ? "That client is archived. Restore them first, or pick another." : error} />
@@ -55,7 +55,7 @@ export default async function NewBookingPage({
             </button>
           </form>
           {results.length === 0 ? (
-            <Empty>No customer found. Add them first.</Empty>
+            <Empty>No customer found. Start from a new inquiry.</Empty>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">
               {results.slice(0, 30).map((c) => (
@@ -70,9 +70,10 @@ export default async function NewBookingPage({
           )}
           <p className="mt-4 border-t border-black/5 pt-4 text-sm">
             Not in the list?{" "}
-            <Link className="font-semibold text-gold-dark underline" href="/customers/new?next=booking">
-              Add a new customer
-            </Link>
+            <Link className="font-semibold text-gold-dark underline" href="/followups/new">
+              Start from a new inquiry
+            </Link>{" "}
+            (it adds the customer, the inquiry and, if they are ready, the booking in one go).
           </p>
         </Card>
       </>

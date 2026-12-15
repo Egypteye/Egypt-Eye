@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, staff } = await requireStaff();
-  if (!canSeeBookings(staff.role)) redirect("/customers");
+  if (!canSeeBookings(staff.role)) redirect("/home");
   const { ok, error } = await searchParams;
   const today = todayInCairo();
   const d = await getDashboard(supabase, today);

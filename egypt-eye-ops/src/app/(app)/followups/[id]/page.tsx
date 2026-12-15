@@ -30,7 +30,7 @@ import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStag
 import { HISTORY_LABELS, ITINERARY_LABELS, ITINERARY_STATUSES } from "@/lib/options";
 import { telLink, whatsappLink } from "@/lib/phone";
 import { getBookingSummary, getClient, getLead, leadChanges, leadClientMatches, leadHistory, listLeadOwners } from "@/lib/queries";
-import { canAddQuotes, canManageFollowups, canSeeFollowups, canSeeQuotes } from "@/lib/roles";
+import { canAddQuotes, canManageFollowups, canSeeCustomers, canSeeFollowups, canSeeQuotes } from "@/lib/roles";
 import {
   assignLeadAction,
   attachClientAction,
@@ -287,9 +287,7 @@ export default async function LeadPage({
                 {client ? (
                   <p>
                     Client profile:{" "}
-                    <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
-                      {client.name}
-                    </Link>
+                    {canSeeCustomers(staff.role) ? (<Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>{client.name}</Link>) : (<span className="font-semibold">{client.name}</span>)}
                   </p>
                 ) : null}
               </div>
@@ -298,9 +296,7 @@ export default async function LeadPage({
                 {client ? (
                   <>
                     Client profile:{" "}
-                    <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
-                      {client.name}
-                    </Link>
+                    {canSeeCustomers(staff.role) ? (<Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>{client.name}</Link>) : (<span className="font-semibold">{client.name}</span>)}
                     . No booking yet.
                   </>
                 ) : (
@@ -313,9 +309,7 @@ export default async function LeadPage({
                   <>
                     <p className="text-sm">
                       Client profile:{" "}
-                      <Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>
-                        {client.name}
-                      </Link>
+                      {canSeeCustomers(staff.role) ? (<Link className="font-semibold text-gold-dark underline" href={`/customers/${client.id}`}>{client.name}</Link>) : (<span className="font-semibold">{client.name}</span>)}
                     </p>
                     <LinkButton href={`/bookings/new?lead=${lead.id}`}>Create the booking</LinkButton>
                     <p className="text-xs text-ink-soft">The client&apos;s details are carried over. Nothing is typed twice.</p>

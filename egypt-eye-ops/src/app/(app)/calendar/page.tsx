@@ -3,15 +3,24 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Empty, PageHeader, buttonClass, buttonQuietClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { KIND_LABELS, groupByDate, monthGrid, parseView, shiftView, viewRange, viewTitle, weekDates, type CalendarItem, type CalendarKind, type CalendarView } from "@/lib/calendar";
+import { KIND_LABELS, SERVICE_STATE_LABELS, groupByDate, monthGrid, parseView, shiftView, viewRange, viewTitle, weekDates, type CalendarItem, type CalendarKind, type CalendarView, type ServiceState } from "@/lib/calendar";
+import { filterItems, hasServiceFilters, parseServiceFilters, serviceOptions, type ServiceFilters } from "@/lib/calendar-services";
 import { addDays, dayOfMonth, formatDate, isIsoDate, todayInCairo, weekdayShort } from "@/lib/dates";
-import { canSeeBirthdays, canSeeBookings, canSeeCalendar, canSeeFollowups, taskDepartmentsFor } from "@/lib/roles";
+import { canSeeBirthdays, canSeeBookings, canSeeCalendar, canSeeCustomers, canSeeFollowups, taskDepartmentsFor } from "@/lib/roles";
 import { calendarItems } from "@/lib/task-queries";
 import { TASK_DEPARTMENT_LABELS, isTaskDepartment } from "@/lib/tasks";
 
 export const metadata: Metadata = { title: "Calendar" };
 
-type Params = { view?: string; date?: string; dept?: string };
+type Params = { view?: string; date?: string; dept?: string; dest?: string; service?: string; guide?: string; driver?: string; status?: string; warn?: string };
+
+/** A service looks different at each point in its life. */
+const STATE_STYLE: Record<ServiceState, string> = {
+  upcoming: "bg-nile/10 text-nile",
+  today: "bg-nile text-cream",
+  overdue: "bg-terracotta/15 text-terracotta ring-1 ring-terracotta/40",
+  done: "bg-black/5 text-ink-soft",
+};
 
 const KIND_STYLE: Record<CalendarKind, string> = {
   service: "bg-nile/10 text-nile",
@@ -24,7 +33,9 @@ const KIND_STYLE: Record<CalendarKind, string> = {
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { supabase, staff } = await requireStaff();
   if (!canSeeCalendar(staff.role)) redirect("/");
-  const { view: viewRaw, date: dateRaw, dept = "" } = await searchParams;
+  const params = await searchParams;
+  const { view: viewRaw, date: dateRaw, dept = "" } = params;
+  const filters = parseServiceFilters(params);
 
   const today = todayInCairo();
   const view: CalendarView = parseView(viewRaw);
@@ -38,22 +49,32 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     followups: canSeeFollowups(staff.role),
     services: canSeeBookings(staff.role),
     birthdays: canSeeBirthdays(staff.role),
+    customerLinks: canSeeCustomers(staff.role),
     departments,
+    today,
   });
-  const byDate = groupByDate(items);
+  // Filters apply to services; the options offered come from what is in view.
+  const options = serviceOptions(items);
+  const shown = filterItems(items, filters);
+  const byDate = groupByDate(shown);
+  const servicesInView = items.filter((i) => i.kind === "service");
+  const warned = servicesInView.filter((i) => i.gaps && i.gaps.length > 0 && i.state !== "overdue").length;
 
-  const link = (over: Partial<Params>) => {
+  const link = (over: Partial<Params> & { filters?: ServiceFilters }) => {
     const q = new URLSearchParams();
     q.set("view", over.view ?? view);
     q.set("date", over.date ?? date);
     const d = over.dept ?? dept;
     if (d) q.set("dept", d);
+    const f = over.filters ?? filters;
+    for (const k of ["dest", "service", "guide", "driver", "status"] as const) if (f[k]) q.set(k, f[k]);
+    if (f.warn) q.set("warn", "1");
     return `/calendar?${q.toString()}`;
   };
 
   return (
     <>
-      <PageHeader title="Calendar" subtitle="Follow-ups, services, tasks, events and birthdays in one place.">
+      <PageHeader title="Calendar" subtitle="Confirmed services, follow-ups, tasks, events and birthdays in one place. Inquiries never appear as services.">
         <Link href="/tasks" className={buttonQuietClass}>
           Tasks
         </Link>
@@ -75,9 +96,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           {viewTitle(view, date)}
         </h2>
         <div className="ml-auto flex gap-2" role="group" aria-label="View">
-          {(["month", "week", "agenda"] as const).map((v) => (
-            <Link key={v} href={link({ view: v })} className={v === view ? buttonClass : buttonQuietClass}>
-              {v === "month" ? "Month" : v === "week" ? "Week" : "List"}
+          {(["month", "week", "day", "agenda"] as const).map((v) => (
+            <Link key={v} href={link({ view: v })} className={v === view ? buttonClass : buttonQuietClass} data-testid={`view-${v}`}>
+              {v === "month" ? "Month" : v === "week" ? "Week" : v === "day" ? "Day" : "List"}
             </Link>
           ))}
         </div>
@@ -97,9 +118,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </nav>
       ) : null}
 
+      {canSeeBookings(staff.role) ? (
+        <ServiceFilterBar view={view} date={date} dept={dept} filters={filters} options={options} warned={warned} />
+      ) : null}
+
       <Legend />
 
       {view === "month" ? <Month date={date} today={today} byDate={byDate} link={link} /> : null}
+      {view === "day" ? <DayView date={date} today={today} items={byDate.get(date) ?? []} /> : null}
       {view === "week" ? <Week date={date} today={today} byDate={byDate} /> : null}
       {view === "agenda" ? <Agenda from={from} to={to} today={today} byDate={byDate} /> : null}
     </>
@@ -109,30 +135,132 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 function Legend() {
   return (
     <ul className="mb-3 flex flex-wrap gap-2 text-xs" aria-label="Key">
-      {(Object.keys(KIND_LABELS) as CalendarKind[]).map((k) => (
-        <li key={k} className={`rounded px-2 py-0.5 font-semibold ${KIND_STYLE[k]}`}>
-          {KIND_LABELS[k]}
+      {(Object.keys(SERVICE_STATE_LABELS) as ServiceState[]).map((st) => (
+        <li key={st} className={`rounded px-2 py-0.5 font-semibold ${STATE_STYLE[st]}`}>
+          Service: {SERVICE_STATE_LABELS[st]}
         </li>
       ))}
+      {(Object.keys(KIND_LABELS) as CalendarKind[])
+        .filter((k) => k !== "service")
+        .map((k) => (
+          <li key={k} className={`rounded px-2 py-0.5 font-semibold ${KIND_STYLE[k]}`}>
+            {KIND_LABELS[k]}
+          </li>
+        ))}
+      <li className="rounded px-2 py-0.5 font-semibold text-ink-soft">! = missing pickup time, guide, driver or place</li>
     </ul>
   );
 }
 
+function ServiceFilterBar({ view, date, dept, filters, options, warned }: { view: CalendarView; date: string; dept: string; filters: ServiceFilters; options: ReturnType<typeof serviceOptions>; warned: number }) {
+  const select = (name: "dest" | "service" | "guide" | "driver", label: string, values: string[]) => (
+    <label className="text-xs font-semibold text-ink-soft">
+      {label}
+      <select name={name} defaultValue={filters[name]} className="mt-1 block min-h-11 w-full rounded-lg border border-black/15 bg-white px-2 text-sm text-ink">
+        <option value="">All</option>
+        {values.map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+        {filters[name] && !values.some((v) => v.toLowerCase() === filters[name].toLowerCase()) ? <option value={filters[name]}>{filters[name]}</option> : null}
+      </select>
+    </label>
+  );
+  return (
+    <form method="get" action="/calendar" className="mb-3 rounded-xl border border-black/10 bg-white p-3 shadow-sm" data-testid="calendar-filters">
+      <input type="hidden" name="view" value={view} />
+      <input type="hidden" name="date" value={date} />
+      {dept ? <input type="hidden" name="dept" value={dept} /> : null}
+      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {select("dest", "Destination", options.dest)}
+        {select("service", "Service type", options.service)}
+        {select("guide", "Guide", options.guide)}
+        {select("driver", "Driver", options.driver)}
+        <label className="text-xs font-semibold text-ink-soft">
+          Booking status
+          <select name="status" defaultValue={filters.status} className="mt-1 block min-h-11 w-full rounded-lg border border-black/15 bg-white px-2 text-sm text-ink">
+            <option value="">Confirmed and completed</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="completed">Completed</option>
+          </select>
+        </label>
+        <label className="flex min-h-11 items-end gap-2 pb-2 text-sm text-ink">
+          <input type="checkbox" name="warn" value="1" defaultChecked={filters.warn} className="size-5" />
+          Missing details{warned > 0 ? ` (${warned})` : ""}
+        </label>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="submit" className={buttonClass}>
+          Apply
+        </button>
+        {hasServiceFilters(filters) ? (
+          <Link href={`/calendar?view=${view}&date=${date}${dept ? `&dept=${dept}` : ""}`} className={buttonQuietClass}>
+            Clear filters
+          </Link>
+        ) : (
+          <span className="self-center text-xs text-ink-soft">Filters apply to services and hide other items while set.</span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function DayView({ date, today, items }: { date: string; today: string; items: CalendarItem[] }) {
+  return (
+    <section className="rounded-xl border border-black/10 bg-white shadow-sm" data-testid="calendar-day" data-date={date}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 px-4 py-3">
+        <h3 className={`text-sm font-bold ${date === today ? "text-gold-dark" : "text-ink"}`}>
+          {formatDate(date)}
+          {date === today ? " · Today" : ""}
+        </h3>
+        <Link href={`/ops?date=${date}`} className="text-sm font-semibold text-gold-dark underline">
+          Open the day sheet
+        </Link>
+      </div>
+      {items.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-ink-soft">Nothing on this day.</p>
+      ) : (
+        <ul className="divide-y divide-black/5">
+          {items.map((i) => (
+            <li key={i.id} className="space-y-1 px-4 py-3" data-testid="day-item">
+              <ItemLine item={i} />
+              {i.facts ? (
+                <p className="text-xs text-ink-soft">
+                  {i.facts.serviceType ?? "Service"} · {i.facts.guests} {i.facts.guests === 1 ? "guest" : "guests"} · Guide {i.facts.guide ?? "none"} · Driver {i.facts.driver ?? "none"}
+                </p>
+              ) : null}
+              {i.gaps && i.gaps.length > 0 ? (
+                <p className="text-xs font-semibold text-terracotta" data-testid="day-gaps">
+                  {i.gaps.join(" · ")}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function ItemLine({ item }: { item: CalendarItem }) {
+  const warn = item.gaps && item.gaps.length > 0 ? item.gaps.join(", ") : null;
   const inner = (
     <>
+      {warn && item.state !== "overdue" ? <span aria-label="Missing details" className="mr-0.5 font-bold">!</span> : null}
       {item.time ? <span className="font-semibold">{item.time} </span> : null}
       <span className={item.done ? "line-through opacity-60" : ""}>{item.title}</span>
       {item.detail ? <span className="opacity-70"> · {item.detail}</span> : null}
     </>
   );
-  const cls = `block truncate rounded px-1.5 py-0.5 text-xs ${KIND_STYLE[item.kind]}`;
+  const style = item.kind === "service" && item.state ? STATE_STYLE[item.state] : KIND_STYLE[item.kind];
+  const cls = `block truncate rounded px-1.5 py-0.5 text-xs ${style}`;
   return item.href ? (
-    <Link href={item.href} className={cls} data-kind={item.kind} data-testid="calendar-item" title={`${KIND_LABELS[item.kind]}: ${item.title}`}>
+    <Link href={item.href} className={cls} data-kind={item.kind} data-state={item.state} data-warn={warn ? "1" : undefined} data-testid="calendar-item" title={`${KIND_LABELS[item.kind]}${item.state ? ` (${SERVICE_STATE_LABELS[item.state]})` : ""}: ${item.title}${warn ? `. Missing: ${warn}` : ""}`}>
       {inner}
     </Link>
   ) : (
-    <span className={cls} data-kind={item.kind} data-testid="calendar-item">
+    <span className={cls} data-kind={item.kind} data-state={item.state} data-testid="calendar-item">
       {inner}
     </span>
   );

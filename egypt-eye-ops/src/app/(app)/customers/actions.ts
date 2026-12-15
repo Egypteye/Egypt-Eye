@@ -42,7 +42,7 @@ export async function createCustomerAction(_previous: CreateCustomerState, formD
   const { supabase, staff } = await requireStaff();
   const values: Record<string, string> = {};
   for (const key of SHORT_FORM_FIELDS) values[key] = String(formData.get(key) ?? "");
-  if (!canCreateCustomers(staff.role)) return { error: "Your role can't add customers. Ask Reservations.", values };
+  if (!canCreateCustomers(staff.role)) return { error: "Only an admin can add customers here. Reservations start from a new inquiry.", values };
 
   const parsed = parseCustomerForm(formData, todayInCairo());
   if ("error" in parsed) return { error: parsed.error, values };
@@ -126,7 +126,7 @@ export async function archiveCustomerAction(id: string, archived: boolean) {
   const { supabase, staff } = await requireStaff();
   const back = `/customers/${id}`;
   if (!isUuid(id)) fail("/customers", "That customer doesn't exist.");
-  if (!canCorrectCustomers(staff.role)) fail(back, "Only reservations and admins can archive customers.");
+  if (!canCorrectCustomers(staff.role)) fail(back, "Only an admin can archive customers.");
 
   const { data, error } = await supabase.from("ee_clients").update({ archived }).eq("id", id).is("merged_into", null).select("id");
   if (error) fail(back, friendlyError(error));
@@ -162,7 +162,7 @@ export async function mergeCustomersAction(keepId: string, formData: FormData) {
   const removeId = String(formData.get("remove") ?? "");
   const back = `/customers/${keepId}`;
   if (!isUuid(keepId) || !isUuid(removeId)) fail("/customers", "That customer doesn't exist.");
-  if (!canMergeCustomers(staff.role)) fail(back, "Only reservations and admins can merge customers.");
+  if (!canMergeCustomers(staff.role)) fail(back, "Only an admin can merge customers.");
   if (formData.get("confirm") !== "yes") fail(`${back}/merge?with=${removeId}`, "Tick the box to confirm the merge.");
 
   const { error } = await supabase.rpc("ee_merge_customers", { p_keep: keepId, p_remove: removeId });

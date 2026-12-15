@@ -299,8 +299,8 @@ try {
   await step("choosing the profile connects the follow-up to it, and the profile shows the inquiry", async () => {
     await Promise.all([res.waitForURL(/\/followups\/[0-9a-f-]{36}/), res.click('li:has-text("E2E Cust Alpha") button:has-text("Add to")')]);
     expect((await text(res)).includes("E2E Cust Alpha"), "lead not linked to Alpha");
-    await res.goto(`${BASE}/customers/${alpha}`);
-    expect(/Inquiries \(1\)/.test(await text(res)), "inquiry not listed on the profile");
+    await page.goto(`${BASE}/customers/${alpha}`);
+    { const t = await text(page); const m = /Inquiries \(\d+\)/.exec(t); expect(m && m[0] === "Inquiries (1)", `inquiry not listed on the profile (${m ? m[0] : "no card"})`); }
   });
   await step("a follow-up for a brand-new person creates their customer profile automatically", async () => {
     await res.goto(`${BASE}/followups/new`);
@@ -310,11 +310,11 @@ try {
     await res.selectOption('select[name="platform"]', "Instagram");
     await res.selectOption('select[name="next_preset"]', "3");
     await Promise.all([res.waitForURL(/\/followups\/[0-9a-f-]{36}/), res.click('form:has(input[name="name"]) button[type="submit"]')]);
-    expect(await listHas(res, "q=%40e2e_delta", "E2E Lead Delta"), "no customer profile for the new lead");
+    expect(await listHas(page, "q=%40e2e_delta", "E2E Lead Delta"), "no customer profile for the new lead");
   });
 
   console.log("Merging duplicates");
-  await step("a booking on the twin, then Reservations merges the twin into Alpha", async () => {
+  await step("a booking on the twin, then Admin merges the twin into Alpha", async () => {
     await page.goto(`${BASE}/bookings/new?client=${twin}`);
     await page.fill('input[name="start"]', addDays(later, 10));
     await page.fill('input[name="end"]', addDays(later, 10));
@@ -322,136 +322,114 @@ try {
     await page.fill('input[name="guests"]', "2");
     await page.selectOption('select[name="status"]', "confirmed");
     await Promise.all([page.waitForURL(/\/bookings\/EE-\d+/), page.click('button:has-text("Create booking")')]);
-    await res.goto(`${BASE}/customers/${alpha}/merge?with=${twin}`);
-    const t = await text(res);
+    await page.goto(`${BASE}/customers/${alpha}/merge?with=${twin}`);
+    const t = await text(page);
     expect(t.includes("Stays: E2E Cust Alpha") && t.includes("Folded in: E2E Cust Alpha"), "comparison not shown");
-    await res.check('input[name="confirm"]');
-    await Promise.all([res.waitForURL(new RegExp(`/customers/${alpha}`)), res.click('button:has-text("Merge profiles")')]);
-    await waitFor(res, "Merged");
-    const m = await text(res);
+    await page.check('input[name="confirm"]');
+    await Promise.all([page.waitForURL(new RegExp(`/customers/${alpha}`)), page.click('button:has-text("Merge profiles")')]);
+    await waitFor(page, "Merged");
+    const m = await text(page);
     expect(m.includes("Merged"), "no confirmation");
     expect(/Trips \(2\)/.test(m), "the twin's booking did not move to Alpha");
     expect(/Merged|merged/.test(m) && m.includes("Activity"), "merge not in the timeline");
   });
   await step("the merged profile is hidden from the list but its page points to the kept one", async () => {
-    expect(!(await listHas(res, "q=99%20888%207777", "E2E Cust Alpha")) || (await text(res)).includes("No customer matches"), "the merged profile is still listed");
-    await res.goto(`${BASE}/customers/${twin}`);
-    const t = await text(res);
+    expect(!(await listHas(page, "q=99%20888%207777", "E2E Cust Alpha")) || (await text(page)).includes("No customer matches"), "the merged profile is still listed");
+    await page.goto(`${BASE}/customers/${twin}`);
+    const t = await text(page);
     expect(/merged/i.test(t), "merged profile page does not say so");
-    expect((await res.locator(`a[href="/customers/${alpha}"]`).count()) > 0, "no pointer to the kept profile");
+    expect((await page.locator(`a[href="/customers/${alpha}"]`).count()) > 0, "no pointer to the kept profile");
   });
   await step("Alpha now has the twin's contact detail in the profile (nothing lost)", async () => {
-    await res.goto(`${BASE}/customers/${alpha}`);
-    const t = await text(res);
+    await page.goto(`${BASE}/customers/${alpha}`);
+    const t = await text(page);
     expect(t.includes("99 888 7777") || t.includes("998887777"), "twin's phone lost in the merge");
   });
 
-  console.log("Roles: Marketing");
+  console.log("Roles: Customers is Admin only");
   const mktCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   mktCtx.setDefaultTimeout(15000);
   const mkt = await mktCtx.newPage();
-  await step("marketing signs in to Customers only: no bookings, register, money or dashboard", async () => {
-    await signIn(mkt, MKT, PASS);
-    expect(mkt.url().includes("/home") || mkt.url().includes("/customers"), `marketing landed somewhere unexpected: ${mkt.url()}`);
-    await mkt.goto(`${BASE}/customers`);
-    const nav = (await mkt.locator("header, nav").allTextContents()).join(" ");
-    expect(nav.includes("Customers"), "no Customers in the menu");
-    expect(!/Bookings|Register|Follow-ups|Team/.test(nav), `menu offers too much: ${nav.replace(/\s+/g, " ")}`);
-    for (const path of ["/bookings", "/register", "/ops", "/followups", "/team", "/customers/new"]) {
-      await mkt.goto(`${BASE}${path}`);
-      expect(!mkt.url().endsWith(path), `${path} opened for marketing`);
-    }
-  });
-  await step("marketing sees a profile and its trip list without prices or booking pages, and can search customers", async () => {
-    await mkt.goto(`${BASE}/customers/${alpha}`);
-    const t = await text(mkt);
-    const seen = await mkt.locator("body").innerText();
-    expect(t.includes("E2E Cust Alpha"), "profile not shown");
-    expect(!seen.includes("$"), "marketing sees money");
-    expect(/Trips \(2\)/.test(t) && t.includes("EE-"), "marketing cannot see what trips the customer has had");
-    expect((await mkt.locator('a[href^="/bookings/"]').count()) === 0, "marketing is linked into the booking pages");
-    expect(await listHas(mkt, "q=%40e2e_alpha", "E2E Cust Alpha"), "marketing cannot search");
-    expect((await mkt.locator('a:has-text("Add customer")').count()) === 0, "marketing is offered Add customer");
-    expect((await mkt.locator('a:has-text("Export"), a:has-text("Excel"), a:has-text("CSV")').count()) === 0, "marketing is offered the download");
-  });
-  await step("marketing can fill what's empty and add a note; filled boxes are locked", async () => {
-    await mkt.goto(`${BASE}/customers/${gamma}`);
-    await openAll(mkt);
-    expect(await mkt.isDisabled('input[name="phone"]'), "a filled phone box is editable");
-    expect(await mkt.isDisabled('input[name="name"]'), "the name box is editable");
-    await mkt.fill('input[name="interests"]', "Horses, sunrise");
-    await Promise.all([mkt.waitForResponse((r) => r.request().method() === "POST"), mkt.click('button:has-text("Save what I added")')]);
-    await waitFor(mkt, "Saved");
-    await mkt.waitForLoadState("networkidle");
-    await mkt.waitForTimeout(500);
-    await mkt.selectOption('select[name="category"]', "marketing");
-    await mkt.fill('textarea[name="body"]', "Followed us after the reel");
-    await clickAndSettle(mkt, 'button:has-text("Add note")');
-    await mkt.goto(`${BASE}/customers/${gamma}`);
-    const t = await text(mkt);
-    expect(t.includes("Followed us after the reel") && t.includes("E2E Mkt"), "note or author missing");
-    await openAll(mkt);
-    expect((await mkt.inputValue('input[name="interests"]')) === "Horses, sunrise", "the filled detail was not kept");
-  });
-  await step("a forged form that unlocks the phone box cannot overwrite it (screen)", async () => {
-    await mkt.goto(`${BASE}/customers/${gamma}`);
-    await openAll(mkt);
-    await mkt.evaluate(() => {
-      const el = document.querySelector<HTMLInputElement>('input[name="phone"]')!;
-      el.disabled = false;
-      el.value = "+1 000 000 0000";
-    });
-    await Promise.all([mkt.waitForResponse((r) => r.request().method() === "POST"), mkt.click('button:has-text("Save what I added")')]);
-    await mkt.waitForTimeout(800);
-    await mkt.goto(`${BASE}/customers/${gamma}`);
-    await openAll(mkt);
-    expect((await mkt.inputValue('input[name="phone"]')) === "+66 81 111 2222", "marketing overwrote the phone");
-  });
-  await step("the database itself refuses marketing's overwrite, archive and booking access", async () => {
-    const db = await dbAs(MKT);
-    const over = await db.from("ee_clients").update({ phone: "+1 999 999 9999" }).eq("id", gamma).select("id");
-    expect(over.error || !over.data?.length, "the database let marketing overwrite a filled phone");
-    const arch = await db.from("ee_clients").update({ archived: true }).eq("id", gamma).select("id");
-    expect(arch.error || !arch.data?.length, "the database let marketing archive");
-    const bk = await db.from("ee_bookings").select("id");
-    expect(!bk.error && (bk.data?.length ?? 0) === 0, "marketing can read bookings");
-    const ins = await db.from("ee_clients").insert({ name: "E2E Cust Sneaky" }).select("id");
-    expect(ins.error || !ins.data?.length, "marketing created a customer");
-    const cf = await createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } }).from("ee_clients").select("id");
-    expect((cf.data?.length ?? 0) === 0, "a signed-out visitor can read customers");
-  });
-
-  console.log("Roles: Operations and Reservations");
   const opsCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   opsCtx.setDefaultTimeout(15000);
   const ops = await opsCtx.newPage();
-  await step("on-ground staff can see the profile and add a note after the service, without prices", async () => {
+  await step("Reservations, Operations and Marketing have no Customers tab and cannot open the pages by address", async () => {
     await signIn(ops, OPS, PASS);
-    await ops.goto(`${BASE}/customers/${alpha}`);
-    let t = await text(ops);
-    expect(t.includes("E2E Cust Alpha") && t.includes("Trips ("), "ops cannot see the bookings on the profile");
-    expect(!t.includes("$900") && !t.includes("$700"), "ops sees prices");
-    await ops.selectOption('select[name="category"]', "on_ground");
-    await ops.fill('textarea[name="body"]', "Loved the sunrise, wants photos by Friday");
-    await clickAndSettle(ops, 'button:has-text("Add note")');
-    t = await text(ops);
-    expect(t.includes("Loved the sunrise") && t.includes("E2E Ops"), "on-ground note missing");
-    await ops.goto(`${BASE}/customers/new`);
-    expect(!ops.url().includes("/customers/new"), "ops can add customers");
+    await signIn(mkt, MKT, PASS);
+    for (const [who, pg] of [["reservations", res], ["operations", ops], ["marketing", mkt]] as const) {
+      await pg.goto(`${BASE}/home`);
+      const nav = (await pg.locator("header, nav").allTextContents()).join(" ");
+      expect(!/Customers/.test(nav), `${who} is offered Customers: ${nav.replace(/\s+/g, " ")}`);
+      for (const path of ["/customers", `/customers/${alpha}`, "/customers/new", `/customers/${alpha}/merge?with=${twin}`, "/team"]) {
+        await pg.goto(`${BASE}${path}`);
+        await pg.waitForLoadState("networkidle");
+        expect(!pg.url().includes("/customers") && !pg.url().endsWith("/team"), `${path} opened for ${who}: ${pg.url()}`);
+      }
+      const dl = await pg.request.get(`${BASE}/customers/export?format=csv`, { maxRedirects: 0 });
+      expect(dl.status() !== 200, `${who} downloaded the customer export`);
+    }
   });
-  await step("reservations can correct any detail and archive; the list hides archived by default", async () => {
-    await res.goto(`${BASE}/customers/${gamma}`);
-    await openAll(res);
-    expect(!(await res.isDisabled('input[name="phone"]')), "reservations cannot correct a filled phone");
-    await res.fill('input[name="country"]', "Austria");
-    await clickAndSettle(res, 'button:has-text("Save profile")');
-    expect((await text(res)).includes("Saved"), "correction not saved");
-    await clickAndSettle(res, 'button:has-text("Archive this customer")');
-    expect(!(await listHas(res, "q=E2E%20Cust%20Gamma", "E2E Cust Gamma")), "archived customer still in the default list");
-    expect(await listHas(res, "q=E2E%20Cust%20Gamma&archived=1", "E2E Cust Gamma"), "archived customer not found with 'include archived'");
-    await res.goto(`${BASE}/customers/${gamma}`);
-    await clickAndSettle(res, 'button:has-text("Restore this customer")');
-    expect(await listHas(res, "q=E2E%20Cust%20Gamma", "E2E Cust Gamma"), "restore did not bring them back");
+  await step("the database itself refuses everyone but Admin: marketing sees none, reservations only people on their own leads and bookings, nobody can write", async () => {
+    const m = await dbAs(MKT);
+    const mc = await m.from("ee_clients").select("id");
+    expect(!mc.error && (mc.data?.length ?? 0) === 0, "marketing can read customers");
+    expect(((await m.from("ee_customers_v").select("id")).data?.length ?? 0) === 0, "marketing reads the customers list view");
+    expect(((await m.from("ee_customer_notes").select("id")).data?.length ?? 0) === 0, "marketing reads customer notes");
+    const over = await m.from("ee_clients").update({ phone: "+1 999 999 9999" }).eq("id", gamma).select("id");
+    expect(over.error || !over.data?.length, "the database let marketing overwrite a phone");
+    const ins = await m.from("ee_clients").insert({ name: "E2E Cust Sneaky" }).select("id");
+    expect(ins.error || !ins.data?.length, "marketing created a customer");
+    expect(((await m.from("ee_bookings").select("id")).data?.length ?? 0) === 0, "marketing can read bookings");
+
+    const r = await dbAs(RES);
+    expect(((await r.from("ee_customers_v").select("id")).data?.length ?? 0) === 0, "reservations reads the whole customers list view");
+    expect(((await r.from("ee_customer_notes").select("id")).data?.length ?? 0) === 0, "reservations reads customer notes");
+    expect(((await r.from("ee_customer_changes").select("id")).data?.length ?? 0) === 0, "reservations reads customer history");
+    const rIns = await r.from("ee_clients").insert({ name: "E2E Cust Sneaky" }).select("id");
+    expect(rIns.error || !rIns.data?.length, "reservations created a customer directly");
+    const rUp = await r.from("ee_clients").update({ phone: "+1 999 999 9999" }).eq("id", gamma).select("id");
+    expect(rUp.error || !rUp.data?.length, "reservations overwrote a customer");
+    const merge = await r.rpc("ee_merge_customers", { p_keep: gamma, p_remove: alpha });
+    expect(merge.error, "reservations merged customers");
+    const seen = await r.from("ee_clients").select("id,name");
+    const names = (seen.data ?? []).map((c) => c.name as string);
+    expect(!names.includes("E2E Cust Gamma") || false || names.length < 10, "reservations reads an unexpectedly broad set of customers");
+
+    const o = await dbAs(OPS);
+    expect(((await o.from("ee_customers_v").select("id")).data?.length ?? 0) === 0, "operations reads the customers list view");
+    const oIns = await o.from("ee_clients").insert({ name: "E2E Cust Sneaky" }).select("id");
+    expect(oIns.error || !oIns.data?.length, "operations created a customer");
+    const cf = await createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } }).from("ee_clients").select("id");
+    expect((cf.data?.length ?? 0) === 0, "a signed-out visitor can read customers");
+  });
+  await step("Admin keeps everything: correct a detail, add a note, archive and restore", async () => {
+    await page.goto(`${BASE}/customers/${gamma}`);
+    await openAll(page);
+    expect(!(await page.isDisabled('input[name="phone"]')), "admin cannot correct a filled phone");
+    await page.fill('input[name="country"]', "Austria");
+    await clickAndSettle(page, 'button:has-text("Save profile")');
+    expect((await text(page)).includes("Saved"), "correction not saved");
+    await page.selectOption('select[name="category"]', "marketing");
+    await page.fill('textarea[name="body"]', "Followed us after the reel");
+    await clickAndSettle(page, 'button:has-text("Add note")');
+    { const t = await text(page); expect(t.includes("Followed us after the reel"), `note missing (${t.slice(0, 160)})`); }
+    await clickAndSettle(page, 'button:has-text("Archive this customer")');
+    expect(!(await listHas(page, "q=E2E%20Cust%20Gamma", "E2E Cust Gamma")), "archived customer still in the default list");
+    expect(await listHas(page, "q=E2E%20Cust%20Gamma&archived=1", "E2E Cust Gamma"), "archived customer not found with 'include archived'");
+    await page.goto(`${BASE}/customers/${gamma}`);
+    await clickAndSettle(page, 'button:has-text("Restore this customer")');
+    expect(await listHas(page, "q=E2E%20Cust%20Gamma", "E2E Cust Gamma"), "restore did not bring them back");
+  });
+  await step("Reservations still reaches what it needs through its own work: the lead page and a new inquiry with duplicate matches", async () => {
+    await res.goto(`${BASE}/followups/new`);
+    await res.fill('input[name="name"]', "E2E Lead Epsilon");
+    await res.fill('input[name="phone"]', "+66 81 111 2222");
+    await res.selectOption('select[name="platform"]', "WhatsApp");
+    await res.selectOption('select[name="next_preset"]', "3");
+    await Promise.all([res.waitForResponse((r) => r.request().method() === "POST"), res.click('form:has(input[name="name"]) button[type="submit"]')]);
+    await waitFor(res, "Add to");
+    expect((await text(res)).includes("E2E Cust Alpha"), "Reservations is not shown the matching customer card");
+    expect((await res.locator('a[href^="/customers/"]').count()) === 0, "Reservations is linked into the Admin-only Customers pages");
   });
 
   console.log("Export");

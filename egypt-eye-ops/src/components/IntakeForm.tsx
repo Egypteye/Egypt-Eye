@@ -19,7 +19,7 @@ const labelClass = "block text-xs font-semibold uppercase tracking-wider text-in
  * optional booking. One button saves everything together (or nothing). Behind the
  * scenes the customer, the inquiry and the booking stay three separate records.
  */
-export function IntakeForm({ today, owners, meId, existing }: { today: string; owners: Owner[]; meId: string; existing?: ExistingCustomer | null }) {
+export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = false }: { today: string; owners: Owner[]; meId: string; existing?: ExistingCustomer | null; canOpenCustomer?: boolean }) {
   // Every answer gets a new stamp. The fields are keyed by it, so they are rebuilt with what was typed:
   // a browser empties drop-down boxes when a form is reset, and "Choose…" would silently block the next click.
   type Round = CreateLeadState & { stamp?: number };
@@ -39,9 +39,13 @@ export function IntakeForm({ today, owners, meId, existing }: { today: string; o
             {matches.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 bg-white px-3 py-2">
                 <span className="min-w-0 text-sm">
-                  <Link href={`/customers/${m.id}`} target="_blank" className="block truncate font-semibold text-ink underline">
-                    {m.name}
-                  </Link>
+                  {canOpenCustomer ? (
+                    <Link href={`/customers/${m.id}`} target="_blank" className="block truncate font-semibold text-ink underline">
+                      {m.name}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-semibold text-ink">{m.name}</span>
+                  )}
                   <span className="block truncate text-xs text-ink-soft">{[m.phone, m.email, m.instagram].filter(Boolean).join(" · ") || "No contact details"}</span>
                   <span className="block text-xs font-semibold text-gold-dark">Same {m.matched.join(" and ")}</span>
                 </span>
@@ -69,9 +73,13 @@ export function IntakeForm({ today, owners, meId, existing }: { today: string; o
             <div className="rounded-lg bg-black/5 px-3 py-2 text-sm">
               <input type="hidden" name="customer" value={existing.id} />
               <p className="font-semibold text-ink">
-                <Link href={`/customers/${existing.id}`} className="underline">
-                  {existing.name}
-                </Link>{" "}
+                {canOpenCustomer ? (
+                  <Link href={`/customers/${existing.id}`} className="underline">
+                    {existing.name}
+                  </Link>
+                ) : (
+                  existing.name
+                )}{" "}
                 <span className="font-normal text-ink-soft">(existing customer)</span>
               </p>
               <p className="text-xs text-ink-soft">{[existing.phone, existing.email, existing.instagram, existing.country].filter(Boolean).join(" · ") || "No contact details yet"}</p>

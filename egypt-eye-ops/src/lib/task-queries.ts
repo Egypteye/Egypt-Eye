@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { birthdaysBetween, withinRange, type BirthdayRow, type CalendarItem } from "./calendar";
+import { toServiceItems, type ServiceDayInput } from "./calendar-services";
 import { formatTime } from "./dates";
 import { TASK_COLUMNS, TASK_DEPARTMENT_LABELS, isTaskDepartment, type Task, type TaskDepartment } from "./tasks";
 
@@ -59,7 +60,11 @@ export type CalendarSources = {
   followups: boolean;
   services: boolean;
   birthdays: boolean;
+  /** Birthdays link to the customer profile only for people who may open Customers (Admin). */
+  customerLinks?: boolean;
   departments: TaskDepartment[];
+  /** Today in Cairo, so each service day knows whether it is upcoming, running or past. */
+  today: string;
 };
 
 /** All calendar items between two dates, from the records they already live on. */
@@ -77,14 +82,14 @@ export async function calendarItems(db: Db, from: string, to: string, src: Calen
     src.services
       ? db
           .from("ee_booking_days")
-          .select("id, service_date, pickup_time, location, ee_bookings!inner(ref, status, ee_clients(name))")
-          .eq("ee_bookings.status", "confirmed")
+          .select("id, service_date, pickup_time, location, guide, driver, assigned_to, completed_at, ee_bookings!inner(ref, status, service_type, guests, ee_clients(name))")
+          .in("ee_bookings.status", ["confirmed", "completed"])
           .gte("service_date", from)
           .lte("service_date", to)
-          .limit(1000)
+          .limit(2000)
       : Promise.resolve({ data: [], error: null }),
     src.birthdays
-      ? db.from("ee_clients").select("id, name, birth_date").not("birth_date", "is", null).eq("archived", false).is("merged_into", null).limit(5000)
+      ? db.rpc("ee_birthdays")
       : Promise.resolve({ data: [], error: null }),
   ]);
   for (const r of [tasks, events, leads, days, clients]) if (r.error) throw new Error(`Could not load the calendar: ${r.error.message}`);
@@ -109,28 +114,20 @@ export async function calendarItems(db: Db, from: string, to: string, src: Calen
   for (const l of (leads.data ?? []) as { id: string; name: string; next_followup_on: string; next_action: string | null }[]) {
     items.push({ id: `followup-${l.id}`, date: l.next_followup_on, time: null, kind: "followup", title: l.name, detail: l.next_action, href: `/followups/${l.id}`, done: false });
   }
-  for (const d of (days.data ?? []) as {
-    id: string;
-    service_date: string;
-    pickup_time: string | null;
-    location: string | null;
-    ee_bookings: { ref: string; ee_clients: { name: string } | { name: string }[] | null } | { ref: string; ee_clients: { name: string } | { name: string }[] | null }[] | null;
-  }[]) {
+  type RawServiceDay = Omit<ServiceDayInput, "booking"> & {
+    ee_bookings: (Omit<ServiceDayInput["booking"], "client_name"> & { ee_clients: { name: string } | { name: string }[] | null }) | (Omit<ServiceDayInput["booking"], "client_name"> & { ee_clients: { name: string } | { name: string }[] | null })[] | null;
+  };
+  const serviceDays: ServiceDayInput[] = [];
+  for (const d of (days.data ?? []) as unknown as RawServiceDay[]) {
     const booking = one(d.ee_bookings);
     if (!booking) continue;
-    const client = one(booking.ee_clients);
-    items.push({
-      id: `service-${d.id}`,
-      date: d.service_date,
-      time: formatTime(d.pickup_time),
-      kind: "service",
-      title: `${booking.ref} ${client?.name ?? ""}`.trim(),
-      detail: d.location,
-      href: `/bookings/${booking.ref}`,
-      done: false,
-    });
+    const { ee_bookings: _b, ...day } = d;
+    void _b;
+    const { ee_clients, ...bookingFields } = booking;
+    serviceDays.push({ ...day, booking: { ...bookingFields, client_name: one(ee_clients)?.name ?? null } });
   }
-  items.push(...birthdaysBetween((clients.data ?? []) as BirthdayRow[], from, to));
+  items.push(...toServiceItems(serviceDays, src.today));
+  items.push(...birthdaysBetween((clients.data ?? []) as BirthdayRow[], from, to, src.customerLinks === true));
   return withinRange(items, from, to);
 }
 

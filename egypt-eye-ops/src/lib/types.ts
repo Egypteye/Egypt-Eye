@@ -220,6 +220,8 @@ export type Day = {
   driver: string | null;
   guide: string | null;
   notes: string | null;
+  completed_at: string | null;
+  completed_by_name: string | null;
 };
 
 /** One day of service, with the booking and client it belongs to. */

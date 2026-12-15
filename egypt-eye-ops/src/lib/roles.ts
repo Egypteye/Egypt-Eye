@@ -84,29 +84,30 @@ export function canManageTeam(role: Role): boolean {
 }
 
 // ---- Customers ------------------------------------------------------------
-// One profile per person, shared by every department. Everybody on the team may
-// search and read profiles and add notes. Admin and Reservations create and
-// correct profiles. Marketing and Operations (On-Ground) may fill in what is
-// still missing but never overwrite what is there (the database refuses it).
+// The Customers area (the full list, profiles, notes, history, merge, export) is
+// for the Admin only, and the database says the same (migration 017). Other
+// departments reach the customer details they need through their own Leads and
+// booking screens, which the database limits to customers attached to a record
+// the person may already read.
 
-/** Start a new customer profile. */
+/** Start a new customer profile (the full profile screen). Reservations use the intake form instead. */
 export function canCreateCustomers(role: Role): boolean {
-  return role === "admin" || role === "reservations";
+  return role === "admin";
 }
 
 /** Change or clear any detail on a profile, archive it, restore it. */
 export function canCorrectCustomers(role: Role): boolean {
-  return role === "admin" || role === "reservations";
+  return role === "admin";
 }
 
-/** Add details that are still empty on a profile, and notes. Everyone on the team. */
+/** Add details that are still empty on a profile, and notes. */
 export function canFillCustomers(role: Role): boolean {
-  return role === "admin" || role === "reservations" || role === "operations" || role === "marketing";
+  return role === "admin";
 }
 
 /** Combine two profiles of the same person into one. */
 export function canMergeCustomers(role: Role): boolean {
-  return role === "admin" || role === "reservations";
+  return role === "admin";
 }
 
 /** Download the customer list (CSV or Excel). Management only. */
@@ -124,9 +125,24 @@ export function canSeeFollowups(role: Role): boolean {
   return role === "admin" || role === "reservations" || role === "inspector";
 }
 
-/** Customer profiles. A Photo Editor sees none: they work from a narrow photo view. */
+/** The Customers area. Admin only; the database refuses everyone else the full customer list. */
 export function canSeeCustomers(role: Role): boolean {
-  return role !== "photo_editor";
+  return role === "admin";
+}
+
+/** Leads: the active pipeline of inquiries and confirmed bookings. The database gives these roles leads or bookings. */
+export function canSeeLeads(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
+}
+
+/** Completed Services: every role may open it. Marketing and Photo Editor get a restricted list with no prices, notes or surnames. */
+export function canSeeCompleted(_role: Role): boolean {
+  return true;
+}
+
+/** The restricted Completed Services list (no money, notes or contact details). */
+export function completedIsRestricted(role: Role): boolean {
+  return role === "marketing" || role === "photo_editor";
 }
 
 /** Prices, deposits and balances on a customer's profile. */

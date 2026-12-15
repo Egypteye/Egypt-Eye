@@ -31,9 +31,34 @@ export type CalendarItem = {
   href: string | null;
   /** A finished task, shown struck through. */
   done: boolean;
+  /** Services only: where in its life this day is. */
+  state?: ServiceState;
+  /** Services only: what is still missing before the day (empty when complete). */
+  gaps?: string[];
+  /** Services only, used by the filters. */
+  facts?: ServiceFacts;
 };
 
-export const CALENDAR_VIEWS = ["month", "week", "agenda"] as const;
+/** Where a service day is in its life. 'overdue' = the date has passed and nobody recorded it as completed. */
+export type ServiceState = "upcoming" | "today" | "overdue" | "done";
+
+export const SERVICE_STATE_LABELS: Record<ServiceState, string> = {
+  upcoming: "Upcoming",
+  today: "Today",
+  overdue: "Not recorded as completed",
+  done: "Completed",
+};
+
+export type ServiceFacts = {
+  status: "confirmed" | "completed";
+  destination: string | null;
+  serviceType: string | null;
+  guide: string | null;
+  driver: string | null;
+  guests: number;
+};
+
+export const CALENDAR_VIEWS = ["month", "week", "day", "agenda"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
 export function parseView(value: unknown): CalendarView {
@@ -109,6 +134,7 @@ export function monthGrid(date: string, weekStart: number = WEEK_STARTS_ON): Mon
 
 /** The first and last date a view needs data for. */
 export function viewRange(view: CalendarView, date: string): { from: string; to: string } {
+  if (view === "day") return { from: date, to: date };
   if (view === "week") {
     const w = weekDates(date);
     return { from: w[0], to: w[6] };
@@ -120,6 +146,7 @@ export function viewRange(view: CalendarView, date: string): { from: string; to:
 
 /** The date to move to for "previous" (-1) or "next" (1). */
 export function shiftView(view: CalendarView, date: string, direction: -1 | 1): string {
+  if (view === "day") return addDays(date, direction);
   if (view === "week") return addDays(date, 7 * direction);
   if (view === "agenda") return addDays(date, AGENDA_DAYS * direction);
   return shiftMonth(firstOfMonth(date), direction);
@@ -132,6 +159,7 @@ export function viewTitle(view: CalendarView, date: string): string {
     return new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, day)));
   };
   if (view === "month") return fmt(date, { month: "long", year: "numeric" });
+  if (view === "day") return fmt(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const { from, to } = viewRange(view, date);
   return `${fmt(from, { day: "numeric", month: "short" })} to ${fmt(to, { day: "numeric", month: "short", year: "numeric" })}`;
 }
@@ -172,7 +200,7 @@ export type BirthdayRow = { id: string; name: string; birth_date: string | null 
  * birthday is shown on 28 February in a year that has no 29th. The age is shown
  * only when the stored year is plausible.
  */
-export function birthdaysBetween(rows: BirthdayRow[], from: string, to: string): CalendarItem[] {
+export function birthdaysBetween(rows: BirthdayRow[], from: string, to: string, linkToCustomer = true): CalendarItem[] {
   if (!isIsoDate(from) || !isIsoDate(to) || to < from) return [];
   const out: CalendarItem[] = [];
   const y0 = Number(from.slice(0, 4));
@@ -192,7 +220,7 @@ export function birthdaysBetween(rows: BirthdayRow[], from: string, to: string):
         kind: "birthday",
         title: `${r.name}'s birthday`,
         detail: birthYear >= 1900 && age > 0 && age < 120 ? `Turns ${age}` : null,
-        href: `/customers/${r.id}`,
+        href: linkToCustomer ? `/customers/${r.id}` : null,
         done: false,
       });
     }

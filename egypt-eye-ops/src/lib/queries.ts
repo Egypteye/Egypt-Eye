@@ -63,9 +63,28 @@ function sortByTime(rows: OpsRow[]): OpsRow[] {
 // Clients
 // ---------------------------------------------------------------------------
 
+/**
+ * Customers a person can attach a booking to. Reads the customer table itself, so
+ * the database decides what this person may see: Admin everyone; Reservations only
+ * customers who already have a lead or booking. (The full customer list is Admin only.)
+ */
 export async function listClients(db: Db, q: string, showArchived = false): Promise<Client[]> {
-  const { rows } = await listCustomers(db, { q, archived: showArchived });
-  return rows.slice(0, 200);
+  let query = db.from("ee_clients").select("*").is("merged_into", null).order("updated_at", { ascending: false }).limit(200);
+  if (!showArchived) query = query.eq("archived", false);
+  const term = cleanSearch(q);
+  if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%,instagram.ilike.%${term}%`);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load customers: ${error.message}`);
+  return (data ?? []) as Client[];
+}
+
+/** The contact card for a customer the new-inquiry form was pointed at (Admin and Reservations; contact details only). */
+export async function getCustomerCard(db: Db, id: string): Promise<Pick<Client, "id" | "name" | "phone" | "whatsapp" | "email" | "instagram" | "country" | "archived"> | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await db.rpc("ee_customer_card", { p_id: id });
+  if (error) throw new Error(`Could not load that customer: ${error.message}`);
+  const row = Array.isArray(data) ? data[0] : data;
+  return (row ?? null) as Pick<Client, "id" | "name" | "phone" | "whatsapp" | "email" | "instagram" | "country" | "archived"> | null;
 }
 
 export async function getClient(db: Db, id: string): Promise<Client | null> {
