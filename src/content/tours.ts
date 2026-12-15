@@ -1503,7 +1503,7 @@ export const tours: Tour[] = [
     destinations: ["Luxor", "Aswan"],
     imageLabel: "Nile Cruise Ship",
     imageTone: "nile",
-    image: "https://images.unsplash.com/photo-1704643764116-3dc727840b2f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600",
+    image: "https://images.unsplash.com/photo-1778402153163-fc9a5fd0131a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600",
     description:
       "For travelers who already have Cairo covered, or who are flying directly into Luxor — a 5-star Nile cruise ship sailing from Luxor to Aswan, with shore excursions to Karnak, Luxor Temple, the Valley of the Kings, Edfu, Kom Ombo, and Philae Temple built into the itinerary.",
     highlights: [
@@ -1561,7 +1561,7 @@ export const tours: Tour[] = [
     destinations: ["Luxor", "Aswan"],
     imageLabel: "Nile Cruise Deck",
     imageTone: "nile",
-    image: "https://images.unsplash.com/photo-1704643764148-12c716fba9b1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600",
+    image: "https://images.unsplash.com/photo-1774223146732-71aa53ab1355?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600",
     description:
       "The same Luxor-to-Aswan route as our standard cruise, stretched over a full week rather than a few days — time to actually sit on deck and watch the Nile Valley pass by between stops, with the same temples covered at a genuinely slow pace instead of a packed schedule.",
     highlights: [
