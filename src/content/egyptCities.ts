@@ -39,7 +39,7 @@ export const egyptCities: EgyptCity[] = [
   { slug: "saqqara", name: "Saqqara", region: "Nile Valley", mapX: 53.0, mapY: 19.3, mood: ["history", "desert"], hubSlug: "giza" },
   { slug: "edfu", name: "Edfu", region: "Upper Egypt / Nile Valley", mapX: 64.4, mapY: 57.1, mood: ["history", "nile"], hubSlug: "aswan" },
   { slug: "kom-ombo", name: "Kom Ombo", region: "Upper Egypt / Nile Valley", mapX: 64.8, mapY: 61.0, mood: ["history", "nile"], hubSlug: "aswan" },
-  { slug: "esna", name: "Esna", region: "Upper Egypt / Nile Valley", mapX: 62.2, mapY: 54.7, mood: ["history", "nile"] },
+  { slug: "esna", name: "Esna", region: "Upper Egypt / Nile Valley", mapX: 62.2, mapY: 54.7, mood: ["history", "nile"], hubSlug: "luxor" },
 
   // Farafra, Dakhla and Kharga below, and Nuweiba and Taba under Sinai,
   // lost their hubSlug when the tours covering them were withheld (see

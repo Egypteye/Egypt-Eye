@@ -15,6 +15,144 @@ function experiencesBySlug(...slugs: string[]) {
 }
 
 export const tours: Tour[] = [
+  // Luxury dahabiya cruises, inquiry-only. Every fact below comes from the
+  // operator's 2026 catalogue (pages 14–16) and nothing else. Prices, departure
+  // dates and the inclusions/exclusions list are not in that catalogue, so they
+  // are left out rather than guessed; see the note on each entry.
+  {
+    slug: "3-night-dahabiya-cruise-aswan",
+    title: "3-Night Luxury Dahabiya Cruise from Aswan",
+    tagline: "Three nights sailing from Aswan to Luxor on a 5-star dahabiya, with temple stops along the way.",
+    category: "multi-day",
+    featured: false,
+    travelStyle: ["Cultural", "Luxury"],
+    duration: "4 days / 3 nights",
+    lengthDays: 4,
+    cities: 2,
+    destinations: ["Aswan", "Kom Ombo", "Edfu", "Esna", "Luxor"],
+    badge: "5-Star Dahabiya",
+    imageLabel: "Nile Cruise",
+    imageTone: "nile",
+    description:
+      "Board a 5-star luxury dahabiya in Aswan and sail north along the Nile to Luxor over three nights. The river days stop at Kom Ombo and Edfu temples, the sandstone quarries at Gebel el-Silsila and the lock at Esna, with meals served on board and evenings of music, a folkloric show and a galabeya party. The boat has 10 accommodation units, panoramic windows, an indoor restaurant and lounge, an outdoor sundeck, an upper jacuzzi deck and free Wi-Fi.",
+    highlights: [
+      "5-star luxury dahabiya with 10 accommodation units",
+      "Kom Ombo Temple",
+      "Edfu Temple",
+      "Gebel el-Silsila",
+      "Crossing the Esna lock",
+      "Folkloric show on board",
+      "Galabeya party",
+    ],
+    included: [
+      "Three nights' accommodation on board",
+      "Welcome cocktail party",
+      "Afternoon teatime on the first day",
+      "Meals on board as listed in the day-by-day itinerary",
+      "Music in the lounge",
+      "Folkloric show",
+      "Galabeya party",
+      "Visits to the sites listed in the itinerary",
+    ],
+    excluded: [],
+    itinerary: [
+      {
+        day: 1,
+        title: "Check-in and sail to Kom Ombo",
+        description:
+          "Check in and join the welcome cocktail party, then afternoon teatime and lunch on board. Sail to Kom Ombo, visit Kom Ombo Temple, and sail on to Bashir Island. Dinner on board, a folkloric show, and the night on the island.",
+      },
+      {
+        day: 2,
+        title: "Gebel el-Silsila and Basaw village",
+        description:
+          "Breakfast while sailing to Gebel el-Silsila, then a visit to the site. Sail on to Basaw village, lunch on the island, and sail to El Fawaza Island. Dinner on board, music in the lounge, and the night on El Fawaza Island.",
+      },
+      {
+        day: 3,
+        title: "Edfu Temple and the Esna lock",
+        description:
+          "Breakfast while sailing to Edfu, then a visit to Edfu Temple. Lunch on board, a visit to El Cap Island, and the crossing of the Esna lock. Dinner on board, a galabeya party, and the night in Esna.",
+      },
+      {
+        day: 4,
+        title: "Breakfast and arrival in Luxor",
+        description: "Breakfast while sailing to Luxor, then check out.",
+      },
+    ],
+    price: { amount: null },
+  },
+  {
+    slug: "4-night-dahabiya-cruise-luxor",
+    title: "4-Night Luxury Dahabiya Cruise from Luxor",
+    tagline: "Four nights sailing from Luxor to Aswan on a 5-star dahabiya, past Esna, Edfu and Kom Ombo.",
+    category: "multi-day",
+    featured: false,
+    travelStyle: ["Cultural", "Luxury"],
+    duration: "5 days / 4 nights",
+    lengthDays: 5,
+    cities: 2,
+    destinations: ["Luxor", "Esna", "El Kab", "Edfu", "Gebel el-Silsila", "Kom Ombo", "Aswan"],
+    badge: "5-Star Dahabiya",
+    imageLabel: "Nile Cruise",
+    imageTone: "nile",
+    description:
+      "Start in Luxor and sail south to Aswan over four nights on a 5-star luxury dahabiya. The route passes the Esna lock, the temples at Esna, Edfu and Kom Ombo, the sandstone quarries at Gebel el-Silsila and El Kab, with meals on board throughout and evenings of music, a folkloric show and a galabeya party. The boat has 10 accommodation units, panoramic windows, an indoor restaurant and lounge, an outdoor sundeck, an upper jacuzzi deck and free Wi-Fi.",
+    highlights: [
+      "5-star luxury dahabiya with 10 accommodation units",
+      "Crossing the Esna lock",
+      "Esna Temple",
+      "El Kab",
+      "Edfu Temple",
+      "Gebel el-Silsila",
+      "Kom Ombo Temple",
+      "Folkloric show on board",
+      "Galabeya party",
+    ],
+    included: [
+      "Four nights' accommodation on board",
+      "Welcome cocktail party",
+      "Afternoon tea on the first day",
+      "Meals on board as listed in the day-by-day itinerary",
+      "Music in the lounge",
+      "Folkloric show",
+      "Galabeya party",
+      "Visits to the sites listed in the itinerary",
+    ],
+    excluded: [],
+    itinerary: [
+      {
+        day: 1,
+        title: "Check-in in Luxor",
+        description:
+          "Check in and join the welcome cocktail party, then afternoon tea, lunch and dinner on board. Music in the lounge, and the night in Luxor.",
+      },
+      {
+        day: 2,
+        title: "Esna lock, Esna Temple and El Kab",
+        description:
+          "Early sailing to Esna, then breakfast on board while sailing and the crossing of the Esna lock. Visit Esna Temple, have lunch, then visit El Kab. Dinner on board, music in the lounge, and the night on Fawaza Island.",
+      },
+      {
+        day: 3,
+        title: "Edfu Temple and Gebel el-Silsila",
+        description:
+          "Breakfast on board while sailing to Edfu, then a visit to Edfu Temple and to Gebel el-Silsila. Lunch while sailing to Kom Ombo, dinner on board, a folkloric show, and the night in Kom Ombo.",
+      },
+      {
+        day: 4,
+        title: "Kom Ombo Temple and Her Diab Island",
+        description:
+          "Breakfast, then a visit to Kom Ombo Temple. Lunch on board while sailing, then dinner on Her Diab Island, a galabeya party, and the night on the island.",
+      },
+      {
+        day: 5,
+        title: "Breakfast and arrival in Aswan",
+        description: "Breakfast while sailing to Aswan, then check out.",
+      },
+    ],
+    price: { amount: null },
+  },
   {
     slug: "cairo-giza-nile-cruise-signature-trip",
     physicalLevel: {
