@@ -16,6 +16,7 @@ export function WaitingPanel({
   rows,
   failed,
   canWrite,
+  finished = false,
   people,
   me,
 }: {
@@ -25,6 +26,8 @@ export function WaitingPanel({
   rows: WaitRow[];
   failed: boolean;
   canWrite: boolean;
+  /** The record is finished (completed, cancelled, closed or booked): the history stays, the form does not. */
+  finished?: boolean;
   /** Team members it can be waiting on (names only). */
   people: MessagePerson[];
   me: { userId: string; name: string | null };
@@ -86,7 +89,9 @@ export function WaitingPanel({
             </div>
           </form>
         ) : (
-          <p className="mt-2 text-xs text-ink-soft">Read only: your role can see who a record is waiting on but not change it.</p>
+          <p data-testid="waiting-readonly" className="mt-2 text-xs text-ink-soft">
+            {finished ? "This record is finished, so it can no longer be marked as waiting." : "Read only: your role can see who a record is waiting on but not change it."}
+          </p>
         )}
 
         {past.length > 0 ? (

@@ -112,6 +112,7 @@ export default async function LeadPage({
           rows={waitingOn[0].rows}
           failed={waitingOn[0].failed}
           canWrite={canMarkWaiting(staff.role, "lead") && isLiveRecord("lead", lead.status)}
+          finished={!isLiveRecord("lead", lead.status)}
           people={waitingOn[1].people}
           me={{ userId: staff.userId, name: staff.name }}
         />

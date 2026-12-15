@@ -388,6 +388,30 @@ browser test `e2e/messages.mts` (24 steps; re-runnable without a reset because i
 
 ---
 
+## Waiting on others (My Desk, D5)
+
+A plain way to say "this booking (or inquiry) is stuck, and here is who it is waiting for", so it stops looking like the employee's overdue work.
+
+- **A mark on a booking or an inquiry.** On the record's page, the **Waiting on** panel: choose a **team member**, **Management**, or
+  **someone outside the team** (written by name: a hotel, the customer…), add an optional note (300 characters at most), press **Mark as waiting**.
+- **One open mark per record.** Marking again **replaces** it; the earlier mark stays under **Earlier marks** with who set it and when.
+  **No longer waiting** clears it (optionally with a note). Nothing is ever edited or deleted, so it is a permanent record.
+- **Who may mark and clear:** a booking: Admin, Reservations, Operations; an inquiry: Admin, Reservations. The read-only **Inspector** sees the marks
+  but not the form. Marketing and Photo Editor see none. An inquiry's marks are hidden from Operations (they cannot open inquiries).
+- **A team member's name is copied by the database** from the staff list (and must be an active person); it is never typed.
+- **A finished record cannot be marked**, and a mark on a record that has since been completed, cancelled, closed or booked disappears from My Desk
+  (the page keeps the history).
+- **My Desk** lists them under **Waiting on others**, never as overdue work: each person sees the marks they set; Admin and the Inspector see everyone's.
+  Two things are also shown there without anyone marking them: a quoted booking with no deposit (waiting on the customer) and photos still with the
+  Photo Editor (waiting on the editor, for Reservations, Admin and the Inspector). **See all** opens the full list.
+- No message is sent to the person who is waited on (use Messages: the booking and inquiry pages have a link). All of it is enforced in the database:
+  people cannot write the waiting table directly, only through the mark and clear functions.
+
+Migration `021_waiting.sql` (additive: one table and three functions), rules test `supabase/tests/021_waiting_test.sql` (95 checks),
+browser test `e2e/waiting.mts` (19 steps; re-runnable without a reset because it makes its own booking and inquiry each run).
+
+---
+
 ## The register (replaced)
 
 > The Register tab was replaced by **Completed Services** (work done), **Leads** (work in progress and confirmed) and the
@@ -644,6 +668,7 @@ npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test log
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
 npx tsx e2e/messages.mts            # messages (send/read/mark read, links, privacy, Inspector), needs all six test logins; re-runnable
+npx tsx e2e/waiting.mts             # waiting-on marks (mark, replace, clear, roles, finished records), needs all six test logins; re-runnable
 npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins

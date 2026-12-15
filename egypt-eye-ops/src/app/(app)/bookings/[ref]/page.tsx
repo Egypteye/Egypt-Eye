@@ -152,6 +152,7 @@ export default async function BookingPage({
           rows={waitingOn[0].rows}
           failed={waitingOn[0].failed}
           canWrite={canMarkWaiting(staff.role, "booking") && isLiveRecord("booking", booking.status)}
+          finished={!isLiveRecord("booking", booking.status)}
           people={waitingOn[1].people}
           me={{ userId: staff.userId, name: staff.name }}
         />
