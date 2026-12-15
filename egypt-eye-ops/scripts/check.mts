@@ -14,6 +14,7 @@ import { badgeText, depositNotConfirmed } from "../src/lib/attention";
 import { MONEY_FIELDS, RECENT_HOURS, describeChange, displayValue, fieldLabel, formatStamp, recentSince, worthTellingOperations, type RecentChange } from "../src/lib/history";
 import { dateSpan, isRegisterRange, monthBounds, parseAnimalCount, rangeDates, registerTotals, resolveWindow } from "../src/lib/register";
 import { formatUsd, parseUsdInput } from "../src/lib/money";
+import { isCostKind, latestQuote, profitFor, quoteGap, sortCostLines, summarizeCosts } from "../src/lib/costs";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import type { Lead } from "../src/lib/types";
 import {
@@ -46,6 +47,12 @@ import {
   isPhotoEditor,
   canManageSuppliers,
   canSeeSuppliers,
+  canAddQuotes,
+  canReadCostKind,
+  canSeeCosts,
+  canSeeProfit,
+  canSeeQuotes,
+  canWriteCost,
 } from "../src/lib/roles";
 import {
   STAGES,
@@ -816,6 +823,41 @@ check("each supplier action starts with the signed-in check, checks the role, an
 check("the booking page and the Today view both show a day's activities, and the supplier list is in the menu and on Home", /<DayItems/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /<DayItems/.test(read("src/app/(app)/ops/page.tsx")) && /\/suppliers/.test(read("src/app/(app)/layout.tsx")) && /\/suppliers/.test(read("src/app/(app)/home/page.tsx")));
 check("the supplier page opens only for roles that may see the directory", /canSeeSuppliers\(staff\.role\)\) redirect/.test(read("src/app/(app)/suppliers/page.tsx")));
 check("the older free-text guide, driver and pickup fields on a day are still there", /name="guide"/.test(read("src/components/DayForm.tsx")) && /name="driver"/.test(read("src/components/DayForm.tsx")) && /<DayForm/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
+
+// --- Phase 7: quotes, costs and profit -----------------------------------------
+const cl = (kind: "estimate" | "actual", amount_cents: number, status: "active" | "void" = "active", created_at = "2026-01-01") => ({ kind, amount_cents, status, created_at });
+check("a cost kind is an estimate or an actual, nothing else", isCostKind("estimate") && isCostKind("actual") && !isCostKind("guess") && !isCostKind(null));
+check("no cost lines means 'no cost entered', never zero", eq(summarizeCosts([]).costCents, null) && eq(summarizeCosts([]).basis, null) && eq(summarizeCosts([]).estimateCents, null) && eq(summarizeCosts([]).actualCents, null));
+check("only active lines count; a voided line is on file but in no total", eq(summarizeCosts([cl("estimate", 1000), cl("estimate", 5000, "void")]).estimateCents, 1000) && eq(summarizeCosts([cl("estimate", 5000, "void")]).costCents, null));
+check("the cost is the actual lines when there are any, otherwise the estimates, and it says which", eq(summarizeCosts([cl("estimate", 9000), cl("actual", 7000), cl("actual", 500)]).costCents, 7500) && eq(summarizeCosts([cl("estimate", 9000), cl("actual", 7000)]).basis, "actual") && eq(summarizeCosts([cl("estimate", 9000), cl("estimate", 1000)]).costCents, 10000) && eq(summarizeCosts([cl("estimate", 9000)]).basis, "estimate"));
+check("an actual of zero is a real cost (free), not a missing one", eq(summarizeCosts([cl("actual", 0)]).costCents, 0) && eq(summarizeCosts([cl("actual", 0)]).basis, "actual"));
+check("profit is price minus cost, with a whole-percent margin", eq(profitFor(100000, summarizeCosts([cl("actual", 75000)])).profitCents, 25000) && eq(profitFor(100000, summarizeCosts([cl("actual", 75000)])).marginPercent, 25) && eq(profitFor(100000, summarizeCosts([cl("actual", 120000)])).profitCents, -20000));
+check("no profit figure without a cost, and none without an agreed price; neither is treated as zero", eq(profitFor(100000, summarizeCosts([])).profitCents, null) && eq(profitFor(100000, summarizeCosts([])).missing, "no-cost") && eq(profitFor(0, summarizeCosts([cl("actual", 500)])).profitCents, null) && eq(profitFor(0, summarizeCosts([cl("actual", 500)])).missing, "no-price") && eq(profitFor(0, summarizeCosts([cl("actual", 500)])).marginPercent, null));
+check("cost lines list the live ones first, voided after, each group oldest first", eq(sortCostLines([cl("actual", 1, "void", "2026-01-01"), cl("estimate", 2, "active", "2026-03-01"), cl("estimate", 3, "active", "2026-02-01")]).map((l) => l.amount_cents).join(), "3,2,1"));
+const qs = [{ version: 1, amount_cents: 120000 }, { version: 3, amount_cents: 110000 }, { version: 2, amount_cents: 150000 }];
+check("the latest quote is the highest version, and the gap to the agreed price is signed", eq(latestQuote(qs)?.version, 3) && eq(latestQuote([]), null) && eq(quoteGap(qs, 100000), -10000) && eq(quoteGap(qs, 115000), 5000) && eq(quoteGap([], 100000), null) && eq(quoteGap(qs, 0), null));
+check("quotes: Admin and Reservations add them, the Inspector reads them, nobody else sees them", canAddQuotes("admin") && canAddQuotes("reservations") && !canAddQuotes("inspector") && !canAddQuotes("operations") && !canAddQuotes("marketing") && !canAddQuotes("photo_editor") && canSeeQuotes("inspector") && !canSeeQuotes("operations") && !canSeeQuotes("marketing") && !canSeeQuotes("photo_editor"));
+check("costs: Reservations works estimates, Operations works actuals, Admin both, the Inspector reads both and writes none", canWriteCost("reservations", "estimate") && !canWriteCost("reservations", "actual") && canWriteCost("operations", "actual") && !canWriteCost("operations", "estimate") && canWriteCost("admin", "estimate") && canWriteCost("admin", "actual") && !canWriteCost("inspector", "estimate") && !canWriteCost("inspector", "actual") && !canWriteCost("marketing", "estimate") && !canWriteCost("photo_editor", "actual") && canReadCostKind("inspector", "actual") && canReadCostKind("inspector", "estimate") && !canReadCostKind("reservations", "actual") && !canReadCostKind("operations", "estimate"));
+check("only Admin and the Inspector see profit; only those four roles see costs at all", canSeeProfit("admin") && canSeeProfit("inspector") && !canSeeProfit("reservations") && !canSeeProfit("operations") && !canSeeProfit("marketing") && !canSeeProfit("photo_editor") && canSeeCosts("operations") && canSeeCosts("reservations") && !canSeeCosts("marketing") && !canSeeCosts("photo_editor"));
+const m15 = read("supabase/015_money.sql").replace(/--[^\n]*/g, "");
+check("migration 015 only adds: no table or column is dropped, no row is deleted", !/drop (table|column)/i.test(m15.replace(/drop (policy|trigger) if exists/gi, "")) && !/\bdelete from\b|\btruncate\b/i.test(m15));
+check("migration 015 stores no profit and no currency conversion: profit is worked out when shown", !/profit|margin|exchange|rate/i.test(m15));
+check("migration 015: quotes and costs can never be deleted, quotes can never be changed", /grant select, insert on public\.ee_quotes to authenticated/.test(m15) && /grant select, insert, update on public\.ee_costs to authenticated/.test(m15) && !/for delete/i.test(m15) && !/grant[^;]*delete/i.test(m15));
+check("migration 015: a cost line is only ever voided, with a reason, and a voided one is frozen", /A cost line cannot be edited/.test(m15) && /A cost line can only be voided/.test(m15) && /A voided cost line cannot be changed/.test(m15) && /Give a reason for voiding a cost line/.test(m15) && /ee_costs_void_needs_reason/.test(m15));
+check("migration 015: the creator, the time and the status of a new line come from the database, not the form", /new\.created_by := auth\.uid\(\)/.test(m15) && /new\.created_by_name := public\.ee_actor_name\(\)/.test(m15) && /new\.status := 'active'/.test(m15) && /new\.version := /.test(m15) && /new\.voided_by := auth\.uid\(\)/.test(m15));
+const costPolicies = m15.slice(m15.indexOf("create policy ee_costs_select"), m15.indexOf("revoke all on public.ee_costs"));
+check("migration 015: Reservations is limited to estimates, Operations to actuals, the Inspector can only read, Marketing and the Photo Editor have nothing", /ee_role\(\) = 'reservations' and kind = 'estimate'/.test(costPolicies) && /ee_role\(\) = 'operations' and kind = 'actual'/.test(costPolicies) && !/inspector/.test(costPolicies.slice(costPolicies.indexOf("create policy ee_costs_insert"))) && !/marketing|photo_editor/.test(m15) && /ee_role\(\) in \('admin', 'inspector'\)/.test(costPolicies));
+check("migration 015: its trigger functions pin their search path and cannot be called directly", (m15.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 2 && /revoke all on function public\.ee_costs_guard\(\) from public, anon, authenticated/.test(m15) && /revoke all on function public\.ee_quotes_guard\(\) from public, anon, authenticated/.test(m15));
+const costActs = read("src/app/(app)/bookings/cost-actions.ts");
+check("each cost action starts with the signed-in check, refuses a blank amount, sends no creator, and never deletes", (costActs.match(/const \{ supabase, staff \} = await requireStaff\(\)/g) ?? []).length === 2 && /if \(!rawAmount\) fail\(/.test(costActs) && !/created_by|\.delete\(/.test(costActs) && /canWriteCost\(staff\.role, kind\)/.test(costActs));
+const quoteActs = read("src/app/(app)/followups/quote-actions.ts");
+check("the quote action checks the signed-in role, refuses a blank or zero price, and never updates or deletes", /const \{ supabase, staff \} = await requireStaff\(\)/.test(quoteActs) && /canAddQuotes\(staff\.role\)\) fail\(/.test(quoteActs) && /amount <= 0/.test(quoteActs) && !/\.update\(|\.delete\(/.test(quoteActs) && !/created_by/.test(quoteActs));
+const costsCardSrc = read("src/components/CostsCard.tsx");
+check("profit is only shown behind the profit check, and the add form only offers the kinds the role may write", /canSeeProfit\(role\)/.test(costsCardSrc) && /\{showProfit \? \(\s*<div data-testid="profit"/.test(costsCardSrc) && /canWriteCost\(role, k\)/.test(costsCardSrc) && /canReadCostKind\(role, k\)/.test(costsCardSrc));
+const bookingPage7Src = read("src/app/(app)/bookings/[ref]/page.tsx");
+check("the booking page shows the costs card only to roles that may see costs, and reads quotes only for roles that may see them", /canSeeCosts\(staff\.role\) \? \(\s*<CostsCard/.test(bookingPage7Src) && /canSeeQuotes\(staff\.role\) && fromLead/.test(bookingPage7Src));
+check("the follow-up page shows the quotes card only to roles that may see quotes", /canSeeQuotes\(staff\.role\) \? <QuotesCard/.test(read("src/app/(app)/followups/[id]/page.tsx")));
+check("no customer-facing file mentions costs or profit (customer PDFs come later and must never carry them)", !/ee_costs|profit/i.test(read("src/lib/export.ts")) && !/ee_costs|profit/i.test(read("src/lib/register.ts")));
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -209,3 +209,45 @@ export function canSeeSuppliers(role: Role): boolean {
 export function canManageSuppliers(role: Role): boolean {
   return role === "admin" || role === "operations";
 }
+
+// Money: quotes and costs. Quotes are prices offered on an inquiry (Admin and
+// Reservations add them; the Inspector reads). Costs are what a booking costs us,
+// one line each: Reservations enters ESTIMATES, Operations enters ACTUALS (what was
+// really paid), Admin both; the Inspector reads every line and changes none.
+// Profit needs both kinds of line, so only Admin and the Inspector ever see it.
+// The database enforces the same (row-level security on ee_quotes / ee_costs).
+
+export type CostKindForRole = "estimate" | "actual";
+
+export function canSeeQuotes(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "inspector";
+}
+
+export function canAddQuotes(role: Role): boolean {
+  return role === "admin" || role === "reservations";
+}
+
+export function canSeeCosts(role: Role): boolean {
+  return role === "admin" || role === "reservations" || role === "operations" || role === "inspector";
+}
+
+/** Which kinds of cost line a role may read, add and void. */
+export function costKindsFor(role: Role): readonly CostKindForRole[] {
+  if (role === "admin") return ["estimate", "actual"];
+  if (role === "reservations") return ["estimate"];
+  if (role === "operations") return ["actual"];
+  return [];
+}
+
+export function canWriteCost(role: Role, kind: string): boolean {
+  return (costKindsFor(role) as readonly string[]).includes(kind);
+}
+
+export function canSeeProfit(role: Role): boolean {
+  return role === "admin" || role === "inspector";
+}
+
+/** Reads cost lines of this kind (the Inspector reads both; Reservations only estimates; Operations only actuals). */
+export function canReadCostKind(role: Role, kind: string): boolean {
+  return role === "inspector" || canWriteCost(role, kind);
+}

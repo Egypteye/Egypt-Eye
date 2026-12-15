@@ -1,5 +1,6 @@
 import { ChangeList } from "@/components/ChangeList";
 import { CreatedBy } from "@/components/CreatedBy";
+import { QuotesCard } from "@/components/QuotesCard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -23,12 +24,13 @@ import {
   inputClass,
 } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
+import { quotesForLead } from "@/lib/cost-queries";
 import { formatDate, todayInCairo } from "@/lib/dates";
 import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStage } from "@/lib/leads";
 import { HISTORY_LABELS, ITINERARY_LABELS, ITINERARY_STATUSES } from "@/lib/options";
 import { telLink, whatsappLink } from "@/lib/phone";
 import { getBookingSummary, getClient, getLead, leadChanges, leadClientMatches, leadHistory, listLeadOwners } from "@/lib/queries";
-import { canManageFollowups, canSeeFollowups } from "@/lib/roles";
+import { canAddQuotes, canManageFollowups, canSeeFollowups, canSeeQuotes } from "@/lib/roles";
 import {
   assignLeadAction,
   attachClientAction,
@@ -68,6 +70,7 @@ export default async function LeadPage({
     listLeadOwners(supabase),
   ]);
   const stage = leadStage(lead, booking, today);
+  const quotes = canSeeQuotes(staff.role) ? await quotesForLead(supabase, id).catch(() => []) : [];
   const ownerName = owners.find((o) => o.user_id === lead.assigned_to)?.name ?? null;
   const matches = lead.status !== "booked" && !lead.client_id ? await leadClientMatches(supabase, lead) : [];
 
@@ -226,6 +229,8 @@ export default async function LeadPage({
               ) : null}
             </Card>
           ) : null}
+
+          {canSeeQuotes(staff.role) ? <QuotesCard leadId={lead.id} quotes={quotes} canAdd={canAddQuotes(staff.role)} returnTo={`/followups/${lead.id}`} /> : null}
 
           <Card title={`History (${history.length})`}>
             {history.length === 0 ? (

@@ -264,6 +264,32 @@ Migration `014_itinerary.sql` (additive; two new tables, one widened history che
 
 ---
 
+## Phase 7: quotes, costs and profit
+
+Money the customer never sees, kept apart from the price they pay.
+
+- **Quotes** (on a follow-up record, *Quotes* card): each price offered is saved as **Quote 1, Quote 2, ...** with a note, who and
+  when. An old quote is never changed or removed. The booking's own **Total stays the agreed price**; on the booking page
+  Reservations, Admin and the Inspector also see *Last quoted $X ... agreed price is $Y below the last quote*.
+- **Costs** (on the booking, *Costs* card): one line per cost (what for, amount, optionally the supplier and the activity it was for).
+  A line is **an estimate** (what we expect) or **an actual** (what was really paid).
+  **Reservations** enters and sees **estimates**; **Operations** enters and sees **actuals**; **Admin** both; the **Inspector** reads
+  everything and changes nothing; **Marketing and the Photo Editor** see no costs at all. The database enforces this line by line.
+- **A cost line is never edited or deleted.** If it is wrong, **void** it with a reason (it stays on file, struck through, and drops
+  out of every total) and add a corrected line.
+- **Profit** = agreed price minus cost, worked out when you look, never stored. It is shown to **Admin and the Inspector only**
+  (they are the only ones who can read both kinds of line). The cost used is the **actual** lines if there are any, otherwise the
+  **estimates**, and the screen says which ("Based on estimates"). **No cost entered** or **no agreed price** gives "not known",
+  never a made-up zero, and a blank amount is refused when adding a line.
+- **Still pending, by your instruction:** currencies. Everything is in **USD**, nothing is converted, and nothing here adds
+  different currencies together. No "balance collected" records either. These wait for your answer.
+- Customer PDFs (Phase 11) will be built from a whitelist that cannot include cost, profit or quote fields.
+
+Migration `015_money.sql` (additive; two new tables, nothing existing changed), rules test
+`supabase/tests/015_money_test.sql`, browser test `e2e/phase7.mts`.
+
+---
+
 ## Who created each record
 
 Every **Customer profile, Lead (inquiry) and Booking** shows, near the top of its page, **"Created by <name> · <date and time>"**
@@ -528,11 +554,12 @@ npx tsx e2e/phase4.mts              # tasks and calendar, needs all six test log
 npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
+npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins
 npx tsx e2e/phase1b.mts              # unified inquiry form, Inspector and Photo Editor; also needs e2e-insp@ (Inspector) and e2e-photo@ (Photo Editor)
 ```
 
 - Next.js 16 (App Router; `src/proxy.ts` replaces middleware; `params` and `searchParams` are Promises).
 - All database access is server-side, as the signed-in person (Supabase Auth cookies). Row-level security, triggers and
-  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql`, `012_photos.sql`, `013_creator.sql` and `014_itinerary.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
+  `SECURITY DEFINER` functions in `supabase/001_schema.sql`, `002_followups.sql`, `003_register.sql`, `004_customers.sql`, `005_home.sql`, `006_next_action.sql`, `007_departments_roles.sql`, `008_unified_intake.sql`, `009_lead_owners.sql`, `010_history.sql`, `011_tasks.sql`, `012_photos.sql`, `013_creator.sql`, `014_itinerary.sql` and `015_money.sql` (run in order) are the real permission system; `src/lib/roles.ts` only
   decides what the screens offer, and `npm run check` keeps the two in step.
 - If the app server runs somewhere that needs an outbound proxy, start Node with `NODE_USE_ENV_PROXY=1`.

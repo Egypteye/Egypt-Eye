@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeList } from "@/components/ChangeList";
+import { CostsCard } from "@/components/CostsCard";
 import { CreatedBy } from "@/components/CreatedBy";
 import { DayForm } from "@/components/DayForm";
 import { DayItems } from "@/components/DayItems";
@@ -23,6 +24,8 @@ import {
 } from "@/components/ui";
 import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
+import { latestQuote, quoteGap, type CostLine, type Quote } from "@/lib/costs";
+import { costsForBooking, quotesForLead } from "@/lib/cost-queries";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatStamp } from "@/lib/history";
 import { PHOTO_JOB_LABELS } from "@/lib/photos";
@@ -32,7 +35,7 @@ import { photoJobForBooking } from "@/lib/photo-queries";
 import { formatUsd, usdInputValue } from "@/lib/money";
 import { ANIMAL_FIELDS, BOOKING_STATUSES, MAX_ANIMALS, PHOTO_LABELS, PHOTO_STATUSES, SOURCE_SUGGESTIONS, STATUS_HINTS, STATUS_LABELS } from "@/lib/options";
 import { bookingChanges, getBookingByRef, leadForBooking, nameSuggestions } from "@/lib/queries";
-import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings } from "@/lib/roles";
+import { canEditBookings, canEditDays, canEditOps, canManagePhotos, canReadPhotoJobs, canSeeBookings, canSeeCosts, canSeeQuotes } from "@/lib/roles";
 import {
   addDayAction,
   removeDayAction,
@@ -72,6 +75,12 @@ export default async function BookingPage({
     listSuppliersSafe(supabase),
   ]);
   const itemsByDay = groupByDay(items);
+  // Costs and quotes: each read is the person's own, so the database already limits the lines to
+  // what their role may see. A failed read must not stop the booking page from opening.
+  const costLines: CostLine[] = canSeeCosts(staff.role) ? await costsForBooking(supabase, booking.id).catch(() => []) : [];
+  const quotes: Quote[] = canSeeQuotes(staff.role) && fromLead ? await quotesForLead(supabase, fromLead.id).catch(() => []) : [];
+  const lastQuote = latestQuote(quotes);
+  const gap = quoteGap(quotes, booking.total_cents);
   const stamps = (
     [
       ["Created", booking.created_at],
@@ -251,6 +260,19 @@ export default async function BookingPage({
               <p className="text-sm">
                 Balance still to collect: <strong className="tabular">{formatUsd(booking.balance_cents)}</strong>
               </p>
+              {lastQuote ? (
+                <p className="text-sm" data-testid="quote-vs-agreed">
+                  Last quoted: <strong className="tabular">{formatUsd(lastQuote.amount_cents)}</strong> (quote {lastQuote.version})
+                  {gap !== null && gap !== 0 ? (
+                    <span className="text-ink-soft">
+                      {" "}
+                      · agreed price is {formatUsd(Math.abs(gap))} {gap < 0 ? "below" : "above"} the last quote
+                    </span>
+                  ) : gap === 0 ? (
+                    <span className="text-ink-soft"> · same as the agreed price</span>
+                  ) : null}
+                </p>
+              ) : null}
               <Field label="Itinerary link" name="itinerary_url" type="url" inputMode="url" defaultValue={booking.itinerary_url} disabled={!editBooking} />
               {booking.itinerary_url ? (
                 <a href={booking.itinerary_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-gold-dark underline">
@@ -267,6 +289,10 @@ export default async function BookingPage({
               )}
             </form>
           </Card>
+
+          {canSeeCosts(staff.role) ? (
+            <CostsCard bookingRef={booking.ref} role={staff.role} lines={costLines} sellingCents={booking.total_cents} suppliers={suppliers} items={items} returnTo={here} />
+          ) : null}
 
           {photoJob ? (
             <Card title="Photo delivery">
