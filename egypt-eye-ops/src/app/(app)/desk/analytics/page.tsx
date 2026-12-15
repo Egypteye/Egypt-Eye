@@ -51,7 +51,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </p>
       ) : null}
 
-      <form method="get" className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-black/10 bg-white p-3 sm:grid-cols-4" data-testid="analytics-filters">
+      <form method="get" className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-line bg-sand p-3 sm:grid-cols-4" data-testid="analytics-filters">
         <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
           From
           <input type="date" name="from" defaultValue={filters.from} className={inputClass} />
@@ -183,7 +183,7 @@ function Big({ label, value, testid }: { label: string; value: number; testid: s
 
 function Speed({ label, stat, testid, extra, hint }: { label: string; stat: Stat; testid: string; extra: string | null; hint: string }) {
   return (
-    <div className="rounded-lg border border-black/10 bg-white px-3 py-2" data-testid={testid}>
+    <div className="rounded-lg border border-line bg-sand px-3 py-2" data-testid={testid}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{label}</p>
       <p data-testid={`${testid}-value`} className="text-lg font-bold text-ink">
         {formatDuration(stat.medianMs)}
@@ -203,7 +203,7 @@ function GroupTable({ rows, testid }: { rows: GroupRow[]; testid: string }) {
   return (
     <ul data-testid={testid} className="space-y-1.5">
       {rows.map((r) => (
-        <li key={r.key} data-testid={`${testid}-row`} data-label={r.label} className="rounded-lg border border-black/10 bg-white px-3 py-2">
+        <li key={r.key} data-testid={`${testid}-row`} data-label={r.label} className="rounded-lg border border-line bg-sand px-3 py-2">
           <p className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 break-words font-semibold text-ink">{r.label}</span>
             <span className="shrink-0 text-sm text-ink-soft">

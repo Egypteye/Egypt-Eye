@@ -75,7 +75,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
               <TextArea label="Description" name="description" rows={2} />
               <fieldset>
                 <legend className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Who <span className="text-terracotta">*</span></legend>
-                <div className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-black/10 p-2">
+                <div className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line p-2">
                   {(overview?.people ?? []).map((p) => (
                     <label key={p.user_id} className="flex items-center gap-2 text-sm">
                       <input type="checkbox" name="assigned_to" value={p.user_id} className="size-4" />
@@ -109,7 +109,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
             const s = summaries.get(a.id)!;
             const live = completions.filter((c) => c.assignment_id === a.id && c.voided_at === null).sort((x, y) => y.occurrence_on.localeCompare(x.occurrence_on));
             return (
-              <section key={a.id} data-testid="assignment" data-title={a.title} className="rounded-xl border border-black/10 bg-white p-4 shadow-sm">
+              <section key={a.id} data-testid="assignment" data-title={a.title} className="rounded-xl border border-line bg-sand p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="font-bold text-ink">{a.title}</h3>
@@ -137,7 +137,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                       <li
                         key={r.day}
                         title={`${formatDate(r.day)}: ${r.done ? "done" : r.day === today ? "not done yet" : "missed"}`}
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${r.done ? "bg-nile/15 text-nile" : r.day === today ? "bg-black/5 text-ink-soft" : "bg-terracotta/15 text-terracotta"}`}
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${r.done ? "bg-nile/15 text-nile" : r.day === today ? "bg-wash text-ink-soft" : "bg-terracotta/15 text-terracotta"}`}
                       >
                         {r.day.slice(5)} {r.done ? "✓" : r.day === today ? "…" : "✗"}
                       </li>
@@ -157,7 +157,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                           {canManage ? (
                             <form action={voidCompletionAction} className="flex items-center gap-1">
                               <input type="hidden" name="id" value={c.id} />
-                              <input name="reason" required maxLength={300} placeholder="Reason" aria-label="Reason for voiding" className="min-h-9 w-36 rounded-lg border border-black/20 px-2 text-xs" />
+                              <input name="reason" required maxLength={300} placeholder="Reason" aria-label="Reason for voiding" className="min-h-9 w-36 rounded-lg border border-line-strong px-2 text-xs" />
                               <button type="submit" className={`${buttonDangerClass} !min-h-9 !px-3 !text-xs`}>Void</button>
                             </form>
                           ) : null}
@@ -190,7 +190,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
 
 function Stat({ label, value, note, bad }: { label: string; value: number; note?: string; bad?: boolean }) {
   return (
-    <li className="rounded-xl border border-black/10 bg-white px-3 py-2 shadow-sm">
+    <li className="rounded-xl border border-line bg-sand px-3 py-2 shadow-sm">
       <span className={`block text-2xl font-bold ${bad && value > 0 ? "text-terracotta" : "text-ink"}`}>
         {value}
         {note ? <span className="ml-1 text-xs font-medium text-ink-soft">{note}</span> : null}

@@ -1,26 +1,150 @@
 @import "tailwindcss";
 
-/* Egypt Eye's own palette (the same colours as the website), so the tool
-   looks like it belongs to the company. */
+/* Egypt Eye's design tokens.
+
+   Every colour in the app is a token below, never a raw colour, so one set of
+   values per theme is all it takes to switch light and dark. scripts/check.mts
+   fails if a raw colour class (bg-white, text-slate-600, border-black/10...)
+   comes back, and if the dark and system blocks drift apart.
+
+   Themes (chosen per person, remembered on their account and in a cookie):
+     data-theme="light"   the default look
+     data-theme="dark"    a deliberate dark palette (not an inversion)
+     data-theme="system"  follows the device, in pure CSS (no script, no flash)
+*/
+
 :root {
-  --background: #faf7f0;
-  --foreground: #1b2a20;
+  color-scheme: light;
+
+  /* surfaces and text */
+  --bg: #f8f5ee;
+  --surface: #ffffff;
+  --surface-deep: #efe8d6;
+  --ink: #1b2a20;
+  --ink-soft: #4a5c4f;
+  --faint: #6b7a6f;
+
+  /* brand */
+  --gold-dark: #8c6d1f;
+  --nile: #415741;
+  --terracotta: #a8562e;
+  --brand: #1b2a20;
+  --on-brand: #fffdf8;
+
+  /* hairlines and washes: translucent, so they work on any surface */
+  --line-soft: rgb(0 0 0 / 0.05);
+  --line: rgb(0 0 0 / 0.1);
+  --line-mid: rgb(0 0 0 / 0.15);
+  --line-strong: rgb(0 0 0 / 0.2);
+  --wash: rgb(0 0 0 / 0.05);
+  --wash-strong: rgb(0 0 0 / 0.1);
+
+  /* status tones: bg (chip), soft (panel), fg (text), line (border) */
+  --danger-bg: #ffe4e6; --danger-soft: #fff1f2; --danger-fg: #9f1239; --danger-line: #fecdd3;
+  --warn-bg: #fef3c7;   --warn-soft: #fffbeb;   --warn-fg: #92400e;   --warn-line: #fde68a;
+  --ok-bg: #d1fae5;     --ok-soft: #ecfdf5;     --ok-fg: #065f46;     --ok-line: #a7f3d0;
+  --info-bg: #e0f2fe;   --info-soft: #f0f9ff;   --info-fg: #075985;   --info-line: #bae6fd;
+  --plum-bg: #ede9fe;   --plum-soft: #f5f3ff;   --plum-fg: #5b21b6;   --plum-line: #ddd6fe;
+
+  /* the soft page glow behind everything (the reference's warm wash) */
+  --glow: radial-gradient(60rem 28rem at 85% -8%, rgb(228 200 120 / 0.28), transparent 70%);
+  --card-shadow: 0 1px 2px rgb(27 42 32 / 0.05), 0 8px 24px -12px rgb(27 42 32 / 0.12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121614;
+  --surface: #1a1f1c;
+  --surface-deep: #232a26;
+  --ink: #ece8dc;
+  --ink-soft: #aab4ab;
+  --faint: #8a958b;
+  --gold-dark: #e0bd5a;
+  --nile: #8fbc8f;
+  --terracotta: #ea9068;
+  --brand: #e4c878;
+  --on-brand: #1b2a20;
+  --line-soft: rgb(255 255 255 / 0.06);
+  --line: rgb(255 255 255 / 0.11);
+  --line-mid: rgb(255 255 255 / 0.16);
+  --line-strong: rgb(255 255 255 / 0.24);
+  --wash: rgb(255 255 255 / 0.06);
+  --wash-strong: rgb(255 255 255 / 0.11);
+  --danger-bg: #3a1d24; --danger-soft: #2b171c; --danger-fg: #fda4af; --danger-line: #5c2a35;
+  --warn-bg: #3b2d12;   --warn-soft: #2c220f;   --warn-fg: #fcd34d;   --warn-line: #5a4416;
+  --ok-bg: #12362a;     --ok-soft: #0f2a21;     --ok-fg: #6ee7b7;     --ok-line: #1f5a45;
+  --info-bg: #12303f;   --info-soft: #0e2531;   --info-fg: #7dd3fc;   --info-line: #1f4d63;
+  --plum-bg: #2b2147;   --plum-soft: #211a38;   --plum-fg: #c4b5fd;   --plum-line: #46387a;
+  --glow: radial-gradient(60rem 28rem at 85% -8%, rgb(224 189 90 / 0.1), transparent 70%);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --bg: #121614;
+    --surface: #1a1f1c;
+    --surface-deep: #232a26;
+    --ink: #ece8dc;
+    --ink-soft: #aab4ab;
+    --faint: #8a958b;
+    --gold-dark: #e0bd5a;
+    --nile: #8fbc8f;
+    --terracotta: #ea9068;
+    --brand: #e4c878;
+    --on-brand: #1b2a20;
+    --line-soft: rgb(255 255 255 / 0.06);
+    --line: rgb(255 255 255 / 0.11);
+    --line-mid: rgb(255 255 255 / 0.16);
+    --line-strong: rgb(255 255 255 / 0.24);
+    --wash: rgb(255 255 255 / 0.06);
+    --wash-strong: rgb(255 255 255 / 0.11);
+    --danger-bg: #3a1d24; --danger-soft: #2b171c; --danger-fg: #fda4af; --danger-line: #5c2a35;
+    --warn-bg: #3b2d12;   --warn-soft: #2c220f;   --warn-fg: #fcd34d;   --warn-line: #5a4416;
+    --ok-bg: #12362a;     --ok-soft: #0f2a21;     --ok-fg: #6ee7b7;     --ok-line: #1f5a45;
+    --info-bg: #12303f;   --info-soft: #0e2531;   --info-fg: #7dd3fc;   --info-line: #1f4d63;
+    --plum-bg: #2b2147;   --plum-soft: #211a38;   --plum-fg: #c4b5fd;   --plum-line: #46387a;
+    --glow: radial-gradient(60rem 28rem at 85% -8%, rgb(224 189 90 / 0.1), transparent 70%);
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-ink: #1b2a20;
-  --color-ink-soft: #4a5c4f;
-  --color-sand: #ffffff;
-  --color-sand-dim: #faf7f0;
-  --color-sand-deep: #f0e9d8;
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-faint: var(--faint);
+  --color-sand: var(--surface);
+  --color-sand-dim: var(--bg);
+  --color-sand-deep: var(--surface-deep);
+  --color-gold-dark: var(--gold-dark);
+  --color-nile: var(--nile);
+  --color-terracotta: var(--terracotta);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+
+  /* fills that keep their colour in both themes (always paired with white text) */
   --color-gold: #c9a227;
   --color-gold-light: #e4c878;
-  --color-gold-dark: #8c6d1f;
-  --color-nile: #415741;
-  --color-terracotta: #a8562e;
-  --color-cream: #fffdf8;
+  --color-alert: #a8562e;
+  --color-fill-nile: #415741;
+
+  --color-line-soft: var(--line-soft);
+  --color-line: var(--line);
+  --color-line-mid: var(--line-mid);
+  --color-line-strong: var(--line-strong);
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
+
+  --color-danger-bg: var(--danger-bg); --color-danger-soft: var(--danger-soft); --color-danger-fg: var(--danger-fg); --color-danger-line: var(--danger-line);
+  --color-warn-bg: var(--warn-bg);     --color-warn-soft: var(--warn-soft);     --color-warn-fg: var(--warn-fg);     --color-warn-line: var(--warn-line);
+  --color-ok-bg: var(--ok-bg);         --color-ok-soft: var(--ok-soft);         --color-ok-fg: var(--ok-fg);         --color-ok-line: var(--ok-line);
+  --color-info-bg: var(--info-bg);     --color-info-soft: var(--info-soft);     --color-info-fg: var(--info-fg);     --color-info-line: var(--info-line);
+  --color-plum-bg: var(--plum-bg);     --color-plum-soft: var(--plum-soft);     --color-plum-fg: var(--plum-fg);     --color-plum-line: var(--plum-line);
+
+  --shadow-card: var(--card-shadow);
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -29,8 +153,10 @@ html {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background-color: var(--bg);
+  background-image: var(--glow);
+  background-repeat: no-repeat;
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 16px; /* 16px stops iPhones zooming in when a field is tapped */
   line-height: 1.5;

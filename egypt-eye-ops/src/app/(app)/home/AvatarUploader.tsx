@@ -60,12 +60,12 @@ export function AvatarUploader() {
         type="button"
         onClick={() => input.current?.click()}
         disabled={pending}
-        className="text-xs font-semibold text-sky-700 underline-offset-2 hover:underline disabled:opacity-50"
+        className="text-xs font-semibold text-info-fg underline-offset-2 hover:underline disabled:opacity-50"
       >
         {pending ? "Saving…" : "Change photo"}
       </button>
       {message ? (
-        <p role="alert" className="mt-1 text-xs text-rose-700">
+        <p role="alert" className="mt-1 text-xs text-danger-fg">
           {message}
         </p>
       ) : null}

@@ -36,7 +36,7 @@ export function DayItems({
   const byId = new Map(suppliers.map((s) => [s.id, s]));
   const sorted = sortItems(items);
   return (
-    <section aria-label="Activities" data-testid="day-items" data-day={dayId} className="rounded-lg bg-black/[0.03] p-3">
+    <section aria-label="Activities" data-testid="day-items" data-day={dayId} className="rounded-lg bg-wash/50 p-3">
       <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Activities ({items.length})</h4>
       {sorted.length === 0 ? <p className="mt-1 text-sm text-ink-soft">No activities yet.</p> : null}
       <ul className="mt-2 space-y-2">
@@ -44,19 +44,19 @@ export function DayItems({
           const names = itemSupplierNames(item, byId);
           const time = timeOrNull(item.start_time);
           return (
-            <li key={item.id} className="rounded-lg border border-black/10 bg-white" data-testid="day-item" data-status={item.status}>
+            <li key={item.id} className="rounded-lg border border-line bg-sand" data-testid="day-item" data-status={item.status}>
               <details>
                 <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   {time ? <span className="tabular text-sm font-semibold text-ink">{time}</span> : null}
                   <span className={`font-semibold text-ink ${item.status === "cancelled" ? "line-through opacity-60" : ""}`}>{item.title}</span>
-                  <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink">{ITEM_STATUS_LABELS[item.status]}</span>
+                  <span className="rounded bg-wash px-2 py-0.5 text-xs font-semibold text-ink">{ITEM_STATUS_LABELS[item.status]}</span>
                   {names.length > 0 ? (
                     <span className="w-full text-xs text-ink-soft">
                       {names.map((n) => `${n.label}: ${n.name}${n.archived ? " (archived)" : ""}`).join(" · ")}
                     </span>
                   ) : null}
                 </summary>
-                <div className="space-y-3 border-t border-black/5 px-3 py-3">
+                <div className="space-y-3 border-t border-line-soft px-3 py-3">
                   {names.some((n) => n.phone) ? (
                     <p className="text-sm text-ink-soft">
                       {names

@@ -146,7 +146,7 @@ export default async function CustomerPage({
       ) : null}
 
       {/* Who they are, at a glance */}
-      <section className="mb-4 rounded-xl border border-black/10 bg-white px-4 py-4 shadow-sm">
+      <section className="mb-4 rounded-xl border border-line bg-sand px-4 py-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <StageBadge stage={c.stage} />
           <span className="text-sm text-ink-soft">{STAGE_HINTS[c.stage]}</span>
@@ -215,11 +215,11 @@ export default async function CustomerPage({
                   return (
                     <li key={t.ref}>
                       {canSeeBookings(staff.role) ? (
-                        <Link href={`/bookings/${t.ref}`} className="block rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                        <Link href={`/bookings/${t.ref}`} className="block rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                           {body}
                         </Link>
                       ) : (
-                        <div className="rounded-lg border border-black/10 px-3 py-2">{body}</div>
+                        <div className="rounded-lg border border-line px-3 py-2">{body}</div>
                       )}
                     </li>
                   );
@@ -227,7 +227,7 @@ export default async function CustomerPage({
               </ul>
             )}
             {money && live.length > 0 ? (
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-black/5 pt-3 text-center text-xs text-ink-soft">
+              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line-soft pt-3 text-center text-xs text-ink-soft">
                 <div>
                   <dt>Booked</dt>
                   <dd className="text-base font-bold text-ink tabular">{formatUsd(finance.total)}</dd>
@@ -250,7 +250,7 @@ export default async function CustomerPage({
               <ul className="space-y-2">
                 {inquiries.map((q) => (
                   <li key={q.id}>
-                    <Link href={`/followups/${q.id}`} className="block rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                    <Link href={`/followups/${q.id}`} className="block rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                       <p className="text-sm font-semibold text-ink">
                         {q.platform ?? "Inquiry"} · {q.status === "open" ? "open" : q.status === "booked" ? "booked" : "closed"}
                       </p>
@@ -312,7 +312,7 @@ export default async function CustomerPage({
               ) : null}
             </form>
             {canCorrectCustomers(staff.role) || canMergeCustomers(staff.role) ? (
-              <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-black/5 pt-4">
+              <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-line-soft pt-4">
                 {canCorrectCustomers(staff.role) && !c.merged_into ? (
                   <form action={archiveCustomerAction.bind(null, c.id, !c.archived)}>
                     <button type="submit" className={buttonQuietClass}>

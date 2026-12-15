@@ -9,23 +9,23 @@ import type { Person } from "@/lib/home-queries";
 export type Tone = "white" | "sky" | "emerald" | "violet" | "amber" | "rose" | "slate";
 
 export const TONES: Record<Tone, string> = {
-  white: "border-slate-200/80 bg-white",
-  sky: "border-sky-100 bg-sky-50/70",
-  emerald: "border-emerald-100 bg-emerald-50/70",
-  violet: "border-violet-100 bg-violet-50/70",
-  amber: "border-amber-100 bg-amber-50/70",
-  rose: "border-rose-100 bg-rose-50/60",
-  slate: "border-slate-200/80 bg-slate-50/80",
+  white: "border-line bg-sand",
+  sky: "border-info-line bg-info-soft/70",
+  emerald: "border-ok-line bg-ok-soft/70",
+  violet: "border-plum-line bg-plum-soft/70",
+  amber: "border-warn-line bg-warn-soft/70",
+  rose: "border-danger-line bg-danger-soft/60",
+  slate: "border-line bg-wash",
 };
 
 export const HEADING: Record<Tone, string> = {
-  white: "text-slate-600",
-  sky: "text-sky-800",
-  emerald: "text-emerald-800",
-  violet: "text-violet-800",
-  amber: "text-amber-800",
-  rose: "text-rose-800",
-  slate: "text-slate-600",
+  white: "text-ink-soft",
+  sky: "text-info-fg",
+  emerald: "text-ok-fg",
+  violet: "text-plum-fg",
+  amber: "text-warn-fg",
+  rose: "text-danger-fg",
+  slate: "text-ink-soft",
 };
 
 /** A soft pastel card. Each section keeps one colour so the page reads at a glance. */
@@ -48,28 +48,28 @@ export function Heading({ tone, children, aside }: { tone: Tone; children: React
 
 export const pill = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
 export const smallButton =
-  "inline-flex min-h-9 items-center justify-center rounded-full bg-white/90 px-3.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-white hover:ring-slate-300";
+  "inline-flex min-h-9 items-center justify-center rounded-full bg-sand/90 px-3.5 text-xs font-semibold text-ink ring-1 ring-line transition hover:bg-sand hover:ring-line-mid";
 export const smallPrimary =
-  "inline-flex min-h-9 items-center justify-center rounded-full bg-slate-800 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-700";
-export const linkQuiet = "text-xs font-semibold text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline";
+  "inline-flex min-h-9 items-center justify-center rounded-full bg-brand px-3.5 text-xs font-semibold text-on-brand transition hover:bg-brand/90";
+export const linkQuiet = "text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline";
 
 /** Management's "add something" box: a plain disclosure, no JavaScript. */
 export function AddBox({ label, children, open = false, testId }: { label: string; children: ReactNode; open?: boolean; testId?: string }) {
   return (
-    <details open={open} data-testid={testId} className="group mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/60 open:bg-white">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
-        <span aria-hidden className="text-lg leading-none text-slate-400 group-open:rotate-45">
+    <details open={open} data-testid={testId} className="group mt-4 rounded-2xl border border-dashed border-line-mid bg-sand/60 open:bg-sand">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-lg leading-none text-faint group-open:rotate-45">
           +
         </span>
         {label}
       </summary>
-      <div className="border-t border-slate-100 px-4 py-4">{children}</div>
+      <div className="border-t border-line-soft px-4 py-4">{children}</div>
     </details>
   );
 }
 
 export function Lbl({ children }: { children: ReactNode }) {
-  return <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">{children}</span>;
+  return <span className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">{children}</span>;
 }
 
 export function WhoFor({ people, allowPeople, allowPerson }: { people: Person[]; allowPeople: boolean; allowPerson: boolean }) {
@@ -106,7 +106,7 @@ export function WhoFor({ people, allowPeople, allowPerson }: { people: Person[];
           </legend>
           <div className="mt-1 grid gap-1 sm:grid-cols-2">
             {people.map((p) => (
-              <label key={p.user_id} className="flex min-h-9 items-center gap-2 text-sm text-slate-700">
+              <label key={p.user_id} className="flex min-h-9 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="people" value={p.user_id} className="size-4" />
                 {p.name ?? p.email}
               </label>
@@ -128,11 +128,11 @@ export function firstName(name: string | null, email: string): string {
 export function SubPageHeader({ title, subtitle, backHref = "/home", backLabel = "Home" }: { title: string; subtitle?: string; backHref?: string; backLabel?: string }) {
   return (
     <div className="mb-5">
-      <a href={backHref} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+      <a href={backHref} className="text-xs font-semibold text-ink-soft hover:text-ink">
         ← {backLabel}
       </a>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-800 sm:text-3xl">{title}</h1>
-      {subtitle ? <p className="mt-1 text-sm text-slate-600">{subtitle}</p> : null}
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+      {subtitle ? <p className="mt-1 text-sm text-ink-soft">{subtitle}</p> : null}
     </div>
   );
 }

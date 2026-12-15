@@ -45,35 +45,35 @@ export default async function AnnouncementPage({ params, searchParams }: { param
       <SubPageHeader title="Announcement" backHref="/home/announcements" backLabel="All announcements" />
       <Tile tone="white" testId="announcement-detail">
         <div className="flex flex-wrap items-center gap-1.5">
-          {state === "draft" ? <span className={`${pill} bg-slate-800 text-white`}>Draft: employees cannot see this</span> : null}
-          {state === "archived" ? <span className={`${pill} bg-slate-200 text-slate-700`}>Archived</span> : null}
-          {a.pinned ? <span className={`${pill} bg-amber-100 text-amber-900`}>Pinned</span> : null}
-          {a.important ? <span className={`${pill} bg-rose-100 text-rose-800`}>Important</span> : null}
-          {a.category ? <span className={`${pill} bg-slate-100 text-slate-600`}>{a.category}</span> : null}
+          {state === "draft" ? <span className={`${pill} bg-brand text-on-brand`}>Draft: employees cannot see this</span> : null}
+          {state === "archived" ? <span className={`${pill} bg-wash-strong text-ink`}>Archived</span> : null}
+          {a.pinned ? <span className={`${pill} bg-warn-bg text-warn-fg`}>Pinned</span> : null}
+          {a.important ? <span className={`${pill} bg-danger-bg text-danger-fg`}>Important</span> : null}
+          {a.category ? <span className={`${pill} bg-wash text-ink-soft`}>{a.category}</span> : null}
         </div>
-        <h2 className="mt-2 text-2xl font-semibold leading-snug text-slate-800" data-testid="announcement-title">
+        <h2 className="mt-2 text-2xl font-semibold leading-snug text-ink" data-testid="announcement-title">
           {a.title}
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-ink-soft">
           {a.published_at ? `Published ${formatDate(a.published_at.slice(0, 10))}` : `Written ${formatDate(a.created_at.slice(0, 10))}`}
           {manager ? ` · For: ${audienceLabel({ audience: a.audience, department: a.department, people: a.people }, nameOf)}` : ""}
         </p>
-        <div className="mt-4 whitespace-pre-line text-base leading-relaxed text-slate-700" data-testid="announcement-body">
+        <div className="mt-4 whitespace-pre-line text-base leading-relaxed text-ink" data-testid="announcement-body">
           {a.body}
         </div>
       </Tile>
 
       {manager ? (
         <Tile tone="slate" className="mt-4" testId="announcement-admin">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-600">Management</h2>
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-soft">Management</h2>
           <div className="flex flex-wrap gap-2">
             {a.published ? change("unpublish", "Take back to draft") : change("publish", "Publish", true)}
             {a.pinned ? change("unpin", "Unpin") : change("pin", "Pin to the top")}
             {a.archived ? change("restore", "Restore") : change("archive", "Archive")}
           </div>
-          <details className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/70 open:bg-white">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">Edit the text</summary>
-            <form action={updateAnnouncementAction.bind(null, a.id)} className="space-y-3 border-t border-slate-100 px-4 py-4">
+          <details className="mt-4 rounded-2xl border border-dashed border-line-mid bg-sand/70 open:bg-sand">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">Edit the text</summary>
+            <form action={updateAnnouncementAction.bind(null, a.id)} className="space-y-3 border-t border-line-soft px-4 py-4">
               <label className="block">
                 <Lbl>Title</Lbl>
                 <input name="title" required maxLength={120} defaultValue={a.title} className={inputClass} />
@@ -86,7 +86,7 @@ export default async function AnnouncementPage({ params, searchParams }: { param
                 <Lbl>Category (optional)</Lbl>
                 <input name="category" maxLength={40} defaultValue={a.category ?? ""} className={inputClass} />
               </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="important" defaultChecked={a.important} className="size-5" />
                 Mark as important
               </label>

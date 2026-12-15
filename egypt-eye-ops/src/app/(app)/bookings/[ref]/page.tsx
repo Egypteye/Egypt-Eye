@@ -206,7 +206,7 @@ export default async function BookingPage({
           <Card title={`Days (${days.length})`}>
             <ul className="space-y-3">
               {days.map((d) => (
-                <li key={d.id} className="rounded-lg border border-black/10">
+                <li key={d.id} className="rounded-lg border border-line">
                   <details open={days.length === 1}>
                     <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <span className="font-semibold text-ink">
@@ -217,7 +217,7 @@ export default async function BookingPage({
                         {formatTime(d.pickup_time) ?? "Time TBC"} · {d.assigned_to ?? "Unassigned"}
                       </span>
                     </summary>
-                    <div className="space-y-3 border-t border-black/5 px-3 py-3">
+                    <div className="space-y-3 border-t border-line-soft px-3 py-3">
                       <DayItems bookingRef={booking.ref} dayId={d.id} items={itemsByDay.get(d.id) ?? []} suppliers={suppliers} returnTo={here} canEdit={editOps} />
                       <DayForm bookingRef={booking.ref} day={d} names={names} returnTo={here} canEdit={editOps} canEditDate={editDays} />
                       {!d.completed_at && editOps && booking.status === "confirmed" && d.service_date <= todayInCairo() ? (
@@ -241,7 +241,7 @@ export default async function BookingPage({
               ))}
             </ul>
             {editDays ? (
-              <form action={addDayAction.bind(null, booking.ref, booking.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-black/5 pt-4">
+              <form action={addDayAction.bind(null, booking.ref, booking.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
                 <Field label="Add another day" name="service_date" type="date" required className="w-44" />
                 <Field label="Where" name="location" className="w-52" autoComplete="off" />
                 <button type="submit" className={buttonQuietClass}>
@@ -353,7 +353,7 @@ export default async function BookingPage({
             <Card title="Photo delivery">
               <div data-testid="booking-photo-job" data-status={photoJob.status}>
                 <p className="text-sm">
-                  <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink">{PHOTO_JOB_LABELS[photoJob.status]}</span>
+                  <span className="rounded bg-wash px-2 py-0.5 text-xs font-semibold text-ink">{PHOTO_JOB_LABELS[photoJob.status]}</span>
                 </p>
                 <div className="mt-1">
                   <DriveLink href={photoJob.drive_link} />

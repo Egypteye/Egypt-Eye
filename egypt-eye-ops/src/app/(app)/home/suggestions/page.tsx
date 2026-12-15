@@ -40,11 +40,11 @@ export default async function SuggestionsPage({ searchParams }: { searchParams: 
 
       {manager ? (
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Filter by status" data-testid="suggestion-filter">
-          <Link href="/home/suggestions" className={`${pill} ${!filter ? "bg-slate-800 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+          <Link href="/home/suggestions" className={`${pill} ${!filter ? "bg-brand text-on-brand" : "bg-sand text-ink-soft ring-1 ring-line"}`}>
             All
           </Link>
           {SUGGESTION_STATUSES.map((s) => (
-            <Link key={s} href={`/home/suggestions?status=${s}`} className={`${pill} ${filter === s ? "bg-slate-800 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+            <Link key={s} href={`/home/suggestions?status=${s}`} className={`${pill} ${filter === s ? "bg-brand text-on-brand" : "bg-sand text-ink-soft ring-1 ring-line"}`}>
               {SUGGESTION_LABELS[s]}
             </Link>
           ))}
@@ -52,20 +52,20 @@ export default async function SuggestionsPage({ searchParams }: { searchParams: 
       ) : null}
 
       {items.length === 0 ? (
-        <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-black/5" data-testid="suggestions-empty">
+        <p className="rounded-2xl bg-sand px-4 py-6 text-sm text-ink-soft ring-1 ring-line-soft" data-testid="suggestions-empty">
           {manager ? "No suggestions here." : "You have not sent a suggestion yet. You can write one on Home."}
         </p>
       ) : (
         <ul className="space-y-2.5" data-testid="suggestion-list">
           {items.map((s) => (
             <li key={s.id}>
-              <Link href={`/home/suggestions/${s.id}`} className="block rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200 transition hover:ring-sky-300" data-testid="suggestion-row">
+              <Link href={`/home/suggestions/${s.id}`} className="block rounded-2xl bg-sand px-4 py-3 ring-1 ring-line transition hover:ring-info-line" data-testid="suggestion-row">
                 <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-slate-800">{s.title}</span>
+                  <span className="font-medium text-ink">{s.title}</span>
                   <span className={`${pill} ${SUGGESTION_TONES[s.status]}`}>{SUGGESTION_LABELS[s.status]}</span>
                 </span>
-                <span className="mt-1 block text-sm text-slate-600">{snippet(s.body, 150)}</span>
-                <span className="mt-1 block text-xs text-slate-500">
+                <span className="mt-1 block text-sm text-ink-soft">{snippet(s.body, 150)}</span>
+                <span className="mt-1 block text-xs text-ink-soft">
                   {manager ? `${nameOf(s.user_id)} · ` : ""}
                   {formatDate(s.created_at.slice(0, 10))}
                 </span>

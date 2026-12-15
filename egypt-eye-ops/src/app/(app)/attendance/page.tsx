@@ -181,11 +181,11 @@ function ChosenSummary({ name, rows, dayOff, today, nowMs }: { name: string; row
   return (
     <Card title={name} className="md:col-span-6">
       <ul className="grid grid-cols-2 gap-2">
-        <li data-testid="person-week" className="rounded-xl border border-black/10 bg-sand-dim px-3 py-2">
+        <li data-testid="person-week" className="rounded-xl border border-line bg-sand-dim px-3 py-2">
           <span className="block text-lg font-bold text-ink">{formatMinutes(week.workedMinutes)}</span>
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">This week of {formatMinutes(week.expectedMinutes)}</span>
         </li>
-        <li data-testid="person-month" className="rounded-xl border border-black/10 bg-sand-dim px-3 py-2">
+        <li data-testid="person-month" className="rounded-xl border border-line bg-sand-dim px-3 py-2">
           <span className="block text-lg font-bold text-ink">{formatMinutes(month.workedMinutes)}</span>
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">This month of {formatMinutes(month.expectedMinutes)}</span>
         </li>
@@ -232,7 +232,7 @@ function Everyone({
             const wk = weekRange(today, off);
             const week = totalsFor(mine, wk.from, wk.to, off, nowMs);
             return (
-              <tr key={p.user_id} data-testid={`person-${p.user_id}`} className={`border-t border-black/5 ${selected === p.user_id ? "bg-gold/10" : ""}`}>
+              <tr key={p.user_id} data-testid={`person-${p.user_id}`} className={`border-t border-line-soft ${selected === p.user_id ? "bg-gold/10" : ""}`}>
                 <td className="py-2 pr-3">
                   <Link href={`/attendance?person=${p.user_id}`} className="font-semibold text-ink underline">{p.name}</Link>
                   {!p.active ? <span className="ml-1 text-[11px] text-ink-soft">(inactive)</span> : null}
@@ -255,7 +255,7 @@ function SessionItem({ r, edits, nowMs, canFix, person }: { r: AttendanceRow; ed
   const mins = countedMinutes(r, nowMs);
   const outTime = r.checked_out_at ? cairoTime(r.checked_out_at) : "";
   return (
-    <li data-testid="session" data-state={state} className={`rounded-lg border px-3 py-2 ${state === "void" ? "border-black/10 bg-black/5 text-ink-soft" : "border-black/10 bg-white"}`}>
+    <li data-testid="session" data-state={state} className={`rounded-lg border px-3 py-2 ${state === "void" ? "border-line bg-wash text-ink-soft" : "border-line bg-sand"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className={`text-sm ${state === "void" ? "line-through" : "font-semibold text-ink"}`}>
           {formatDate(r.work_date)} · {cairoTime(r.checked_in_at)} to {r.checked_out_at ? outTime : "still open"}

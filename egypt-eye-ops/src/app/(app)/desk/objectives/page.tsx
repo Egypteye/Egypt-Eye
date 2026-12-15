@@ -12,10 +12,10 @@ import { addObjectiveAction, closeObjectiveAction, setObjectiveDoneAction } from
 export const metadata: Metadata = { title: "Daily objectives" };
 
 const OBJECTIVE_PILL = {
-  done: "bg-emerald-100 text-emerald-800",
-  overdue: "bg-rose-100 text-rose-800",
-  due_today: "bg-amber-100 text-amber-800",
-  open: "bg-white text-slate-600 ring-1 ring-slate-200",
+  done: "bg-ok-bg text-ok-fg",
+  overdue: "bg-danger-bg text-danger-fg",
+  due_today: "bg-warn-bg text-warn-fg",
+  open: "bg-sand text-ink-soft ring-1 ring-line",
 } as const;
 
 /**
@@ -47,7 +47,7 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
       </div>
 
       {objectives.length === 0 ? (
-        <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-black/5" data-testid="objectives-empty">
+        <p className="rounded-2xl bg-sand px-4 py-6 text-sm text-ink-soft ring-1 ring-line-soft" data-testid="objectives-empty">
           No objectives right now. Enjoy the quiet.
         </p>
       ) : (
@@ -57,15 +57,15 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
             const status = objectiveStatus(o.done, o.due_on, today);
             const label = status === "done" ? "Done" : status === "overdue" ? `Overdue · ${formatDate(o.due_on!)}` : status === "due_today" ? "Due today" : o.due_on ? `Due ${formatDate(o.due_on)}` : "No due date";
             return (
-              <li key={o.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-sky-100" data-testid="objective">
+              <li key={o.id} className="rounded-2xl bg-sand px-4 py-3 ring-1 ring-info-line" data-testid="objective">
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                   <div className="min-w-0 flex-1">
-                    <p className={`font-medium ${o.done && mine ? "text-slate-400 line-through" : "text-slate-800"}`}>{o.title}</p>
-                    {o.description ? <p className="mt-0.5 text-sm text-slate-600">{o.description}</p> : null}
-                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <p className={`font-medium ${o.done && mine ? "text-faint line-through" : "text-ink"}`}>{o.title}</p>
+                    {o.description ? <p className="mt-0.5 text-sm text-ink-soft">{o.description}</p> : null}
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
                       <span className={`${pill} ${OBJECTIVE_PILL[status]}`}>{label}</span>
                       <span>{audienceLabel({ scope: o.scope, department: o.department, assignee: o.assignee }, nameOf)}</span>
-                      {manager && o.totalCount !== undefined ? <span className="text-sky-800">· {progressLabel(o.doneCount ?? 0, o.totalCount)}</span> : null}
+                      {manager && o.totalCount !== undefined ? <span className="text-info-fg">· {progressLabel(o.doneCount ?? 0, o.totalCount)}</span> : null}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">

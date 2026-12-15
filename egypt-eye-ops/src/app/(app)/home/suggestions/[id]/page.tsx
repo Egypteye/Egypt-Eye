@@ -46,26 +46,26 @@ export default async function SuggestionPage({ params, searchParams }: { params:
           <span className={`${pill} ${SUGGESTION_TONES[s.status]}`} data-testid="suggestion-status">
             {SUGGESTION_LABELS[s.status]}
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-ink-soft">
             {manager ? `From ${author ? (author.name ?? author.email) : "a former team member"} · ` : ""}
             {formatDate(s.created_at.slice(0, 10))}
           </span>
         </div>
-        <h2 className="mt-2 text-xl font-semibold text-slate-800" data-testid="suggestion-title">
+        <h2 className="mt-2 text-xl font-semibold text-ink" data-testid="suggestion-title">
           {s.title}
         </h2>
-        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{s.body}</p>
+        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink">{s.body}</p>
         {bonus !== "none" || s.recognition ? (
-          <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900" data-testid="suggestion-bonus">
+          <p className="mt-3 rounded-xl bg-ok-soft px-3 py-2 text-sm text-ok-fg" data-testid="suggestion-bonus">
             {s.recognition ? `Recognition: ${s.recognition}. ` : ""}
             {bonusText ? `Bonus: ${bonusText} (${bonus === "paid" ? "paid" : "approved, not paid yet"}).` : ""}
           </p>
         ) : null}
       </Tile>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-700">Conversation</h2>
+      <h2 className="mb-2 mt-6 text-sm font-semibold text-ink">Conversation</h2>
       {thread.length === 0 ? (
-        <p className="text-sm text-slate-600" data-testid="thread-empty">
+        <p className="text-sm text-ink-soft" data-testid="thread-empty">
           No replies yet. Management will answer here.
         </p>
       ) : (
@@ -74,9 +74,9 @@ export default async function SuggestionPage({ params, searchParams }: { params:
             <li
               key={c.id}
               data-testid={c.internal ? "comment-internal" : "comment"}
-              className={`rounded-2xl px-4 py-2.5 text-sm ring-1 ${c.internal ? "bg-slate-100 text-slate-700 ring-slate-300" : c.from_management ? "bg-sky-50 text-slate-800 ring-sky-100" : "bg-white text-slate-800 ring-slate-200"}`}
+              className={`rounded-2xl px-4 py-2.5 text-sm ring-1 ${c.internal ? "bg-wash text-ink ring-line-mid" : c.from_management ? "bg-info-soft text-ink ring-info-line" : "bg-sand text-ink ring-line"}`}
             >
-              <p className="mb-0.5 text-xs font-semibold text-slate-500">
+              <p className="mb-0.5 text-xs font-semibold text-ink-soft">
                 {c.internal ? "Internal note (never shown to the employee)" : c.from_management ? "Management" : mine ? "You" : "Employee"} · {formatDate(c.created_at.slice(0, 10))}
               </p>
               <p className="whitespace-pre-line">{c.body}</p>
@@ -96,7 +96,7 @@ export default async function SuggestionPage({ params, searchParams }: { params:
 
       {manager ? (
         <Tile tone="slate" className="mt-8" testId="suggestion-admin">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-600">Management</h2>
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-soft">Management</h2>
 
           {s.status !== "published" ? (
             <form action={reviewSuggestionAction.bind(null, s.id)} className="space-y-3" data-testid="review-form">
@@ -123,13 +123,13 @@ export default async function SuggestionPage({ params, searchParams }: { params:
               </button>
             </form>
           ) : (
-            <p className="text-sm text-slate-600">This suggestion is published on Home. Take it down to change its status.</p>
+            <p className="text-sm text-ink-soft">This suggestion is published on Home. Take it down to change its status.</p>
           )}
 
           {s.status === "approved" ? (
-            <form action={publishSuggestionAction.bind(null, s.id)} className="mt-5 space-y-3 border-t border-slate-200 pt-4" data-testid="publish-form">
-              <p className="text-sm text-slate-700">Publishing shows this suggestion to everyone on Home. It is never published automatically.</p>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+            <form action={publishSuggestionAction.bind(null, s.id)} className="mt-5 space-y-3 border-t border-line pt-4" data-testid="publish-form">
+              <p className="text-sm text-ink">Publishing shows this suggestion to everyone on Home. It is never published automatically.</p>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="show_name" className="size-5" />
                 Show {author ? (author.name ?? author.email) : "the author"}&rsquo;s name
               </label>
@@ -152,10 +152,10 @@ export default async function SuggestionPage({ params, searchParams }: { params:
           ) : null}
 
           {s.status === "approved" || s.status === "published" ? (
-            <div className="mt-5 border-t border-slate-200 pt-4" data-testid="bonus-section">
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">Bonus or recognition</h3>
+            <div className="mt-5 border-t border-line pt-4" data-testid="bonus-section">
+              <h3 className="mb-2 text-sm font-semibold text-ink">Bonus or recognition</h3>
               {bonus === "paid" ? (
-                <p className="text-sm text-slate-600">The bonus has been paid and can no longer be changed.</p>
+                <p className="text-sm text-ink-soft">The bonus has been paid and can no longer be changed.</p>
               ) : (
                 <form action={setSuggestionBonusAction.bind(null, s.id)} className="space-y-3">
                   <label className="block">
@@ -166,7 +166,7 @@ export default async function SuggestionPage({ params, searchParams }: { params:
                     <Lbl>Recognition (optional)</Lbl>
                     <input name="recognition" maxLength={200} defaultValue={s.recognition ?? ""} className={inputClass} />
                   </label>
-                  <p className="text-xs text-slate-500">Saving approves the bonus. It stays unpaid until you mark it paid.</p>
+                  <p className="text-xs text-ink-soft">Saving approves the bonus. It stays unpaid until you mark it paid.</p>
                   <div className="flex gap-2">
                     <button type="submit" className={smallPrimary}>
                       Save

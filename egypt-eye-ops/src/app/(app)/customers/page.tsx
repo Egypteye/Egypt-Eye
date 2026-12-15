@@ -57,9 +57,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             Search
           </button>
         </div>
-        <details open={Boolean(stage || sp.country || sp.source || booked !== "any" || showArchived)} className="rounded-xl border border-black/10 bg-white">
+        <details open={Boolean(stage || sp.country || sp.source || booked !== "any" || showArchived)} className="rounded-xl border border-line bg-sand">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-ink">Filters</summary>
-          <div className="grid gap-3 border-t border-black/5 px-4 py-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 border-t border-line-soft px-4 py-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
               Stage
               <select name="stage" defaultValue={stage} className={inputClass}>
@@ -122,7 +122,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <ul className="grid gap-2 sm:hidden">
             {rows.map((c) => (
               <li key={c.id}>
-                <Link href={`/customers/${c.id}`} className="block rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm">
+                <Link href={`/customers/${c.id}`} className="block rounded-xl border border-line bg-sand px-4 py-3 shadow-sm">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold text-ink">
                       {c.name}
@@ -136,9 +136,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-xl border border-black/10 bg-white shadow-sm sm:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-line bg-sand shadow-sm sm:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-black/10 text-xs uppercase tracking-wider text-ink-soft">
+              <thead className="border-b border-line text-xs uppercase tracking-wider text-ink-soft">
                 <tr>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Stage</th>
@@ -150,7 +150,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               </thead>
               <tbody>
                 {rows.map((c) => (
-                  <tr key={c.id} className="border-b border-black/5 last:border-0 hover:bg-cream/50">
+                  <tr key={c.id} className="border-b border-line-soft last:border-0 hover:bg-wash">
                     <td className="px-4 py-3">
                       <Link href={`/customers/${c.id}`} className="font-semibold text-ink underline decoration-gold-dark/40 hover:decoration-gold-dark">
                         {c.name}

@@ -9,13 +9,13 @@ import { LEAD_STATUS_LABELS, STATUS_LABELS, type BookingStatus, type LeadStatus 
 // when a phone's browser is being difficult.
 
 export const inputClass =
-  "mt-1 block w-full min-h-11 rounded-lg border border-black/20 bg-white px-3 py-2 text-base text-ink shadow-sm " +
-  "focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/40 disabled:cursor-not-allowed disabled:bg-black/5 disabled:text-ink-soft";
+  "mt-1 block w-full min-h-11 rounded-lg border border-line-strong bg-sand px-3 py-2 text-base text-ink shadow-sm " +
+  "focus:border-gold-dark focus:outline-none focus:ring-2 focus:ring-gold/40 disabled:cursor-not-allowed disabled:bg-wash disabled:text-ink-soft";
 
 const buttonBase =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
-export const buttonClass = `${buttonBase} bg-ink text-cream hover:bg-ink/90`;
-export const buttonQuietClass = `${buttonBase} bg-black/5 text-ink hover:bg-black/10`;
+export const buttonClass = `${buttonBase} bg-brand text-on-brand hover:bg-ink/90`;
+export const buttonQuietClass = `${buttonBase} bg-wash text-ink hover:bg-wash-strong`;
 export const buttonDangerClass = `${buttonBase} bg-terracotta/10 text-terracotta hover:bg-terracotta/20`;
 
 const labelClass = "block text-xs font-semibold uppercase tracking-wider text-ink-soft";
@@ -153,9 +153,9 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-black/10 bg-white shadow-sm ${className}`}>
+    <section className={`rounded-2xl border border-line-soft bg-sand shadow-card ${className}`}>
       {title ? (
-        <div className="flex items-center justify-between gap-3 border-b border-black/5 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-ink">{title}</h2>
           {action}
         </div>
@@ -166,10 +166,10 @@ export function Card({
 }
 
 const STATUS_STYLES: Record<BookingStatus, string> = {
-  inquiry: "bg-black/5 text-ink-soft",
+  inquiry: "bg-wash text-ink-soft",
   quoted: "bg-gold/20 text-gold-dark",
   confirmed: "bg-nile/15 text-nile",
-  completed: "bg-ink text-cream",
+  completed: "bg-brand text-on-brand",
   cancelled: "bg-terracotta/15 text-terracotta",
 };
 
@@ -184,7 +184,7 @@ export function StatusBadge({ status }: { status: BookingStatus }) {
 const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
   open: "bg-gold/20 text-gold-dark",
   booked: "bg-nile/15 text-nile",
-  closed: "bg-black/5 text-ink-soft",
+  closed: "bg-wash text-ink-soft",
 };
 
 export function LeadStatusBadge({ status }: { status: LeadStatus }) {
@@ -196,14 +196,14 @@ export function LeadStatusBadge({ status }: { status: LeadStatus }) {
 }
 
 const STAGE_STYLES: Record<Stage, string> = {
-  new_lead: "bg-black/5 text-ink-soft",
+  new_lead: "bg-wash text-ink-soft",
   inquiring: "bg-gold/20 text-gold-dark",
-  followup: "bg-terracotta text-cream",
+  followup: "bg-alert text-white",
   booked: "bg-nile/15 text-nile",
-  traveling: "bg-nile text-cream",
-  completed: "bg-ink text-cream",
+  traveling: "bg-fill-nile text-white",
+  completed: "bg-brand text-on-brand",
   returning: "bg-gold text-ink",
-  inactive: "bg-black/5 text-ink-soft line-through decoration-ink-soft/40",
+  inactive: "bg-wash text-ink-soft line-through decoration-ink-soft/40",
 };
 
 /** Where a customer is in their journey with us (worked out, never typed). */
@@ -216,10 +216,10 @@ export function StageBadge({ stage }: { stage: Stage }) {
 }
 
 const DUE_STYLES: Record<DueBucket, string> = {
-  overdue: "bg-terracotta text-cream",
+  overdue: "bg-alert text-white",
   today: "bg-gold text-ink",
   upcoming: "bg-nile/10 text-nile",
-  none: "bg-black/5 text-ink-soft",
+  none: "bg-wash text-ink-soft",
 };
 
 /** The next follow-up, as the one thing you should be able to read at a glance. */
@@ -262,12 +262,12 @@ export function LinkButton({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-xl border border-dashed border-black/20 bg-white px-5 py-10 text-center text-sm text-ink-soft">
+    <p className="rounded-xl border border-dashed border-line-strong bg-sand px-5 py-10 text-center text-sm text-ink-soft">
       {children}
     </p>
   );
 }
 
 export function ReadOnlyNote({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg bg-black/5 px-3 py-2 text-xs text-ink-soft">{children}</p>;
+  return <p className="rounded-lg bg-wash px-3 py-2 text-xs text-ink-soft">{children}</p>;
 }

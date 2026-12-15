@@ -27,6 +27,7 @@ import { MAX_RANGE_DAYS, MIN_SAMPLE, buildAnalytics, canSeeAnalytics, formatDura
 import { customerModel, isPdfKind, pdfFileName, scriptRuns, sheetModel, type SheetInput } from "../src/lib/pdf-content";
 import { canMakeCustomerItinerary, canMakeOperationsSheet } from "../src/lib/roles";
 import { isActive } from "../src/lib/nav";
+import { DEFAULT_THEME, THEMES, THEME_COOKIE, buildStamp, isTheme, parseTheme } from "../src/lib/theme";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
 import { dayGaps, filterItems, serviceOptions, serviceState, toServiceItems, NO_SERVICE_FILTERS, type ServiceDayInput } from "../src/lib/calendar-services";
@@ -1435,6 +1436,45 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
   check("every new table is closed to anonymous callers and has row-level security on", ["ee_achievements", "ee_notes", "ee_suggestions", "ee_suggestion_comments"].every((t) => new RegExp(`alter table public\\.${t} enable row level security`).test(m23)) && !/grant[^;]*\banon\b/i.test(m23 + g24.replace(/revoke[^;]*;/g, "")));
 }
 function noComments12(src: string) { return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, ""); }
+
+// --- Phase 13: the design system (themes, tokens, build stamp) -----------------
+{
+  check("themes: exactly light, dark and system; anything else falls back to light", eq(THEMES.join(), "light,dark,system") && eq(DEFAULT_THEME, "light") && eq(parseTheme("dark"), "dark") && eq(parseTheme("system"), "system") && eq(parseTheme("purple"), "light") && eq(parseTheme(undefined), "light") && eq(parseTheme("DARK"), "light") && isTheme("light") && !isTheme("") && !isTheme(null));
+  check("build stamp: a short commit id and where it runs; junk is never echoed", eq(buildStamp({ VERCEL_GIT_COMMIT_SHA: "097af4f1212cd395e8529f14ab423fcbf8183890", VERCEL_ENV: "preview" }).text, "Build 097af4f · preview") && eq(buildStamp({ VERCEL_GIT_COMMIT_SHA: "097AF4F1", VERCEL_ENV: "production" }).text, "Build 097af4f · live") && eq(buildStamp({}).text, "Build local · local") && eq(buildStamp({ VERCEL_GIT_COMMIT_SHA: "<script>alert(1)</script>" }).sha, "local"));
+
+  // No raw colour may come back: every colour is a token, so a theme change reaches everything.
+  const RAW = /(?<![\w-])(?:[a-z0-9]+:)*(?:bg|text|border|ring|from|to|via|divide|decoration|outline|fill|stroke|shadow)-(?:white|black|slate|gray|zinc|neutral|stone|red|rose|amber|emerald|green|sky|blue|violet|indigo|purple|pink|yellow|orange|teal|cyan|cream)(?:-\d{2,3})?(?:\/\d+)?(?![\w-])|bg-\[#|text-\[#|\bdark:[a-z\[!]/;
+  const rawHits: string[] = [];
+  for (const f of walk("src").filter((f) => /\.tsx?$/.test(f))) {
+    const src = noComments12(read(f)).replace(/\btext-white\b/g, "text-on-fill"); // white text on a fixed alert/ok fill is allowed
+    const m = RAW.exec(src);
+    if (m) rawHits.push(`${f}: ${m[0]}`);
+  }
+  check("no raw colour classes in the app (bg-white, text-slate-600, border-black/10, dark: ...): colours are tokens", rawHits.length === 0, rawHits.slice(0, 5).join(" | "));
+  check("a fixed fill (alert, green) never takes the theme-flipping text colour (dark text on a dark fill was a real bug)", walk("src").filter((f) => /\.tsx$/.test(f)).every((f) => !/(bg-fill-nile|bg-alert)[^"`']*text-on-brand|text-on-brand[^"`']*(bg-fill-nile|bg-alert)/.test(read(f))));
+  check("white text appears only on fixed fills (alert, ok), never on a theme-flipping fill", walk("src").filter((f) => /\.tsx$/.test(f)).every((f) => !/bg-(brand|sand|wash)[^"`']*text-white/.test(read(f))));
+
+  const css = read("src/app/globals.css");
+  const varsOf = (block: string) => [...block.matchAll(/--([a-z-]+)\s*:/g)].map((m) => m[1]).sort().join();
+  const lightBlock = /:root\s*\{([^}]*)\}/.exec(css)![1];
+  const darkBlock = /:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(css)![1];
+  const systemBlock = /@media \(prefers-color-scheme: dark\)\s*\{\s*:root\[data-theme="system"\]\s*\{([^}]*)\}/.exec(css)![1];
+  check("themes: the light, dark and system blocks define exactly the same variables", varsOf(lightBlock) === varsOf(darkBlock) && varsOf(darkBlock) === varsOf(systemBlock) && varsOf(lightBlock).length > 100);
+  check("themes: the dark and system palettes are identical (so Auto looks the same as Dark on a dark device)", darkBlock.replace(/\s+/g, "") === systemBlock.replace(/\s+/g, ""));
+  check("themes: the page declares its colour scheme so native controls, scrollbars and date pickers match", /color-scheme: light/.test(lightBlock) && /color-scheme: dark/.test(darkBlock) && /color-scheme: dark/.test(systemBlock));
+  check("themes: Auto is plain CSS (no script that could flash)", /prefers-color-scheme: dark/.test(css) && !/dangerouslySetInnerHTML|<script/.test(read("src/app/layout.tsx")));
+
+  // Per-person, remembered, drawn on the server.
+  const rootLayout = read("src/app/layout.tsx");
+  check("the theme is read from the person's cookie on the server and put on <html> (no flash)", /cookies\(\)/.test(rootLayout) && /data-theme=\{theme\}/.test(rootLayout) && rootLayout.includes("THEME_COOKIE"));
+  const themeAction = noComments12(read("src/app/(app)/theme-actions.ts"));
+  check("saving a theme: signs the person in first, validates, writes only through the database function, never takes a user id", themeAction.indexOf("await requireStaff()") > 0 && themeAction.indexOf("await requireStaff()") < themeAction.indexOf("rpc(") && /isTheme\(theme\)/.test(themeAction) && /ee_set_my_theme/.test(themeAction) && !/user_id|userId|\.from\(/.test(themeAction));
+  const m25 = read("supabase/025_theme.sql").replace(/^\s*--.*$/gm, "");
+  check("migration 025 is additive: one column and one function, nothing dropped or changed", /add column if not exists theme text check \(theme is null or theme in \('light', 'dark', 'system'\)\)/.test(m25) && !/drop |delete |truncate |alter column|update public\.ee_staff set (role|active|name)/i.test(m25));
+  check("ee_set_my_theme writes only the caller's own row, is hardened, and is closed to the public", /update public\.ee_staff set theme = p_theme where user_id = auth\.uid\(\)/.test(m25) && /security definer set search_path = public, pg_temp/.test(m25) && /ee_role\(\) is null/.test(m25) && /revoke all on function public\.ee_set_my_theme\(text\) from public, anon/.test(m25) && /grant execute on function public\.ee_set_my_theme\(text\) to authenticated/.test(m25) && !/grant (update|insert)[^;]*ee_staff/i.test(m25));
+  const layoutSrc = read("src/app/(app)/layout.tsx");
+  check("the shell shows the theme toggle and the build stamp; the sign-in page shows the stamp", /<ThemeToggle/.test(layoutSrc) && /data-testid="build-stamp"/.test(layoutSrc) && /data-testid="build-stamp"/.test(read("src/app/login/page.tsx")));
+}
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

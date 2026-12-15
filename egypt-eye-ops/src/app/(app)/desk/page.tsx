@@ -106,7 +106,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           <ul className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <li key={a.href}>
-                <Link href={a.href} className="inline-block rounded-full border border-black/10 bg-sand-dim px-3 py-1.5 text-sm font-semibold text-ink hover:border-gold-dark">
+                <Link href={a.href} className="inline-block rounded-full border border-line bg-sand-dim px-3 py-1.5 text-sm font-semibold text-ink hover:border-gold-dark">
                   {a.label}
                 </Link>
               </li>
@@ -157,7 +157,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             <ul data-testid="team-tasks" className="space-y-2">
               {teamTasks.tasks.slice(0, PER_CARD).map((t) => (
                 <li key={t.id}>
-                  <Link href="/tasks" className="block rounded-lg border border-black/10 bg-white px-3 py-2 hover:border-gold-dark">
+                  <Link href="/tasks" className="block rounded-lg border border-line bg-sand px-3 py-2 hover:border-gold-dark">
                     <span className="font-semibold text-ink">{t.title}</span>
                     <span className="mt-0.5 block text-[11px] text-ink-soft">{t.due_on ? `Due ${formatDate(t.due_on)}` : "No date"}</span>
                   </Link>
@@ -212,7 +212,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
 function Chip({ label, value, bad }: { label: string; value: number; bad?: boolean }) {
   return (
-    <li className="rounded-xl border border-black/10 bg-white px-3 py-2 shadow-sm">
+    <li className="rounded-xl border border-line bg-sand px-3 py-2 shadow-sm">
       <span className={`block text-2xl font-bold ${bad && value > 0 ? "text-terracotta" : "text-ink"}`}>{value}</span>
       <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">{label}</span>
     </li>

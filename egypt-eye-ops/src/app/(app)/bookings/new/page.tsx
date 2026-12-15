@@ -60,7 +60,7 @@ export default async function NewBookingPage({
             <ul className="grid gap-2 sm:grid-cols-2">
               {results.slice(0, 30).map((c) => (
                 <li key={c.id}>
-                  <Link href={`/bookings/new?client=${c.id}`} className="block rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                  <Link href={`/bookings/new?client=${c.id}`} className="block rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                     <p className="font-semibold text-ink">{c.name}</p>
                     <p className="text-xs text-ink-soft">{c.phone ?? "No phone yet"}</p>
                   </Link>
@@ -68,7 +68,7 @@ export default async function NewBookingPage({
               ))}
             </ul>
           )}
-          <p className="mt-4 border-t border-black/5 pt-4 text-sm">
+          <p className="mt-4 border-t border-line-soft pt-4 text-sm">
             Not in the list?{" "}
             <Link className="font-semibold text-gold-dark underline" href="/followups/new">
               Start from a new inquiry
@@ -131,7 +131,7 @@ export default async function NewBookingPage({
             />
             <Field label="Itinerary link" name="itinerary_url" type="url" inputMode="url" placeholder="https://…" hint="Optional: a Drive or PDF link." />
           </div>
-          <fieldset className="rounded-lg border border-black/10 p-3">
+          <fieldset className="rounded-lg border border-line p-3">
             <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">Shown in the Register</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field

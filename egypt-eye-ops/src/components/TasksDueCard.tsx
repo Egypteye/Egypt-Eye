@@ -20,7 +20,7 @@ export function TasksDueCard({ tasks, today, showDepartment = false }: { tasks: 
         </Link>
       }
     >
-      <ul className="divide-y divide-black/5" data-testid="tasks-due">
+      <ul className="divide-y divide-line-soft" data-testid="tasks-due">
         {shown.map((t) => (
           <li key={t.id} className="px-4 py-2 text-sm" data-testid="task-due-row">
             <span className="font-medium text-ink">{t.title}</span>

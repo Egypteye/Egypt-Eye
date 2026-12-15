@@ -34,16 +34,16 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
       <SubPageHeader title="My achievements" subtitle="Recognition you have received, newest first." />
 
       {mine.length === 0 ? (
-        <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-black/5" data-testid="achievements-empty">
+        <p className="rounded-2xl bg-sand px-4 py-6 text-sm text-ink-soft ring-1 ring-line-soft" data-testid="achievements-empty">
           Nothing here yet. When management recognises your work, it will appear here.
         </p>
       ) : (
         <ul className="space-y-2.5" data-testid="achievement-history">
           {mine.map((a) => (
-            <li key={a.id} className="rounded-2xl bg-emerald-50/70 px-4 py-3 ring-1 ring-emerald-100" data-testid="achievement">
-              <p className="font-semibold text-slate-800">{a.title}</p>
-              {a.description ? <p className="mt-0.5 text-sm text-slate-600">{a.description}</p> : null}
-              <p className="mt-1 text-xs text-slate-500">
+            <li key={a.id} className="rounded-2xl bg-ok-soft/70 px-4 py-3 ring-1 ring-ok-line" data-testid="achievement">
+              <p className="font-semibold text-ink">{a.title}</p>
+              {a.description ? <p className="mt-0.5 text-sm text-ink-soft">{a.description}</p> : null}
+              <p className="mt-1 text-xs text-ink-soft">
                 {formatDate(a.awarded_on)}
                 {a.source ? ` · From ${a.source}` : ""}
               </p>
@@ -55,7 +55,7 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
       {manager ? (
         <>
           <Tile id="award" tone="white" className="mt-8" testId="award-form">
-            <h2 className="mb-3 text-sm font-semibold text-slate-700">Award an achievement</h2>
+            <h2 className="mb-3 text-sm font-semibold text-ink">Award an achievement</h2>
             <form action={awardAchievementAction} className="space-y-3">
               <label className="block">
                 <Lbl>Who receives it?</Lbl>
@@ -94,19 +94,19 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
             </form>
           </Tile>
 
-          <h2 className="mb-2 mt-8 text-sm font-semibold text-slate-700">Everyone&rsquo;s achievements</h2>
+          <h2 className="mb-2 mt-8 text-sm font-semibold text-ink">Everyone&rsquo;s achievements</h2>
           {all.length === 0 ? (
-            <p className="text-sm text-slate-600">None awarded yet.</p>
+            <p className="text-sm text-ink-soft">None awarded yet.</p>
           ) : (
             <ul className="space-y-2.5" data-testid="all-achievements">
               {all.map((a) => (
-                <li key={a.id} className={`rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200 ${a.archived ? "opacity-70" : ""}`} data-testid="achievement-row">
+                <li key={a.id} className={`rounded-2xl bg-sand px-4 py-3 ring-1 ring-line ${a.archived ? "opacity-70" : ""}`} data-testid="achievement-row">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-800">
-                        {a.title} {a.archived ? <span className={`${pill} ml-1 bg-slate-200 text-slate-700`}>Hidden</span> : null}
+                      <p className="font-medium text-ink">
+                        {a.title} {a.archived ? <span className={`${pill} ml-1 bg-wash-strong text-ink`}>Hidden</span> : null}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-ink-soft">
                         {nameOf(a.user_id)} · {formatDate(a.awarded_on)}
                         {a.source ? ` · ${a.source}` : ""}
                       </p>
@@ -119,7 +119,7 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
                     </form>
                   </div>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-xs font-semibold text-slate-600 underline-offset-2 hover:underline">Edit</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-ink-soft underline-offset-2 hover:underline">Edit</summary>
                     <form action={updateAchievementAction.bind(null, a.id)} className="mt-2 space-y-2">
                       <input name="title" required maxLength={120} defaultValue={a.title} className={inputClass} aria-label="Title" />
                       <textarea name="description" rows={2} maxLength={1000} defaultValue={a.description ?? ""} className={inputClass} aria-label="Description" />

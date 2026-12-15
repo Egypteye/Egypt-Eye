@@ -31,7 +31,7 @@ export function NewCustomerForm({ next }: { next?: string }) {
           <p className="mb-3 text-sm text-ink-soft">Matched by contact details (never by name). Open the right profile instead of making a second one.</p>
           <ul className="space-y-2">
             {matches.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 bg-white px-3 py-2">
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-sand px-3 py-2">
                 <span className="min-w-0 text-sm">
                   <span className="block truncate font-semibold text-ink">
                     {m.name}
@@ -48,7 +48,7 @@ export function NewCustomerForm({ next }: { next?: string }) {
               </li>
             ))}
           </ul>
-          <div className="mt-3 border-t border-black/10 pt-3">
+          <div className="mt-3 border-t border-line pt-3">
             <p className="mb-2 text-sm text-ink-soft">Not the same person? (A shared family phone, for example.)</p>
             <button type="submit" name="force" value="1" disabled={pending} className={buttonQuietClass}>
               Different person: add as a new customer

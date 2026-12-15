@@ -113,7 +113,7 @@ function Total({ label, worked, expected, note, testId }: { label: string; worke
   const remaining = Math.max(0, expected - worked);
   const extra = Math.max(0, worked - expected);
   return (
-    <li data-testid={testId} className="rounded-xl border border-black/10 bg-sand-dim px-3 py-2">
+    <li data-testid={testId} className="rounded-xl border border-line bg-sand-dim px-3 py-2">
       <span className="block text-lg font-bold text-ink">{formatMinutes(worked)}</span>
       <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">{label}</span>
       <span className="mt-0.5 block text-[11px] text-ink-soft">

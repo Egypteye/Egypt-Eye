@@ -7,10 +7,10 @@ import { BUCKET_LABELS, PRIORITY_LABELS, ageLabel, type Priority, type WorkItem 
 // Small display pieces for My Desk. They only draw what desk.ts has already decided.
 
 const PRIORITY_STYLES: Record<Priority, string> = {
-  urgent: "bg-terracotta text-white",
+  urgent: "bg-alert text-white",
   high: "bg-terracotta/15 text-terracotta",
   normal: "bg-gold/20 text-gold-dark",
-  low: "bg-black/5 text-ink-soft",
+  low: "bg-wash text-ink-soft",
 };
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
@@ -26,7 +26,7 @@ export function WorkRow({ item }: { item: WorkItem }) {
         data-testid="work-item"
         data-kind={item.kind}
         data-key={item.key}
-        className="block rounded-lg border border-black/10 bg-white px-3 py-2 hover:border-gold-dark"
+        className="block rounded-lg border border-line bg-sand px-3 py-2 hover:border-gold-dark"
       >
         <span className="flex items-start justify-between gap-2">
           <span className="min-w-0 font-semibold text-ink">{item.title}</span>
@@ -59,7 +59,7 @@ export function AssignedRow({ item, canTick }: { item: AssignedItem; canTick: bo
       data-testid="assigned-item"
       data-key={item.key}
       data-state={item.done ? "done" : item.state}
-      className={`rounded-lg border px-3 py-2 ${item.done ? "border-black/5 bg-black/[0.02]" : "border-black/10 bg-white"}`}
+      className={`rounded-lg border px-3 py-2 ${item.done ? "border-line-soft bg-wash/50" : "border-line bg-sand"}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -79,7 +79,7 @@ export function AssignedRow({ item, canTick }: { item: AssignedItem; canTick: bo
             <input type="hidden" name="assignment_id" value={a.id} />
             <input type="hidden" name="occurrence_on" value={item.occurrenceOn} />
             <input type="hidden" name="return_to" value="/desk" />
-            <button type="submit" className="min-h-9 rounded-lg bg-ink px-3 text-xs font-semibold text-cream hover:bg-ink/90">
+            <button type="submit" className="min-h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-on-brand hover:bg-ink/90">
               Mark done
             </button>
           </form>

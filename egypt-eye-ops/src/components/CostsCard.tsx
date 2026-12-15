@@ -50,7 +50,7 @@ export function CostsCard({
           );
         })}
         {showProfit ? (
-          <div data-testid="profit" data-missing={profit.missing ?? ""} className="mt-2 rounded-lg bg-black/5 px-3 py-2">
+          <div data-testid="profit" data-missing={profit.missing ?? ""} className="mt-2 rounded-lg bg-wash px-3 py-2">
             {profit.profitCents !== null ? (
               <p>
                 Selling price <strong className="tabular">{formatUsd(sellingCents)}</strong> − {profit.basis === "actual" ? "actual" : "estimated"} cost{" "}
@@ -76,13 +76,13 @@ export function CostsCard({
           {sorted.map((l) => {
             const voided = l.status === "void";
             return (
-              <li key={l.id} data-testid="cost-line" data-kind={l.kind} data-status={l.status} className="rounded-lg border border-black/10 bg-white px-3 py-2">
+              <li key={l.id} data-testid="cost-line" data-kind={l.kind} data-status={l.status} className="rounded-lg border border-line bg-sand px-3 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className={`font-semibold text-ink ${voided ? "line-through opacity-60" : ""}`}>{l.label}</span>
                   <span className={`tabular font-semibold text-ink ${voided ? "line-through opacity-60" : ""}`}>{formatUsd(l.amount_cents)}</span>
                 </div>
                 <p className="mt-1 text-xs text-ink-soft">
-                  <span className="rounded bg-black/5 px-1.5 py-0.5 font-semibold text-ink">{COST_KIND_LABELS[l.kind]}</span>
+                  <span className="rounded bg-wash px-1.5 py-0.5 font-semibold text-ink">{COST_KIND_LABELS[l.kind]}</span>
                   {l.supplier_id && supplierName.get(l.supplier_id) ? ` · ${supplierName.get(l.supplier_id)}` : ""}
                   {l.day_item_id && itemTitle.get(l.day_item_id) ? ` · for ${itemTitle.get(l.day_item_id)}` : ""}
                   {` · by ${l.created_by_name ?? "not recorded"}, ${formatStamp(l.created_at)}`}
@@ -111,7 +111,7 @@ export function CostsCard({
       )}
 
       {writable.length > 0 ? (
-        <form action={addCostAction.bind(null, bookingRef)} className="mt-4 space-y-3 border-t border-black/5 pt-3" data-testid="add-cost-form">
+        <form action={addCostAction.bind(null, bookingRef)} className="mt-4 space-y-3 border-t border-line-soft pt-3" data-testid="add-cost-form">
           <input type="hidden" name="returnTo" value={returnTo} />
           <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Add a cost line</h4>
           <div className="grid gap-3 sm:grid-cols-2">

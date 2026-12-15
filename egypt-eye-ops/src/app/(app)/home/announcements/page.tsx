@@ -35,7 +35,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
 
       {manager ? (
         <Tile id="new" tone="white" className="mb-5" testId="announcement-form">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">New announcement</h2>
+          <h2 className="mb-3 text-sm font-semibold text-ink">New announcement</h2>
           <form action={saveAnnouncementAction} className="space-y-3">
             <label className="block">
               <Lbl>Title</Lbl>
@@ -50,11 +50,11 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <input name="category" maxLength={40} placeholder="e.g. News, Policy, Celebration" className={inputClass} />
             </label>
             <div className="flex flex-wrap gap-x-6 gap-y-1">
-              <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="pinned" className="size-5" />
                 Pin to the top
               </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input type="checkbox" name="important" className="size-5" />
                 Mark as important
               </label>
@@ -64,7 +64,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <button type="submit" name="intent" value="publish" className={buttonClass}>
                 Publish now
               </button>
-              <button type="submit" name="intent" value="draft" className="inline-flex min-h-11 items-center rounded-lg bg-black/5 px-4 text-sm font-semibold text-ink hover:bg-black/10">
+              <button type="submit" name="intent" value="draft" className="inline-flex min-h-11 items-center rounded-lg bg-wash px-4 text-sm font-semibold text-ink hover:bg-wash-strong">
                 Save as draft
               </button>
             </div>
@@ -73,7 +73,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       ) : null}
 
       {items.length === 0 ? (
-        <p className="rounded-2xl bg-white px-4 py-6 text-sm text-slate-600 ring-1 ring-black/5" data-testid="announcements-empty">
+        <p className="rounded-2xl bg-sand px-4 py-6 text-sm text-ink-soft ring-1 ring-line-soft" data-testid="announcements-empty">
           No announcements yet.
         </p>
       ) : (
@@ -84,18 +84,18 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               <li key={a.id} data-testid="announcement-row" data-state={state}>
                 <Link
                   href={`/home/announcements/${a.id}`}
-                  className={`block rounded-2xl px-4 py-3 ring-1 transition hover:ring-sky-300 ${a.important ? "bg-rose-50 ring-rose-200" : "bg-white ring-slate-200"} ${state === "archived" ? "opacity-70" : ""}`}
+                  className={`block rounded-2xl px-4 py-3 ring-1 transition hover:ring-info-line ${a.important ? "bg-danger-soft ring-danger-line" : "bg-sand ring-line"} ${state === "archived" ? "opacity-70" : ""}`}
                 >
                   <span className="flex flex-wrap items-center gap-1.5">
-                    {state === "draft" ? <span className={`${pill} bg-slate-800 text-white`}>Draft</span> : null}
-                    {state === "archived" ? <span className={`${pill} bg-slate-200 text-slate-700`}>Archived</span> : null}
-                    {a.pinned ? <span className={`${pill} bg-amber-100 text-amber-900`}>Pinned</span> : null}
-                    {a.important ? <span className={`${pill} bg-rose-100 text-rose-800`}>Important</span> : null}
-                    {a.category ? <span className={`${pill} bg-slate-100 text-slate-600`}>{a.category}</span> : null}
-                    <span className="font-medium text-slate-800">{a.title}</span>
+                    {state === "draft" ? <span className={`${pill} bg-brand text-on-brand`}>Draft</span> : null}
+                    {state === "archived" ? <span className={`${pill} bg-wash-strong text-ink`}>Archived</span> : null}
+                    {a.pinned ? <span className={`${pill} bg-warn-bg text-warn-fg`}>Pinned</span> : null}
+                    {a.important ? <span className={`${pill} bg-danger-bg text-danger-fg`}>Important</span> : null}
+                    {a.category ? <span className={`${pill} bg-wash text-ink-soft`}>{a.category}</span> : null}
+                    <span className="font-medium text-ink">{a.title}</span>
                   </span>
-                  <span className="mt-1 block text-sm text-slate-600">{snippet(a.body, 160)}</span>
-                  <span className="mt-1 block text-xs text-slate-500">
+                  <span className="mt-1 block text-sm text-ink-soft">{snippet(a.body, 160)}</span>
+                  <span className="mt-1 block text-xs text-ink-soft">
                     {formatDate((a.published_at ?? a.created_at).slice(0, 10))}
                     {manager ? ` · For: ${audienceLabel({ audience: a.audience, department: a.department, people: a.people }, nameOf)}` : ""}
                   </span>

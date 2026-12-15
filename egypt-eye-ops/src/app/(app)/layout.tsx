@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
+import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { NavItem } from "@/lib/nav";
 import { buttonQuietClass } from "@/components/ui";
 import { badgeText } from "@/lib/attention";
@@ -6,6 +9,7 @@ import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
 import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCompleted, canSeeCustomers, canSeeFollowups, canSeeLeads, canSeePhotos, canSeeSuppliers } from "@/lib/roles";
+import { THEME_COOKIE, buildStamp, parseTheme } from "@/lib/theme";
 import { signOut } from "../login/actions";
 
 // Reads the signed-in person on every request, so it can never be built once
@@ -50,30 +54,39 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (canSeeSuppliers(staff.role)) items.push({ href: "/suppliers", label: "Suppliers", secondary: true });
   if (canSeeCalendar(staff.role)) items.push({ href: "/tasks", label: "Tasks", secondary: true });
 
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value ?? staff.theme);
+  const stamp = buildStamp(process.env);
+
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-black/10 bg-ink">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-2">
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 bg-background/85 backdrop-blur">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-1">
           <div className="flex items-center gap-3">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-gold-light">Egypt Eye · Ops</p>
-            <div className="ml-auto flex items-center gap-2">
-              <span className="hidden text-xs text-cream/70 sm:inline">{staff.name ?? staff.email}</span>
-              <span className="rounded bg-cream/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-cream/80">
-                {ROLE_LABELS[staff.role]}
-              </span>
+            <Link href="/home" className="rounded-full border border-line bg-sand px-3 py-1.5 text-sm font-bold sm:px-4 tracking-wide text-ink shadow-sm">
+              Egypt Eye <span className="hidden font-semibold text-gold-dark sm:inline">Ops</span>
+            </Link>
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              <ThemeToggle current={theme} saved={staff.theme} />
+              <span className="hidden max-w-40 truncate text-sm font-medium text-ink-soft md:inline">{staff.name ?? staff.email}</span>
+              <span className="hidden rounded-full bg-wash px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-ink-soft sm:inline">{ROLE_LABELS[staff.role]}</span>
               <form action={signOut}>
-                <button type="submit" className={`${buttonQuietClass} !min-h-9 !bg-white/10 !px-3 !text-xs !text-cream hover:!bg-white/20`}>
+                <button type="submit" className={`${buttonQuietClass} !min-h-9 !rounded-full !px-3 !text-xs`}>
                   Sign out
                 </button>
               </form>
             </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <Nav items={items} />
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-6 text-xs text-faint">
+        <span data-testid="build-stamp" title="Which version of the app this page is running">
+          {stamp.text}
+        </span>
+      </footer>
     </div>
   );
 }

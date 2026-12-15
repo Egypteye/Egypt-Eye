@@ -109,7 +109,7 @@ function SupplierCard({
       <div data-testid="supplier-card" data-name={s.name} data-kind={s.kind} data-active={String(s.active)}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold text-ink">{s.name}</span>
-          <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink">{SUPPLIER_KIND_LABELS[s.kind]}</span>
+          <span className="rounded bg-wash px-2 py-0.5 text-xs font-semibold text-ink">{SUPPLIER_KIND_LABELS[s.kind]}</span>
           {!s.active ? <span className="rounded bg-terracotta/10 px-2 py-0.5 text-xs font-semibold text-terracotta">Archived</span> : null}
           {s.phone ? (
             <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="text-sm font-semibold text-gold-dark underline tabular">

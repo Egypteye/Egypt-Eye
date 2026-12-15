@@ -94,7 +94,7 @@ export default async function CompletedPage({ searchParams }: { searchParams: Pr
         </Link>
       </nav>
 
-      <form className="mb-4 space-y-2 rounded-xl border border-black/10 bg-white p-3" role="search">
+      <form className="mb-4 space-y-2 rounded-xl border border-line bg-sand p-3" role="search">
         {win.month ? <input type="hidden" name="month" value={win.month} /> : null}
         {sp.all === "1" ? <input type="hidden" name="all" value="1" /> : null}
         <div className="flex gap-2">
@@ -167,7 +167,7 @@ export default async function CompletedPage({ searchParams }: { searchParams: Pr
 
       <dl className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="completed-totals">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border border-black/10 bg-white px-3 py-2">
+          <div key={t.label} className="rounded-xl border border-line bg-sand px-3 py-2">
             <dt className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t.label}</dt>
             <dd className="tabular text-xl font-bold text-ink">{t.value}</dd>
           </div>
@@ -180,7 +180,7 @@ export default async function CompletedPage({ searchParams }: { searchParams: Pr
       ) : (
         <ul data-testid="completed-list" className="grid gap-2 lg:grid-cols-2">
           {rows.map((r) => (
-            <li key={r.dayId} data-testid="completed-row" data-ref={r.ref} className="rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm">
+            <li key={r.dayId} data-testid="completed-row" data-ref={r.ref} className="rounded-xl border border-line bg-sand px-4 py-3 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 truncate font-semibold text-ink">
                   {r.customer}
@@ -197,7 +197,7 @@ export default async function CompletedPage({ searchParams }: { searchParams: Pr
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                 <span className={`inline-block rounded-full px-2.5 py-0.5 font-bold ${r.photoStatus === "delivered" ? "bg-nile/15 text-nile" : "bg-gold/20 text-gold-dark"}`}>Photos {PHOTO_LABELS[r.photoStatus].toLowerCase()}</span>
                 {r.daysLeft > 0 ? (
-                  <span data-testid="days-left" className="rounded-full bg-black/5 px-2.5 py-0.5 font-semibold text-ink-soft">
+                  <span data-testid="days-left" className="rounded-full bg-wash px-2.5 py-0.5 font-semibold text-ink-soft">
                     {r.daysLeft} more {r.daysLeft === 1 ? "day" : "days"} to go on this booking
                   </span>
                 ) : null}

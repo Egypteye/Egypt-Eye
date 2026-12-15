@@ -147,7 +147,7 @@ function Section({
   if (tasks.length === 0) return null;
   return (
     <Card title={`${title} (${tasks.length})`}>
-      <ul className="divide-y divide-black/5" data-testid={`tasks-${title.toLowerCase().replace(/\s+/g, "-")}`}>
+      <ul className="divide-y divide-line-soft" data-testid={`tasks-${title.toLowerCase().replace(/\s+/g, "-")}`}>
         {tasks.map((t) => {
           const finished = t.status !== "todo";
           return (

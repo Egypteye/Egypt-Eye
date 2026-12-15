@@ -28,9 +28,9 @@ export default async function AllWorkPage({ searchParams }: { searchParams: Prom
       </div>
       {desk.failed.length > 0 ? <p className="mb-3 rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-sm text-terracotta">Some work could not be loaded ({desk.failed.join(", ")}). This list may be incomplete.</p> : null}
       <div className="mb-3 flex flex-wrap gap-2">
-        <Link href="/desk/work" className={`rounded-full border px-3 py-1 text-sm font-semibold ${!only ? "border-ink bg-ink text-cream" : "border-black/10 bg-white text-ink"}`}>Everything</Link>
+        <Link href="/desk/work" className={`rounded-full border px-3 py-1 text-sm font-semibold ${!only ? "border-brand bg-brand text-on-brand" : "border-line bg-sand text-ink"}`}>Everything</Link>
         {scope.kinds.map((k) => (
-          <Link key={k} href={`/desk/work?kind=${k}`} className={`rounded-full border px-3 py-1 text-sm font-semibold ${only === k ? "border-ink bg-ink text-cream" : "border-black/10 bg-white text-ink"}`}>{KIND_LABELS[k]}</Link>
+          <Link key={k} href={`/desk/work?kind=${k}`} className={`rounded-full border px-3 py-1 text-sm font-semibold ${only === k ? "border-brand bg-brand text-on-brand" : "border-line bg-sand text-ink"}`}>{KIND_LABELS[k]}</Link>
         ))}
       </div>
       {items.length === 0 ? <Empty>Nothing waiting here.</Empty> : <Card><ul className="space-y-2">{items.map((i) => <WorkRow key={i.key} item={i} />)}</ul></Card>}

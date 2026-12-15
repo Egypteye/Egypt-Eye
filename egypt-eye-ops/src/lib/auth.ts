@@ -3,8 +3,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { isRole, isDepartmentValue, type Department, type Role } from "./roles";
 import { createSupabase, supabaseConfigured } from "./supabase";
+import { isTheme, type Theme } from "./theme";
 
-export type Staff = { userId: string; email: string; name: string | null; role: Role; department: Department | null; jobTitle: string | null; avatarPath: string | null };
+export type Staff = { userId: string; email: string; name: string | null; role: Role; department: Department | null; jobTitle: string | null; avatarPath: string | null; theme: Theme | null };
 
 /**
  * Who is signed in, and are they on the team? Uses getUser(), which asks the
@@ -22,13 +23,13 @@ export const getSession = cache(async () => {
   // The staff table's own rule lets everyone read their own row.
   const { data } = await supabase
     .from("ee_staff")
-    .select("user_id, email, name, role, active, job_title, avatar_path, department")
+    .select("user_id, email, name, role, active, job_title, avatar_path, department, theme")
     .eq("user_id", user.id)
     .maybeSingle();
 
   const staff: Staff | null =
     data && data.active && isRole(data.role)
-      ? { userId: data.user_id, email: data.email, name: data.name, role: data.role, department: isDepartmentValue(data.department) ? data.department : null, jobTitle: data.job_title ?? null, avatarPath: data.avatar_path ?? null }
+      ? { userId: data.user_id, email: data.email, name: data.name, role: data.role, department: isDepartmentValue(data.department) ? data.department : null, jobTitle: data.job_title ?? null, avatarPath: data.avatar_path ?? null, theme: isTheme(data.theme) ? data.theme : null }
       : null;
   return { supabase, user, staff };
 });

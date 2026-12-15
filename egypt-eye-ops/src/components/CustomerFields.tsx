@@ -17,9 +17,9 @@ export type ProfileMode = "full" | "fill" | "locked";
 
 function Section({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
   return (
-    <details open={open} className="rounded-xl border border-black/10">
+    <details open={open} className="rounded-xl border border-line">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-bold uppercase tracking-wider text-ink">{title}</summary>
-      <div className="grid gap-4 border-t border-black/5 px-4 py-4 sm:grid-cols-2">{children}</div>
+      <div className="grid gap-4 border-t border-line-soft px-4 py-4 sm:grid-cols-2">{children}</div>
     </details>
   );
 }

@@ -56,7 +56,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <ul className="mt-3 space-y-2">
                   {followups.top.map((l) => (
                     <li key={l.id}>
-                      <Link href={`/followups/${l.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                      <Link href={`/followups/${l.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-ink">{l.name}</span>
                           <span className="block truncate text-xs text-ink-soft">{[l.next_action, l.platform, l.interested_in].filter(Boolean).join(" · ")}</span>
@@ -80,7 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <ul className="grid grid-cols-7 gap-1 text-center">
           {d.week.map((w) => (
             <li key={w.date}>
-              <Link href={`/ops?date=${w.date}`} className="block rounded-lg border border-black/10 px-1 py-2 hover:border-gold-dark">
+              <Link href={`/ops?date=${w.date}`} className="block rounded-lg border border-line px-1 py-2 hover:border-gold-dark">
                 <span className="block text-xs text-ink-soft">{weekdayShort(w.date)}</span>
                 <span className="block text-lg font-bold text-ink">{dayOfMonth(w.date)}</span>
                 <span className={`block text-xs font-bold ${w.count ? "text-nile" : "text-ink-soft"}`}>{w.count || "–"}</span>
@@ -98,7 +98,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <ul className="space-y-2">
               {d.todayRows.map((r) => (
                 <li key={r.id}>
-                  <Link href={`/bookings/${r.booking.ref}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                  <Link href={`/bookings/${r.booking.ref}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                     <span>
                       <span className="font-semibold text-ink">{r.client.name}</span>
                       <span className="block text-xs text-ink-soft">
@@ -133,7 +133,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </ul>
           )}
           {canEditBookings(staff.role) && d.depositNotConfirmed.length > 0 ? (
-            <div data-testid="deposit-attention" className="mt-4 border-t border-black/5 pt-3">
+            <div data-testid="deposit-attention" className="mt-4 border-t border-line-soft pt-3">
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">{DEPOSIT_HINT_SHORT} (still not on Today)</p>
               <ul className="space-y-1 text-sm">
                 {d.depositNotConfirmed.map((b) => (
@@ -147,7 +147,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </div>
           ) : null}
           {d.unconfirmedSoon.length > 0 ? (
-            <div className="mt-4 border-t border-black/5 pt-3">
+            <div className="mt-4 border-t border-line-soft pt-3">
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">Dated but not confirmed (not on Today)</p>
               <ul className="space-y-1 text-sm">
                 {d.unconfirmedSoon.map((r) => (
@@ -168,7 +168,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {BOOKING_STATUSES.map((s) => (
               <li key={s}>
-                <Link href={`/bookings?status=${s}`} className="block rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                <Link href={`/bookings?status=${s}`} className="block rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                   <span className="block text-2xl font-bold text-ink">{d.statusCounts[s]}</span>
                   <span className="text-xs text-ink-soft">{STATUS_LABELS[s]}</span>
                 </Link>
@@ -183,7 +183,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <ul className="space-y-2">
               {d.recent.map((b) => (
                 <li key={b.id}>
-                  <Link href={`/bookings/${b.ref}`} className="flex items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2 hover:border-gold-dark">
+                  <Link href={`/bookings/${b.ref}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 hover:border-gold-dark">
                     <span>
                       <span className="font-bold text-gold-dark">{b.ref}</span> <span className="text-ink">{b.client?.name}</span>
                       <span className="block text-xs text-ink-soft">{b.first_date ? formatDate(b.first_date) : "No dates"}</span>
@@ -203,7 +203,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 function FollowupCount({ label, count, href, bad }: { label: string; count: number; href: string; bad?: boolean }) {
   return (
     <li>
-      <Link href={href} className="block rounded-lg border border-black/10 px-2 py-2 hover:border-gold-dark">
+      <Link href={href} className="block rounded-lg border border-line px-2 py-2 hover:border-gold-dark">
         <span className={`block text-2xl font-bold ${bad && count > 0 ? "text-terracotta" : "text-ink"}`}>{count}</span>
         <span className="text-xs text-ink-soft">{label}</span>
       </Link>
@@ -218,7 +218,7 @@ function Stat({ label, value, href }: { label: string; value: string; href?: str
       <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</span>
     </>
   );
-  const cls = "block rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm";
+  const cls = "block rounded-xl border border-line bg-sand px-4 py-3 shadow-sm";
   return href ? (
     <Link href={href} className={`${cls} hover:border-gold-dark`}>
       {body}

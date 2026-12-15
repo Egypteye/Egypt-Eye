@@ -88,7 +88,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 <button type="submit" data-testid="mark-read" className={buttonQuietClass}>Mark {threadUnread} as read</button>
               </form>
             ) : null}
-            <form action={sendMessageAction} data-testid="compose" className="mt-4 space-y-3 border-t border-black/5 pt-4">
+            <form action={sendMessageAction} data-testid="compose" className="mt-4 space-y-3 border-t border-line-soft pt-4">
               <input type="hidden" name="to" value={chosen} />
               {linking && canLinkBetween(staff.role, partner.role as Role, linking.kind) ? (
                 <>
@@ -114,7 +114,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                     <li key={p.user_id}>
                       <Link
                         href={`/messages?with=${p.user_id}&kind=${linking.kind}&link=${linking.id}`}
-                        className="inline-block rounded-full border border-black/10 bg-sand-dim px-3 py-1.5 text-sm font-semibold text-ink hover:border-gold-dark"
+                        className="inline-block rounded-full border border-line bg-sand-dim px-3 py-1.5 text-sm font-semibold text-ink hover:border-gold-dark"
                       >
                         {p.name}
                       </Link>
@@ -126,7 +126,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
             ) : null}
             <Card title={`Conversations${unreadTotal > 0 ? ` (${unreadTotal} unread)` : ""}`} className="md:col-span-4">
               {convos.length === 0 ? <Empty>No messages yet. Pick someone on the right to start.</Empty> : (
-                <ul data-testid="conversations" className="divide-y divide-black/5">
+                <ul data-testid="conversations" className="divide-y divide-line-soft">
                   {convos.map((c) => (
                     <li key={c.with} data-testid={`conversation-${c.with}`} data-unread={c.unread}>
                       <Link href={`/messages?with=${c.with}`} className="block py-2.5">
@@ -136,7 +136,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                         </span>
                         <span className="flex items-baseline justify-between gap-2 text-sm text-ink-soft">
                           <span className="truncate">{c.last.sender_id === staff.userId ? "You: " : ""}{preview(c.last.body)}</span>
-                          {c.unread > 0 ? <span data-testid="unread-badge" className="rounded-full bg-terracotta px-2 py-0.5 text-[11px] font-bold text-white">{c.unread}</span> : null}
+                          {c.unread > 0 ? <span data-testid="unread-badge" className="rounded-full bg-alert px-2 py-0.5 text-[11px] font-bold text-white">{c.unread}</span> : null}
                         </span>
                       </Link>
                     </li>
@@ -173,7 +173,7 @@ function Bubble({ m, me, role }: { m: MessageRow; me: string; role: Role }) {
       data-testid="message"
       data-mine={mine ? "1" : "0"}
       data-unread={unread ? "1" : "0"}
-      className={`max-w-[85%] rounded-xl border px-3 py-2 ${mine ? "ml-auto border-gold/30 bg-gold/10" : "border-black/10 bg-white"} ${unread ? "ring-2 ring-terracotta/40" : ""}`}
+      className={`max-w-[85%] rounded-xl border px-3 py-2 ${mine ? "ml-auto border-gold/30 bg-gold/10" : "border-line bg-sand"} ${unread ? "ring-2 ring-terracotta/40" : ""}`}
     >
       <p className="whitespace-pre-wrap break-words text-sm text-ink">{m.body}</p>
       {m.link_kind && m.link_id && m.link_label ? (

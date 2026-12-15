@@ -17,9 +17,9 @@ type Params = { view?: string; date?: string; dept?: string; dest?: string; serv
 /** A service looks different at each point in its life. */
 const STATE_STYLE: Record<ServiceState, string> = {
   upcoming: "bg-nile/10 text-nile",
-  today: "bg-nile text-cream",
+  today: "bg-fill-nile text-white",
   overdue: "bg-terracotta/15 text-terracotta ring-1 ring-terracotta/40",
-  done: "bg-black/5 text-ink-soft",
+  done: "bg-wash text-ink-soft",
 };
 
 const KIND_STYLE: Record<CalendarKind, string> = {
@@ -156,7 +156,7 @@ function ServiceFilterBar({ view, date, dept, filters, options, warned }: { view
   const select = (name: "dest" | "service" | "guide" | "driver", label: string, values: string[]) => (
     <label className="text-xs font-semibold text-ink-soft">
       {label}
-      <select name={name} defaultValue={filters[name]} className="mt-1 block min-h-11 w-full rounded-lg border border-black/15 bg-white px-2 text-sm text-ink">
+      <select name={name} defaultValue={filters[name]} className="mt-1 block min-h-11 w-full rounded-lg border border-line-mid bg-sand px-2 text-sm text-ink">
         <option value="">All</option>
         {values.map((v) => (
           <option key={v} value={v}>
@@ -168,7 +168,7 @@ function ServiceFilterBar({ view, date, dept, filters, options, warned }: { view
     </label>
   );
   return (
-    <form method="get" action="/calendar" className="mb-3 rounded-xl border border-black/10 bg-white p-3 shadow-sm" data-testid="calendar-filters">
+    <form method="get" action="/calendar" className="mb-3 rounded-xl border border-line bg-sand p-3 shadow-sm" data-testid="calendar-filters">
       <input type="hidden" name="view" value={view} />
       <input type="hidden" name="date" value={date} />
       {dept ? <input type="hidden" name="dept" value={dept} /> : null}
@@ -179,7 +179,7 @@ function ServiceFilterBar({ view, date, dept, filters, options, warned }: { view
         {select("driver", "Driver", options.driver)}
         <label className="text-xs font-semibold text-ink-soft">
           Booking status
-          <select name="status" defaultValue={filters.status} className="mt-1 block min-h-11 w-full rounded-lg border border-black/15 bg-white px-2 text-sm text-ink">
+          <select name="status" defaultValue={filters.status} className="mt-1 block min-h-11 w-full rounded-lg border border-line-mid bg-sand px-2 text-sm text-ink">
             <option value="">Confirmed and completed</option>
             <option value="confirmed">Confirmed</option>
             <option value="completed">Completed</option>
@@ -208,8 +208,8 @@ function ServiceFilterBar({ view, date, dept, filters, options, warned }: { view
 
 function DayView({ date, today, items }: { date: string; today: string; items: CalendarItem[] }) {
   return (
-    <section className="rounded-xl border border-black/10 bg-white shadow-sm" data-testid="calendar-day" data-date={date}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 px-4 py-3">
+    <section className="rounded-xl border border-line bg-sand shadow-sm" data-testid="calendar-day" data-date={date}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
         <h3 className={`text-sm font-bold ${date === today ? "text-gold-dark" : "text-ink"}`}>
           {formatDate(date)}
           {date === today ? " · Today" : ""}
@@ -221,7 +221,7 @@ function DayView({ date, today, items }: { date: string; today: string; items: C
       {items.length === 0 ? (
         <p className="px-4 py-6 text-sm text-ink-soft">Nothing on this day.</p>
       ) : (
-        <ul className="divide-y divide-black/5">
+        <ul className="divide-y divide-line-soft">
           {items.map((i) => (
             <li key={i.id} className="space-y-1 px-4 py-3" data-testid="day-item">
               <ItemLine item={i} />
@@ -272,8 +272,8 @@ function Month({ date, today, byDate, link }: { date: string; today: string; byD
   const grid = monthGrid(date);
   const head = weekDates(grid.first);
   return (
-    <div className="overflow-hidden rounded-xl border border-black/10 bg-white shadow-sm" data-testid="calendar-month">
-      <div className="grid grid-cols-7 border-b border-black/5 bg-black/[0.03] text-center text-xs font-semibold uppercase tracking-wider text-ink-soft">
+    <div className="overflow-hidden rounded-xl border border-line bg-sand shadow-sm" data-testid="calendar-month">
+      <div className="grid grid-cols-7 border-b border-line-soft bg-wash/50 text-center text-xs font-semibold uppercase tracking-wider text-ink-soft">
         {head.map((d) => (
           <div key={d} className="py-2">
             {weekdayShort(d)}
@@ -281,13 +281,13 @@ function Month({ date, today, byDate, link }: { date: string; today: string; byD
         ))}
       </div>
       {grid.weeks.map((week) => (
-        <div key={week[0]} className="grid grid-cols-7 border-b border-black/5 last:border-b-0">
+        <div key={week[0]} className="grid grid-cols-7 border-b border-line-soft last:border-b-0">
           {week.map((d) => {
             const list = byDate.get(d) ?? [];
             const inMonth = d.slice(0, 7) === grid.month;
             return (
-              <div key={d} className={`min-h-20 border-r border-black/5 p-1 last:border-r-0 sm:min-h-28 ${inMonth ? "" : "bg-black/[0.02] text-ink-soft"}`} data-date={d}>
-                <Link href={link({ view: "week", date: d })} className={`mb-1 inline-block rounded px-1 text-xs font-semibold ${d === today ? "bg-ink text-cream" : ""}`}>
+              <div key={d} className={`min-h-20 border-r border-line-soft p-1 last:border-r-0 sm:min-h-28 ${inMonth ? "" : "bg-wash/50 text-ink-soft"}`} data-date={d}>
+                <Link href={link({ view: "week", date: d })} className={`mb-1 inline-block rounded px-1 text-xs font-semibold ${d === today ? "bg-brand text-on-brand" : ""}`}>
                   {dayOfMonth(d)}
                 </Link>
                 <div className="space-y-0.5">
@@ -315,7 +315,7 @@ function Week({ date, today, byDate }: { date: string; today: string; byDate: Ma
       {weekDates(date).map((d) => {
         const list = byDate.get(d) ?? [];
         return (
-          <section key={d} className={`rounded-xl border bg-white p-2 shadow-sm ${d === today ? "border-ink" : "border-black/10"}`} data-date={d}>
+          <section key={d} className={`rounded-xl border bg-sand p-2 shadow-sm ${d === today ? "border-brand" : "border-line"}`} data-date={d}>
             <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-ink">
               {weekdayShort(d)} {dayOfMonth(d)}
             </h3>
@@ -336,8 +336,8 @@ function Agenda({ from, to, today, byDate }: { from: string; to: string; today: 
   return (
     <div className="space-y-3" data-testid="calendar-agenda">
       {days.map((d) => (
-        <section key={d} className="rounded-xl border border-black/10 bg-white shadow-sm" data-date={d}>
-          <h3 className={`border-b border-black/5 px-4 py-2 text-sm font-bold ${d === today ? "text-gold-dark" : "text-ink"}`}>
+        <section key={d} className="rounded-xl border border-line bg-sand shadow-sm" data-date={d}>
+          <h3 className={`border-b border-line-soft px-4 py-2 text-sm font-bold ${d === today ? "text-gold-dark" : "text-ink"}`}>
             {formatDate(d)}
             {d === today ? " · Today" : ""}
           </h3>

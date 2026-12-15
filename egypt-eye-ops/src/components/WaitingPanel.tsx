@@ -54,7 +54,7 @@ export function WaitingPanel({
                 <input type="hidden" name="return_to" value={returnTo} />
                 <label className="min-w-0 flex-1">
                   <span className="sr-only">What happened (optional)</span>
-                  <input name="clear_note" maxLength={MAX_NOTE} placeholder="What happened (optional)" className="block w-full min-h-11 rounded-lg border border-black/20 bg-white px-3 py-2 text-base text-ink shadow-sm" />
+                  <input name="clear_note" maxLength={MAX_NOTE} placeholder="What happened (optional)" className="block w-full min-h-11 rounded-lg border border-line-strong bg-sand px-3 py-2 text-base text-ink shadow-sm" />
                 </label>
                 <button type="submit" data-testid="waiting-clear" className={buttonQuietClass}>
                   No longer waiting
@@ -99,7 +99,7 @@ export function WaitingPanel({
             <summary className="cursor-pointer text-sm font-semibold text-gold-dark">Earlier marks ({past.length})</summary>
             <ul className="mt-2 space-y-1.5 text-sm">
               {past.map((r) => (
-                <li key={r.id} data-testid="waiting-past" className="rounded-lg border border-black/10 px-3 py-1.5">
+                <li key={r.id} data-testid="waiting-past" className="rounded-lg border border-line px-3 py-1.5">
                   <span className="font-semibold text-ink">Waited on {r.on_label}</span>
                   {r.note ? <span className="text-ink"> · {r.note}</span> : null}
                   <span className="block text-xs text-ink-soft">

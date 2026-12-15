@@ -114,7 +114,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               href={tab(v)}
               aria-selected={active}
               data-testid={`leads-tab-${v}`}
-              className={`rounded-xl border px-4 py-3 shadow-sm transition ${active ? "border-gold-dark bg-white ring-2 ring-gold/40" : "border-black/10 bg-white/60 hover:border-gold-dark"}`}
+              className={`rounded-xl border px-4 py-3 shadow-sm transition ${active ? "border-gold-dark bg-sand ring-2 ring-gold/40" : "border-line bg-sand/60 hover:border-gold-dark"}`}
             >
               <span className="block text-3xl font-bold text-ink">{counts[v]}</span>
               <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{PIPELINE_VIEW_LABELS[v]}</span>
@@ -126,7 +126,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         {showClosed ? "Inquiries that are not going ahead and bookings that were cancelled. They are not in either tab." : PIPELINE_VIEW_HELP[view]}
       </p>
 
-      <form className="mb-5 space-y-2 rounded-xl border border-black/10 bg-white p-3 shadow-sm" role="search">
+      <form className="mb-5 space-y-2 rounded-xl border border-line bg-sand p-3 shadow-sm" role="search">
         <input type="hidden" name="view" value={view} />
         {showClosed ? <input type="hidden" name="closed" value="1" /> : null}
         <div className="flex gap-2">
@@ -234,15 +234,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 }
 
 const STAGE_TONE: Record<LeadStage, string> = {
-  new: "bg-black/5 text-ink-soft",
-  conversation: "bg-black/5 text-ink-soft",
+  new: "bg-wash text-ink-soft",
+  conversation: "bg-wash text-ink-soft",
   itinerary: "bg-gold/20 text-gold-dark",
   quoted: "bg-gold/20 text-gold-dark",
   deposit: "bg-gold text-ink",
   confirmed: "bg-nile/15 text-nile",
-  in_service: "bg-nile text-cream",
-  completed: "bg-ink text-cream",
-  lost: "bg-black/5 text-ink-soft",
+  in_service: "bg-fill-nile text-white",
+  completed: "bg-brand text-on-brand",
+  lost: "bg-wash text-ink-soft",
   cancelled: "bg-terracotta/15 text-terracotta",
 };
 
@@ -250,7 +250,7 @@ function LeadRow({ row, today, ownerName }: { row: PipelineRow; today: string; o
   const dates = row.firstDate ? (row.lastDate && row.lastDate !== row.firstDate ? `${formatDate(row.firstDate)} to ${formatDate(row.lastDate)}` : formatDate(row.firstDate)) : null;
   return (
     <li data-testid="lead-row" data-kind={row.kind} data-stage={row.stage}>
-      <Link href={row.href} className="block rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm transition hover:border-gold-dark">
+      <Link href={row.href} className="block rounded-xl border border-line bg-sand px-4 py-3 shadow-sm transition hover:border-gold-dark">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-semibold text-ink">
@@ -279,7 +279,7 @@ function LeadRow({ row, today, ownerName }: { row: PipelineRow; today: string; o
         </p>
         {row.missing.length > 0 || row.overdue ? (
           <p className="mt-2 flex flex-wrap gap-1.5" data-testid="lead-gaps">
-            {row.overdue ? <span className="rounded-full bg-terracotta px-2 py-0.5 text-[11px] font-bold text-cream">{row.view === "confirmed" ? "Soon, still incomplete" : "Overdue"}</span> : null}
+            {row.overdue ? <span className="rounded-full bg-alert px-2 py-0.5 text-[11px] font-bold text-white">{row.view === "confirmed" ? "Soon, still incomplete" : "Overdue"}</span> : null}
             {row.missing.map((m) => (
               <span key={m} className="rounded-full bg-terracotta/10 px-2 py-0.5 text-[11px] font-semibold text-terracotta">
                 {m}

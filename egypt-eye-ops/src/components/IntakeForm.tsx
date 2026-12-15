@@ -37,7 +37,7 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
           <p className="mb-3 text-sm text-ink-soft">Matched by contact details, never by name. Nothing has been saved yet. Choose the right profile so the inquiry joins their history.</p>
           <ul className="space-y-2">
             {matches.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 bg-white px-3 py-2">
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-sand px-3 py-2">
                 <span className="min-w-0 text-sm">
                   {canOpenCustomer ? (
                     <Link href={`/customers/${m.id}`} target="_blank" className="block truncate font-semibold text-ink underline">
@@ -59,7 +59,7 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
               </li>
             ))}
           </ul>
-          <div className="mt-3 border-t border-black/10 pt-3">
+          <div className="mt-3 border-t border-line pt-3">
             <button type="submit" name="customer" value="new" disabled={pending} className={buttonQuietClass}>
               Different person: create a new customer
             </button>
@@ -70,7 +70,7 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
       <div key={state.stamp ?? 0} className="space-y-5">
         <Section letter="A" title="Customer">
           {existing ? (
-            <div className="rounded-lg bg-black/5 px-3 py-2 text-sm">
+            <div className="rounded-lg bg-wash px-3 py-2 text-sm">
               <input type="hidden" name="customer" value={existing.id} />
               <p className="font-semibold text-ink">
                 {canOpenCustomer ? (
@@ -132,7 +132,7 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
             <TextArea label="Customer requests" name="customer_requests" rows={2} defaultValue={v.customer_requests} className="sm:col-span-2" placeholder="Anything they asked for" />
             <TextArea label="Notes" name="notes" defaultValue={v.notes} className="sm:col-span-2" />
           </div>
-          <div className="mt-5 grid gap-4 border-t border-black/5 pt-4 sm:grid-cols-2">
+          <div className="mt-5 grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>Next follow-up</span>
               <select name="next_preset" defaultValue={v.next_preset ?? ""} className={inputClass}>
@@ -162,12 +162,12 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
           </div>
         </Section>
 
-        <details className="rounded-xl border border-black/10 bg-white shadow-sm" open={bookingOpen} data-testid="booking-section">
+        <details className="rounded-xl border border-line bg-sand shadow-sm" open={bookingOpen} data-testid="booking-section">
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-ink">
-            <span className="mr-2 rounded bg-ink px-1.5 py-0.5 text-xs text-cream">C</span>
+            <span className="mr-2 rounded bg-brand px-1.5 py-0.5 text-xs text-on-brand">C</span>
             Booking and price (optional)
           </summary>
-          <div className="space-y-4 border-t border-black/5 px-4 py-4">
+          <div className="space-y-4 border-t border-line-soft px-4 py-4">
             <p className="rounded-lg bg-gold/15 px-3 py-2 text-sm text-ink">
               Fill this in only if the customer is ready for a booking. It is saved as <strong>Quoted</strong>. It becomes <strong>Confirmed</strong> only when someone confirms it on the booking, normally once the deposit has been received.
             </p>
@@ -204,9 +204,9 @@ export function IntakeForm({ today, owners, meId, existing, canOpenCustomer = fa
 
 function Section({ letter, title, children }: { letter: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-black/10 bg-white p-4 shadow-sm">
+    <section className="rounded-xl border border-line bg-sand p-4 shadow-sm">
       <h2 className="mb-3 text-sm font-bold text-ink">
-        <span className="mr-2 rounded bg-ink px-1.5 py-0.5 text-xs text-cream">{letter}</span>
+        <span className="mr-2 rounded bg-brand px-1.5 py-0.5 text-xs text-on-brand">{letter}</span>
         {title}
       </h2>
       {children}

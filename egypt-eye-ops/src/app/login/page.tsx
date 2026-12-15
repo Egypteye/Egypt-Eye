@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Field, Flash, buttonClass } from "@/components/ui";
 import { supabaseConfigured } from "@/lib/supabase";
+import { buildStamp } from "@/lib/theme";
 import { signIn } from "./actions";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -25,7 +26,7 @@ export default async function LoginPage({
           connection settings (see the setup guide).
         </p>
       ) : (
-        <form action={signIn} className="space-y-4 rounded-xl border border-black/10 bg-white p-5 shadow-sm">
+        <form action={signIn} className="space-y-4 rounded-xl border border-line bg-sand p-5 shadow-sm">
           <Flash error={error} />
           <Field label="Email" name="email" type="email" required autoComplete="username" inputMode="email" />
           <Field label="Password" name="password" type="password" required autoComplete="current-password" />
@@ -34,6 +35,9 @@ export default async function LoginPage({
           </button>
         </form>
       )}
+      <p data-testid="build-stamp" className="mt-6 text-center text-xs text-faint">
+        {buildStamp(process.env).text}
+      </p>
     </main>
   );
 }

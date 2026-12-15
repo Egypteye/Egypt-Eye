@@ -14,7 +14,7 @@ export function ChangeList({ changes, testId }: { changes: ChangeRow[]; testId?:
   return (
     <ol className="space-y-2" data-testid={testId}>
       {changes.map((c) => (
-        <li key={c.id} className="rounded-lg border border-black/10 px-3 py-2" data-testid="change-row">
+        <li key={c.id} className="rounded-lg border border-line px-3 py-2" data-testid="change-row">
           <p className="text-sm text-ink">{describeChange(c)}</p>
           <p className="mt-0.5 text-xs text-ink-soft">
             {formatStamp(c.created_at)} · by {who(c)}
@@ -30,7 +30,7 @@ export function RecentChangeList({ changes }: { changes: RecentChange[] }) {
   return (
     <ol className="space-y-2" data-testid="recent-changes">
       {changes.map((c) => (
-        <li key={c.id} className="rounded-lg border border-black/10 px-3 py-2" data-testid="recent-change-row">
+        <li key={c.id} className="rounded-lg border border-line px-3 py-2" data-testid="recent-change-row">
           <p className="text-sm text-ink">
             {c.ref ? (
               <Link href={`/bookings/${c.ref}`} className="font-bold text-gold-dark underline">

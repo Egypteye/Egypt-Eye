@@ -47,7 +47,7 @@ export default async function MergePage({
               <p className="mb-2 text-sm font-semibold text-ink">Probably the same person (same contact details)</p>
               <ul className="space-y-2">
                 {likely.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2">
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
                     <span className="text-sm">
                       <span className="block font-semibold text-ink">{m.name}</span>
                       <span className="block text-xs text-ink-soft">Same {m.matched.join(" and ")}</span>
@@ -74,7 +74,7 @@ export default async function MergePage({
             ) : (
               <ul className="mt-3 space-y-2">
                 {found.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2">
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
                     <span className="text-sm">
                       <span className="block font-semibold text-ink">{m.name}</span>
                       <span className="block text-xs text-ink-soft">{searchText(m).includes("@") ? "" : [m.phone, m.email, m.instagram].filter(Boolean).join(" · ") || "No contact details"}</span>
@@ -107,9 +107,9 @@ export default async function MergePage({
           {" "}{keep.name}, any detail {keep.name} is missing is filled in from {other.name}, and anything that differs is written into a note so
           nothing is lost. {other.name} is then archived with a pointer back here. This can&rsquo;t be undone with one click.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-black/10">
+        <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-black/10 text-xs uppercase tracking-wider text-ink-soft">
+            <thead className="border-b border-line text-xs uppercase tracking-wider text-ink-soft">
               <tr>
                 <th className="px-3 py-2"> </th>
                 <th className="px-3 py-2">Stays: {keep.name}</th>
@@ -118,7 +118,7 @@ export default async function MergePage({
             </thead>
             <tbody>
               {COMPARE.map((k) => (
-                <tr key={k} className="border-b border-black/5 align-top last:border-0">
+                <tr key={k} className="border-b border-line-soft align-top last:border-0">
                   <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">{FIELD_LABELS[k]}</th>
                   <td className="px-3 py-2 text-ink">{isFilled(keep[k]) ? String(keep[k]) : <span className="text-ink-soft">—</span>}</td>
                   <td className="px-3 py-2 text-ink">{isFilled(other[k]) ? String(other[k]) : <span className="text-ink-soft">—</span>}</td>

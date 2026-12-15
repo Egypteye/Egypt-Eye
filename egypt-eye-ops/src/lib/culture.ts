@@ -164,12 +164,12 @@ export const SUGGESTION_LABELS: Record<SuggestionStatus, string> = {
 };
 
 export const SUGGESTION_TONES: Record<SuggestionStatus, string> = {
-  submitted: "bg-slate-100 text-slate-700",
-  under_review: "bg-sky-100 text-sky-800",
-  needs_clarification: "bg-amber-100 text-amber-900",
-  approved: "bg-emerald-100 text-emerald-800",
-  rejected: "bg-rose-100 text-rose-800",
-  published: "bg-violet-100 text-violet-800",
+  submitted: "bg-wash text-ink",
+  under_review: "bg-info-bg text-info-fg",
+  needs_clarification: "bg-warn-bg text-warn-fg",
+  approved: "bg-ok-bg text-ok-fg",
+  rejected: "bg-danger-bg text-danger-fg",
+  published: "bg-plum-bg text-plum-fg",
 };
 
 export function isSuggestionStatus(v: unknown): v is SuggestionStatus {

@@ -71,7 +71,7 @@ export default async function WorkloadPage() {
             <ul data-testid="workload-delayed" className="space-y-2">
               {w.delayed.map((d) => (
                 <li key={d.id} data-testid="delayed-item">
-                  <Link href={waitHref(d.record_kind, d.record_id, d.record_label)} className="block rounded-lg border border-black/10 bg-white px-3 py-2 hover:border-gold-dark">
+                  <Link href={waitHref(d.record_kind, d.record_id, d.record_label)} className="block rounded-lg border border-line bg-sand px-3 py-2 hover:border-gold-dark">
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 font-semibold text-ink">{d.record_label}</span>
                       <span className="shrink-0 text-xs font-bold text-terracotta">{d.days} days</span>
@@ -118,7 +118,7 @@ function hours(worked: number, expected: number): string {
 
 function GroupCard({ g }: { g: GroupLoad }) {
   return (
-    <li data-testid="workload-group" data-group={g.group} className="rounded-lg border border-black/10 bg-white px-3 py-2">
+    <li data-testid="workload-group" data-group={g.group} className="rounded-lg border border-line bg-sand px-3 py-2">
       <p className="font-semibold text-ink">
         {g.label} <span className="text-xs font-normal text-ink-soft">· {g.people} {g.people === 1 ? "person" : "people"}</span>
       </p>
@@ -137,7 +137,7 @@ function GroupCard({ g }: { g: GroupLoad }) {
 
 function PersonCard({ p }: { p: PersonLoad }) {
   return (
-    <li data-testid="workload-person" data-name={p.name} className="rounded-lg border border-black/10 bg-white px-3 py-2">
+    <li data-testid="workload-person" data-name={p.name} className="rounded-lg border border-line bg-sand px-3 py-2">
       <p className="font-semibold text-ink">{p.name}</p>
       <dl className="mt-1 grid grid-cols-4 gap-2">
         <Stat label="Open" value={p.open} />

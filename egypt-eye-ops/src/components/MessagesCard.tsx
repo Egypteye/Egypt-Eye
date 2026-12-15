@@ -34,7 +34,7 @@ export function MessagesCard({
           </p>
         ) : null}
         {shown.length === 0 ? <Empty>No messages yet.</Empty> : (
-          <ul className="divide-y divide-black/5">
+          <ul className="divide-y divide-line-soft">
             {shown.map((c) => (
               <li key={c.with}>
                 <Link href={`/messages?with=${c.with}`} className="block py-2">
@@ -44,7 +44,7 @@ export function MessagesCard({
                   </span>
                   <span className="flex items-baseline justify-between gap-2 text-sm text-ink-soft">
                     <span className="truncate">{c.last.sender_id === me ? "You: " : ""}{preview(c.last.body)}</span>
-                    {c.unread > 0 ? <span className="rounded-full bg-terracotta px-2 py-0.5 text-[11px] font-bold text-white">{c.unread}</span> : null}
+                    {c.unread > 0 ? <span className="rounded-full bg-alert px-2 py-0.5 text-[11px] font-bold text-white">{c.unread}</span> : null}
                   </span>
                 </Link>
               </li>

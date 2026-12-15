@@ -26,7 +26,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <PageHeader title="Team" subtitle="Who can sign in, and what they can do" />
       <Flash error={error} ok={ok} />
 
-      <div className="mb-4 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-ink-soft">
+      <div className="mb-4 rounded-xl border border-line bg-sand px-4 py-3 text-sm text-ink-soft">
         <p>
           <strong>Admin</strong>: everything, including this page. <strong>Reservations</strong>: clients, bookings, prices and days.{" "}
           <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. <strong>Marketing</strong>: customer profiles and notes.{" "}
@@ -40,7 +40,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <Card title={`People (${rows.length})`}>
         <ul className="space-y-3">
           {rows.map((p) => (
-            <li key={p.user_id} className="rounded-lg border border-black/10 px-3 py-3">
+            <li key={p.user_id} className="rounded-lg border border-line px-3 py-3">
               <form action={setStaffAction.bind(null, p.user_id)} className="flex flex-wrap items-end gap-3">
                 <div className="min-w-48 flex-1">
                   <p className="font-semibold text-ink">
@@ -59,7 +59,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   Save
                 </button>
               </form>
-              <form action={setStaffTitleAction.bind(null, p.user_id)} className="mt-3 flex flex-wrap items-end gap-3 border-t border-black/5 pt-3">
+              <form action={setStaffTitleAction.bind(null, p.user_id)} className="mt-3 flex flex-wrap items-end gap-3 border-t border-line-soft pt-3">
                 <Field label="Job title (shown on their Home page)" name="job_title" defaultValue={p.job_title} maxLength={80} className="min-w-48 flex-1" />
                 <button type="submit" className={buttonQuietClass}>
                   Save title

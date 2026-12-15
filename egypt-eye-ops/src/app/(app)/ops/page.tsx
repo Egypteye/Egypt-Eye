@@ -60,7 +60,7 @@ export default async function OpsPage({
           →
         </Link>
         <form className="flex gap-2">
-          <input type="date" name="date" defaultValue={date} aria-label="Jump to date" className="min-h-11 rounded-lg border border-black/20 bg-white px-2 text-sm" />
+          <input type="date" name="date" defaultValue={date} aria-label="Jump to date" className="min-h-11 rounded-lg border border-line-strong bg-sand px-2 text-sm" />
           <button type="submit" className={buttonClass}>
             Go
           </button>
@@ -105,7 +105,7 @@ export default async function OpsPage({
             const time = formatTime(r.pickup_time);
             const needsWork = !r.assigned_to?.trim() || !time;
             return (
-              <li key={r.id} className={`rounded-xl border bg-white shadow-sm ${needsWork && r.booking.status === "confirmed" ? "border-gold-dark" : "border-black/10"}`}>
+              <li key={r.id} className={`rounded-xl border bg-sand shadow-sm ${needsWork && r.booking.status === "confirmed" ? "border-gold-dark" : "border-line"}`}>
                 <div className="px-4 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className={`text-2xl font-bold tabular ${time ? "text-ink" : "text-gold-dark"}`}>{time ?? "Time TBC"}</p>
@@ -138,7 +138,7 @@ export default async function OpsPage({
                     {r.booking.balance_cents > 0 ? <Row label="To collect" value={formatUsd(r.booking.balance_cents)} /> : null}
                   </dl>
                   {r.itinerary ? <p className="mt-2 whitespace-pre-line text-sm text-ink">{r.itinerary}</p> : null}
-                  {r.notes ? <p className="mt-2 whitespace-pre-line rounded-lg bg-black/5 px-3 py-2 text-sm">{r.notes}</p> : null}
+                  {r.notes ? <p className="mt-2 whitespace-pre-line rounded-lg bg-wash px-3 py-2 text-sm">{r.notes}</p> : null}
                   {r.client.special_requests ? (
                     <p className="mt-2 rounded-lg bg-gold/15 px-3 py-2 text-sm">
                       <strong>Special requests:</strong> {r.client.special_requests}
@@ -152,11 +152,11 @@ export default async function OpsPage({
                   {r.booking.notes ? <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{r.booking.notes}</p> : null}
                 </div>
 
-                <div className="border-t border-black/5 px-4 py-3">
+                <div className="border-t border-line-soft px-4 py-3">
                   <DayItems bookingRef={r.booking.ref} dayId={r.id} items={itemsByDay.get(r.id) ?? []} suppliers={suppliers} returnTo={here} canEdit={editOps} />
                 </div>
                 {editOps ? (
-                  <details className="border-t border-black/5">
+                  <details className="border-t border-line-soft">
                     <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-gold-dark">Edit this day</summary>
                     <div className="px-4 pb-4">
                       <DayForm bookingRef={r.booking.ref} day={r} names={names} returnTo={here} canEdit canEditDate={canEditDays(staff.role)} />
@@ -164,7 +164,7 @@ export default async function OpsPage({
                   </details>
                 ) : null}
                 {r.completed_at ? (
-                  <div className="border-t border-black/5 px-4 py-3 text-sm" data-testid="day-done">
+                  <div className="border-t border-line-soft px-4 py-3 text-sm" data-testid="day-done">
                     <p className="font-semibold text-nile">
                       Completed {formatDate(todayInCairo(new Date(r.completed_at)))}
                       {r.completed_by_name ? ` by ${r.completed_by_name}` : ""}
@@ -174,7 +174,7 @@ export default async function OpsPage({
                         <input type="hidden" name="returnTo" value={here} />
                         <label className="text-xs font-semibold text-ink-soft">
                           Reason to reopen
-                          <input name="reason" required className="mt-1 block min-h-11 rounded-lg border border-black/15 px-3 text-sm" />
+                          <input name="reason" required className="mt-1 block min-h-11 rounded-lg border border-line-mid px-3 text-sm" />
                         </label>
                         <button type="submit" className={buttonQuietClass}>
                           Reopen this day
@@ -183,7 +183,7 @@ export default async function OpsPage({
                     ) : null}
                   </div>
                 ) : editOps && r.booking.status === "confirmed" && r.service_date <= today ? (
-                  <form action={completeDayAction.bind(null, r.id, r.booking.ref)} className="border-t border-black/5 px-4 py-3">
+                  <form action={completeDayAction.bind(null, r.id, r.booking.ref)} className="border-t border-line-soft px-4 py-3">
                     <input type="hidden" name="returnTo" value={here} />
                     <button type="submit" className={buttonQuietClass} data-testid="complete-day">
                       Mark this day completed

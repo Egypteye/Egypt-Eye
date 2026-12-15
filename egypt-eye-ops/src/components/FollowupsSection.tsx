@@ -49,7 +49,7 @@ export async function FollowupsSection({ supabase, staff, params }: { supabase: 
         </ul>
       ) : null}
 
-      <form action="/desk#followups" className="mb-5 grid gap-2 rounded-xl border border-black/10 bg-white p-3 shadow-sm sm:grid-cols-7" role="search">
+      <form action="/desk#followups" className="mb-5 grid gap-2 rounded-xl border border-line bg-sand p-3 shadow-sm sm:grid-cols-7" role="search">
         <input name="fq" defaultValue={q} placeholder="Search name, phone or email" aria-label="Search follow-ups" className={`${inputClass} !mt-0 sm:col-span-2`} autoComplete="off" />
         <select name="fplatform" defaultValue={platform} aria-label="Platform" className={`${inputClass} !mt-0`}>
           <option value="">All platforms</option>
@@ -149,7 +149,7 @@ function Tile({ href, label, count, tone, active }: { href: string; label: strin
       <Link
         href={href}
         aria-current={active ? "true" : undefined}
-        className={`block rounded-xl border bg-white px-4 py-3 shadow-sm transition hover:border-gold-dark ${active ? "border-gold-dark ring-2 ring-gold/40" : "border-black/10"}`}
+        className={`block rounded-xl border bg-sand px-4 py-3 shadow-sm transition hover:border-gold-dark ${active ? "border-gold-dark ring-2 ring-gold/40" : "border-line"}`}
       >
         <span className={`block text-3xl font-bold ${number}`}>{count}</span>
         <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</span>
@@ -163,7 +163,7 @@ function LeadList({ leads, today, ownerNames }: { leads: Lead[]; today: string; 
     <ul className="grid gap-2 lg:grid-cols-2">
       {leads.map((l) => (
         <li key={l.id}>
-          <Link href={`/followups/${l.id}`} className="block rounded-xl border border-black/10 bg-white px-4 py-3 shadow-sm transition hover:border-gold-dark">
+          <Link href={`/followups/${l.id}`} className="block rounded-xl border border-line bg-sand px-4 py-3 shadow-sm transition hover:border-gold-dark">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ink">{l.name}</p>

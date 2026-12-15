@@ -88,7 +88,7 @@ export default async function LeadPage({
   return (
     <>
       <PageHeader title={lead.name}>
-        <span data-testid="lead-stage" className="inline-block rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-cream">
+        <span data-testid="lead-stage" className="inline-block rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-on-brand">
           {LEAD_STAGE_LABELS[stage]}
         </span>
         <LeadStatusBadge status={lead.status} />
@@ -167,7 +167,7 @@ export default async function LeadPage({
             </Fact>
           ) : null}
         </dl>
-        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-black/5 pt-3 text-sm">
+        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft pt-3 text-sm">
           {lead.phone ? (
             <span className="tabular text-ink">
               {lead.phone}
@@ -198,7 +198,7 @@ export default async function LeadPage({
           ) : null}
           {lead.country ? <span className="text-ink-soft">{lead.country}</span> : null}
         </p>
-        {lead.notes ? <p className="mt-3 whitespace-pre-line rounded-lg bg-black/5 px-3 py-2 text-sm text-ink">{lead.notes}</p> : null}
+        {lead.notes ? <p className="mt-3 whitespace-pre-line rounded-lg bg-wash px-3 py-2 text-sm text-ink">{lead.notes}</p> : null}
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-5">
@@ -265,7 +265,7 @@ export default async function LeadPage({
             ) : (
               <ol className="space-y-3">
                 {history.map((h) => (
-                  <li key={h.id} className="rounded-lg border border-black/10 px-3 py-2">
+                  <li key={h.id} className="rounded-lg border border-line px-3 py-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-sm font-bold text-ink">{formatDate(h.done_on)}</span>
                       <span className="text-xs font-semibold uppercase tracking-wider text-gold-dark">{HISTORY_LABELS[h.kind]}</span>
@@ -348,7 +348,7 @@ export default async function LeadPage({
                         <p className="mb-2 text-sm font-semibold text-ink">Already a client?</p>
                         <ul className="space-y-2">
                           {matches.map((c) => (
-                            <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2">
+                            <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
                               <span className="min-w-0 text-sm">
                                 <span className="block truncate font-semibold text-ink">{c.name}</span>
                                 <span className="block truncate text-xs text-ink-soft">{[c.phone, c.email].filter(Boolean).join(" · ") || "No contact details"}</span>
@@ -374,7 +374,7 @@ export default async function LeadPage({
                     </form>
                   </>
                 )}
-                <form action={linkBookingAction.bind(null, lead.id)} className="border-t border-black/5 pt-4">
+                <form action={linkBookingAction.bind(null, lead.id)} className="border-t border-line-soft pt-4">
                   <p className="mb-2 text-sm font-semibold text-ink">Already booked?</p>
                   <div className="flex gap-2">
                     <input name="ref" placeholder="EE-0001" aria-label="Booking reference" autoComplete="off" className={`${inputClass} !mt-0`} />

@@ -71,7 +71,7 @@ function PhotoCard({ row: r, editor, canEdit, link, returnTo }: { row: PhotoQueu
             <span className="font-bold text-ink">{r.ref}</span>
           )}
           <span className="text-ink">{r.first_name}</span>
-          <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink">{PHOTO_JOB_LABELS[r.status]}</span>
+          <span className="rounded bg-wash px-2 py-0.5 text-xs font-semibold text-ink">{PHOTO_JOB_LABELS[r.status]}</span>
           {r.overdue ? <span className="rounded bg-terracotta/10 px-2 py-0.5 text-xs font-semibold text-terracotta">Not delivered, service passed</span> : null}
         </div>
         <p className="mt-1 text-xs text-ink-soft">
