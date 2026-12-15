@@ -10,6 +10,7 @@ import {
   waitingWork,
   type DeskBooking,
   type DeskLead,
+  type DeskMark,
   type DeskPhoto,
   type WorkItem,
 } from "./desk";
@@ -141,16 +142,8 @@ export async function loadDesk(db: Db, who: Who, today: string): Promise<Desk> {
     else {
       const seesAll = who.role === "admin" || who.role === "inspector";
       const mine = marks.rows.filter((m) => seesAll || m.set_by === who.userId);
-      const bookingIds = mine.filter((m) => m.record_kind === "booking").map((m) => m.record_id);
-      const leadIds = mine.filter((m) => m.record_kind === "lead").map((m) => m.record_id);
-      const [bk, ld] = await Promise.all([
-        bookingIds.length ? db.from("ee_bookings").select("id, status").in("id", bookingIds) : null,
-        leadIds.length ? db.from("ee_leads").select("id, status").in("id", leadIds) : null,
-      ]);
-      if (bk?.error || ld?.error) failed.push("waiting marks");
-      const statuses = new Map<string, string>();
-      for (const r of (bk?.data ?? []) as { id: string; status: string }[]) statuses.set(`booking:${r.id}`, r.status);
-      for (const r of (ld?.data ?? []) as { id: string; status: string }[]) statuses.set(`lead:${r.id}`, r.status);
+      const { statuses, failed: statusFailed } = await recordStatuses(db, mine);
+      if (statusFailed) failed.push("waiting marks");
       // Names come from the two team lists this person may read; anyone neither list shows is "A teammate".
       const [msgPeople, leadOwners] = await Promise.all([messagePeople(db), listLeadOwners(db).catch(() => [])]);
       const names = new Map<string, string>([...leadOwners.map((o) => [o.user_id, o.name] as const), ...msgPeople.people.map((p) => [p.user_id, p.name] as const)]);
@@ -159,6 +152,20 @@ export async function loadDesk(db: Db, who: Who, today: string): Promise<Desk> {
   }
 
   return { items, failed };
+}
+
+/** The status of every booking and inquiry that these marks point at, keyed `kind:id`, read with the signed-in person's own rights. */
+export async function recordStatuses(db: Db, marks: Pick<DeskMark, "record_kind" | "record_id">[]): Promise<{ statuses: Map<string, string>; failed: boolean }> {
+  const bookingIds = marks.filter((m) => m.record_kind === "booking").map((m) => m.record_id);
+  const leadIds = marks.filter((m) => m.record_kind === "lead").map((m) => m.record_id);
+  const [bk, ld] = await Promise.all([
+    bookingIds.length ? db.from("ee_bookings").select("id, status").in("id", bookingIds) : null,
+    leadIds.length ? db.from("ee_leads").select("id, status").in("id", leadIds) : null,
+  ]);
+  const statuses = new Map<string, string>();
+  for (const r of (bk?.data ?? []) as { id: string; status: string }[]) statuses.set(`booking:${r.id}`, r.status);
+  for (const r of (ld?.data ?? []) as { id: string; status: string }[]) statuses.set(`lead:${r.id}`, r.status);
+  return { statuses, failed: !!(bk?.error || ld?.error) };
 }
 
 export type MyActivity = { id: string; when: string; text: string; href: string | null };

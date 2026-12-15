@@ -462,7 +462,7 @@ export function quickActions(role: Role, department: Department | null): QuickAc
   if (scope === "Marketing") out.push({ label: "Completed Services", href: "/completed" });
   out.push({ label: "Calendar", href: "/calendar" }, { label: "Tasks", href: "/tasks" });
   if (canSeeBookings(role)) out.push({ label: "Business overview", href: "/" });
-  if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team", href: "/team" });
+  if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team workload", href: "/desk/workload" }, { label: "Team", href: "/team" });
   if (role === "inspector") out.push({ label: "Assigned tasks", href: "/desk/assignments" });
   if (role === "admin" || role === "inspector") out.push({ label: "Attendance", href: "/attendance" });
   if (role !== "inspector") out.push({ label: "Messages", href: "/messages" });

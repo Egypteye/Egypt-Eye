@@ -21,6 +21,7 @@ import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import { EXPECTED_WEEK_MINUTES, cairoToIso, canCorrectAttendance, canSeeAllAttendance, countedMinutes, dayOffOf, formatMinutes, hasAttendance, monthRange, runningSession, sessionState, staleSessions, totalsFor, weekRange, workingDaysIn, type AttendanceRow } from "../src/lib/attendance";
 import { MESSAGE_ROLES, canLinkBetween, canOpenLinked, conversations, hasMessages, isLinkKind, linkHref, preview, threadWith, unreadCount, type MessageRow } from "../src/lib/messages";
 import { MAX_NAME, MAX_NOTE, canMarkWaiting, canSeeWaiting, isLiveRecord, isOnKind, isRecordKind, markProblem, openMark, pastMarks, waitHref, type WaitRow } from "../src/lib/waiting";
+import { GROUP_LABELS, HANDOVER_DAYS, buildWorkload, canSeeWorkload, groupOf, markDays, type WorkloadInput } from "../src/lib/workload";
 import { isActive } from "../src/lib/nav";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -1175,6 +1176,51 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
     check("every waiting action starts with requireStaff, and marking re-checks the role first", (act.match(/await requireStaff\(\)/g) ?? []).length === 2 && /canMarkWaiting\(staff\.role, kind\)/.test(act));
     check("the booking and inquiry pages show the panel only to roles that can read the marks, and offer the form only on an unfinished record", /canSeeWaiting\(staff\.role, "booking"\)/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /canSeeWaiting\(staff\.role, "lead"\)/.test(read("src/app/(app)/followups/[id]/page.tsx")) && /isLiveRecord\("booking", booking\.status\)/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /isLiveRecord\("lead", lead\.status\)/.test(read("src/app/(app)/followups/[id]/page.tsx")));
     check("My Desk reads only open marks and drops a mark whose record is finished", /openMarks\(db\)/.test(read("src/lib/desk-queries.ts")) && /waitingWork\(/.test(read("src/lib/desk-queries.ts")));
+  }
+}
+
+// D6 team workload
+{
+  const T = "2026-12-15"; // a Tuesday; with Friday off the week began on Saturday 12 Dec (4 working days so far = 28 h)
+  const NOW = Date.parse("2026-12-15T12:00:00Z");
+  const person = (id: string, name: string, role: string, active = true) => ({ user_id: id, name, role, active });
+  const asg = (o: Partial<Assignment>): Assignment => ({ id: "a1", title: "Call the hotel", description: null, assigned_to: "z", start_on: "2026-12-01", due_on: "2026-12-10", ends_on: null, priority: "normal", recurrence: "none", weekday: null, month_day: null, status: "active", created_at: "2026-12-01T00:00:00Z", cancelled_at: null, ...o });
+  const mark = (o: object) => ({ id: "m1", record_kind: "booking" as const, record_id: "b1", record_label: "EE-1", on_label: "Hotel Nile", note: null, set_by: "z", set_at: "2026-12-06T08:00:00Z", ...o });
+  const input = (o: Partial<WorkloadInput> = {}): WorkloadInput => ({
+    people: [person("z", "Zed", "reservations"), person("a", "Amy", "operations"), person("m", "Mona", "admin"), person("x", "Gone", "reservations", false)],
+    leads: [{ assigned_to: "z", next_followup_on: "2026-12-10" }, { assigned_to: "z", next_followup_on: "2026-12-14" }, { assigned_to: "z", next_followup_on: "2026-12-20" }, { assigned_to: null, next_followup_on: "2026-12-01" }, { assigned_to: null, next_followup_on: null }],
+    assignments: [asg({}), asg({ id: "a2", title: "Done one", due_on: "2026-12-12" })],
+    completions: [{ id: "c1", assignment_id: "a2", occurrence_on: "2026-12-12", note: null, done_by: "z", done_at: "2026-12-12T10:00:00Z", voided_at: null }],
+    tasks: [{ assigned_to: "z", due_on: "2026-12-14" }, { assigned_to: "z", due_on: null }, { assigned_to: "a", due_on: "2026-12-30" }],
+    marks: [mark({}), mark({ id: "m2", record_id: "b2", record_label: "EE-2", set_at: "2026-12-14T08:00:00Z" }), mark({ id: "m3", record_id: "b3", record_label: "EE-3", set_by: "a", set_at: "2026-12-01T08:00:00Z" })],
+    attendance: [{ id: "t1", user_id: "z", work_date: "2026-12-14", checked_in_at: "2026-12-14T07:00:00Z", checked_out_at: "2026-12-14T12:00:00Z", source: "self", voided_at: null, void_reason: null }],
+    dayOffs: new Map(),
+    ...o,
+  });
+  const w = buildWorkload(input(), T, NOW);
+  const z = w.people.find((p) => p.user_id === "z")!;
+  const a = w.people.find((p) => p.user_id === "a")!;
+  check("only Admin can open the workload page", canSeeWorkload("admin") && !["reservations", "operations", "marketing", "photo_editor", "inspector"].some((r) => canSeeWorkload(r as never)));
+  check("people are listed A to Z whatever their load, and a person who left is not listed", eq(w.people.map((p) => p.name).join(), "Amy,Mona,Zed") && eq(buildWorkload(input({ leads: [] , assignments: [], tasks: [], marks: [] }), T, NOW).people.map((p) => p.name).join(), "Amy,Mona,Zed"));
+  check("inquiries: three open ones belong to Zed, two of them with a late follow-up", eq(z.leads, 3) && eq(z.leadsLate, 2));
+  check("an assigned task counts while not done (a finished one does not), and is late when its day has passed", eq(z.assigned, 1) && eq(z.assignedLate, 1));
+  check("department tasks: two open, one late; a task nobody has is not anyone's", eq(z.deptTasks, 2) && eq(z.deptTasksLate, 1) && eq(a.deptTasks, 1) && eq(a.deptTasksLate, 0));
+  check("open work is inquiries + assigned tasks + department tasks, and 'waiting' marks are NOT open work", eq(z.open, 6) && eq(z.late, 4) && eq(z.marks, 2) && eq(a.open, 1) && eq(a.marks, 1));
+  check("the oldest late item is how long the longest-late thing has been late", eq(z.oldestLateDays, 5) && eq(a.oldestLateDays, 0));
+  check("a mark is a delayed handover from 7 days on, and only those are listed, longest first", eq(HANDOVER_DAYS, 7) && eq(z.delayedMarks, 1) && eq(a.delayedMarks, 1) && eq(w.delayed.map((d) => d.id).join(), "m3,m1") && eq(w.delayed[0].days, 14) && eq(w.delayed[0].setByName, "Amy") && eq(markDays({ set_at: "2026-12-15T23:00:00Z" }, T), 0));
+  check("inquiries nobody owns are counted on their own, with the late ones", eq(w.unownedLeads, 2) && eq(w.unownedLeadsLate, 1));
+  check("hours: worked this week next to what was expected so far (4 working days, Friday off)", eq(z.workedMinutes, 300) && eq(z.expectedMinutes, 4 * 420) && eq(a.workedMinutes, 0));
+  check("teams roll people up by role; an empty team is left out; totals add up", eq(w.groups.map((g) => g.group).join(), "admin,reservations,operations") && eq(w.groups.find((g) => g.group === "reservations")!.open, 6) && eq(w.groups.reduce((n, g) => n + g.open, 0), w.people.reduce((n, p) => n + p.open, 0)) && eq(w.groups.find((g) => g.group === "reservations")!.people, 1) && eq(GROUP_LABELS.photo_editor, "Photo editing") && eq(groupOf("inspector"), "admin"));
+  check("a person who left leaves the rollups too (their work stays with the records, not the page)", eq(buildWorkload(input({ people: [person("z", "Zed", "reservations", false)] }), T, NOW).people.length, 0));
+  check("with nothing recorded everything is zero, not missing", (() => { const e = buildWorkload(input({ leads: [], assignments: [], completions: [], tasks: [], marks: [], attendance: [] }), T, NOW); return e.people.every((p) => p.open === 0 && p.late === 0 && p.marks === 0 && p.oldestLateDays === 0) && eq(e.delayed.length, 0) && eq(e.unownedLeads, 0); })());
+  {
+    const lib = read("src/lib/workload.ts");
+    const page = read("src/app/(app)/desk/workload/page.tsx");
+    const q = read("src/lib/workload-queries.ts");
+    check("never a ranking: people are sorted by name only, never by open, late or waiting, and the page says so", /people\.sort\(\(a, b\) => a\.name\.localeCompare\(b\.name\)\)/.test(lib) && !/people\.sort\([^)]*\.(open|late|marks|workedMinutes|oldestLateDays)/.test(lib) && !/\.sort\([^)]*\.(open|late|workedMinutes)\b/.test(page) && /not ranked/.test(page));
+    check("the page is Admin only, and only reads: no action, no write, no database call from the page", /canSeeWorkload\(staff\.role\)\) redirect\("\/desk"\)/.test(page) && !/actions"|rpc\(|\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(page + q));
+    check("the Team workload shortcut is offered to Admin only", quickActions("admin", null).some((x) => x.href === "/desk/workload") && !["reservations", "operations", "marketing", "photo_editor", "inspector"].some((r) => quickActions(r as never, null).some((x) => x.href === "/desk/workload")));
+    check("a failed read is reported on the page, not shown as zero", /workload-failed/.test(page) && (q.match(/failed\.push/g) ?? []).length >= 6);
   }
 }
 
