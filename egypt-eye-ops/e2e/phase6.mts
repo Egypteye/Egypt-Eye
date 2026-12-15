@@ -175,8 +175,15 @@ try {
     await openDay(page, 0);
     await page.locator('[data-testid="day-item"] summary').first().click();
     const f = '[data-testid="item-form"]';
-    await page.evaluate(() => document.querySelectorAll('input[name="start_time"]').forEach((i) => ((i as HTMLInputElement).type = "text")));
-    await page.fill(`${f} input[name="start_time"]`, "25:99");
+    // A time box will not hold "25:99", so swap it for a plain text box carrying the bad value.
+    await page.evaluate(() => {
+      const old = document.querySelector('[data-testid="item-form"] input[name="start_time"]') as HTMLInputElement;
+      const bad = document.createElement("input");
+      bad.type = "text";
+      bad.name = "start_time";
+      bad.value = "25:99";
+      old.replaceWith(bad);
+    });
     await clickAndSettle(page, `${f} button[type="submit"]`);
     expect((await bodyText(page)).includes("start time like 08:30"), "no message");
     const admin = await dbAs(ADMIN);
@@ -237,7 +244,7 @@ try {
     const summary = await page.locator('[data-testid="day-item"]').first().textContent();
     expect(/E2E Itin Gamal \(archived\)/.test(summary ?? ""), `summary: ${summary}`);
     await page.locator('[data-testid="day-item"] summary').first().click();
-    const opts = await page.locator('[data-testid="item-form"] select[name="guide_id"] option').allTextContents();
+    const opts = await page.locator('[data-testid="day-item"]').first().locator('select[name="guide_id"] option').allTextContents();
     expect(opts.join("|") === "Not set|E2E Itin Gamal (archived)", `options: ${opts.join("|")}`);
     await page.goto(`${BASE}/suppliers?archived=1`);
     await page.locator(`${supplierCard("E2E Itin Gamal")} details:has(summary:text-is("Edit")) summary`).click();
@@ -253,8 +260,9 @@ try {
   });
   await step("an activity can be removed, and the history keeps a note of it", async () => {
     await page.goto(`${BASE}/ops`);
-    await page.locator('[data-testid="day-item"] summary:has-text("E2E Itin Lunch")').click();
-    await clickAndSettle(page, 'button:has-text("Remove this activity")');
+    const lunch = '[data-testid="day-item"]:has-text("E2E Itin Lunch")';
+    await page.locator(`${lunch} summary`).first().click();
+    await clickAndSettle(page, `${lunch} button:has-text("Remove this activity")`);
     expect(!/E2E Itin Lunch/.test(await bodyText(page).then((t) => t.replace(/Activity removed[^.]*/g, ""))), "lunch still shown");
     await page.goto(`${BASE}/bookings/${ref}`);
     const h = await regionText(page, "booking-history");
