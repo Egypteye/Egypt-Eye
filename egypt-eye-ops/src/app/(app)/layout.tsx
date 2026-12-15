@@ -9,6 +9,7 @@ import { requireStaff } from "@/lib/auth";
 import { todayInCairo } from "@/lib/dates";
 import { navCounts } from "@/lib/queries";
 import { ROLE_LABELS, canEditBookings, canSeeCalendar, canManageTeam, canSeeBookings, canSeeCompleted, canSeeCustomers, canSeeFollowups, canSeeLeads, canSeePhotos, canSeeSuppliers } from "@/lib/roles";
+import { searchKindsFor } from "@/lib/search";
 import { THEME_COOKIE, buildStamp, parseTheme } from "@/lib/theme";
 import { signOut } from "../login/actions";
 
@@ -61,10 +62,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 bg-background/85 backdrop-blur">
         <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-1">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
             <Link href="/home" className="rounded-full border border-line bg-sand px-3 py-1.5 text-sm font-bold sm:px-4 tracking-wide text-ink shadow-sm">
               Egypt Eye <span className="hidden font-semibold text-gold-dark sm:inline">Ops</span>
             </Link>
+            {searchKindsFor(staff.role).length > 0 ? (
+              <form action="/search" role="search" className="order-last w-full sm:order-none sm:ml-2 sm:w-64 sm:flex-none">
+                <input
+                  name="q"
+                  type="search"
+                  aria-label="Search"
+                  placeholder="Search…"
+                  autoComplete="off"
+                  maxLength={60}
+                  data-testid="global-search"
+                  className="min-h-9 w-full rounded-full border border-line bg-sand px-4 text-sm text-ink placeholder:text-faint"
+                />
+              </form>
+            ) : null}
             <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
               <ThemeToggle current={theme} saved={staff.theme} />
               <span className="hidden max-w-40 truncate text-sm font-medium text-ink-soft md:inline">{staff.name ?? staff.email}</span>

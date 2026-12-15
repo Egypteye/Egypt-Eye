@@ -82,7 +82,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="-mx-1">
       <Flash error={error} ok={ok} />
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
         {/* A. Welcome */}
         <Tile tone="white" className="lg:col-span-7">
           <div className="flex items-center gap-4 sm:gap-5">

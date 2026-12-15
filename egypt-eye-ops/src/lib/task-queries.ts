@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { birthdaysBetween, withinRange, type BirthdayRow, type CalendarItem } from "./calendar";
 import { toServiceItems, type ServiceDayInput } from "./calendar-services";
 import { formatTime } from "./dates";
+import { canSeeBookings, canSeeCustomers, canSeeFollowups, type Role } from "./roles";
 import { TASK_COLUMNS, TASK_DEPARTMENT_LABELS, isTaskDepartment, type Task, type TaskDepartment } from "./tasks";
 
 // Every read goes through the signed-in person's own database session, so the
@@ -138,4 +139,38 @@ export async function tasksDueSafe(db: Db, departments: TaskDepartment[], today:
   } catch {
     return [];
   }
+}
+
+export type SourceLink = { label: string; href: string };
+
+/**
+ * Where each task came from: the booking, lead or customer it is about, as a
+ * link the person may actually open. A link is offered only if the role may
+ * open that page AND the person's own database session can read the record, so
+ * a task never becomes a way to learn a name the role cannot see.
+ */
+export async function taskSources(db: Db, role: Role, tasks: Task[]): Promise<Map<string, SourceLink[]>> {
+  const out = new Map<string, SourceLink[]>();
+  const bookingIds = [...new Set(tasks.map((t) => t.booking_id).filter((v): v is string => Boolean(v)))];
+  const leadIds = [...new Set(tasks.map((t) => t.lead_id).filter((v): v is string => Boolean(v)))];
+  const clientIds = [...new Set(tasks.map((t) => t.client_id).filter((v): v is string => Boolean(v)))];
+  const [bookings, leads, clients] = await Promise.all([
+    canSeeBookings(role) && bookingIds.length ? db.from("ee_bookings").select("id, ref").in("id", bookingIds) : null,
+    canSeeFollowups(role) && leadIds.length ? db.from("ee_leads").select("id, name").in("id", leadIds) : null,
+    canSeeCustomers(role) && clientIds.length ? db.from("ee_clients").select("id, name").in("id", clientIds) : null,
+  ]);
+  const ref = new Map<string, string>(((bookings?.data ?? []) as { id: string; ref: string }[]).map((b) => [b.id, b.ref]));
+  const lead = new Map<string, string>(((leads?.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]));
+  const client = new Map<string, string>(((clients?.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  for (const t of tasks) {
+    const links: SourceLink[] = [];
+    const r = t.booking_id ? ref.get(t.booking_id) : undefined;
+    if (r) links.push({ label: `Booking ${r}`, href: `/bookings/${r}` });
+    const l = t.lead_id ? lead.get(t.lead_id) : undefined;
+    if (l && t.lead_id) links.push({ label: `Lead: ${l}`, href: `/followups/${t.lead_id}` });
+    const c = t.client_id ? client.get(t.client_id) : undefined;
+    if (c && t.client_id) links.push({ label: `Customer: ${c}`, href: `/customers/${t.client_id}` });
+    if (links.length) out.set(t.id, links);
+  }
+  return out;
 }

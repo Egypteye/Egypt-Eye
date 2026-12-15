@@ -5,7 +5,7 @@ import { Card, Empty, Flash, Field, PageHeader, ReadOnlyNote, TextArea, buttonCl
 import { requireStaff } from "@/lib/auth";
 import { dueLabel, formatDate, formatTime, todayInCairo } from "@/lib/dates";
 import { canSeeCalendar, canWorkTasks, taskDepartmentsFor } from "@/lib/roles";
-import { listTasks, taskAssignees, type TaskAssignee } from "@/lib/task-queries";
+import { listTasks, taskAssignees, taskSources, type SourceLink, type TaskAssignee } from "@/lib/task-queries";
 import { TASK_DEPARTMENT_LABELS, groupTasks, isTaskDepartment, type Task, type TaskDepartment } from "@/lib/tasks";
 import { createTaskAction, setTaskStatusAction } from "./actions";
 
@@ -25,6 +25,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   const tasks = await listTasks(supabase, selected);
   const g = groupTasks(tasks, today);
+  const sources = await taskSources(supabase, staff.role, tasks).catch(() => new Map<string, SourceLink[]>());
 
   // Only the people of the department a task is for can be given it.
   const formDepartments = canWork ? allowed : [];
@@ -114,11 +115,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       ) : null}
 
       <div className="grid gap-4" data-testid="task-lists">
-        <Section title="Overdue" tasks={g.overdue} today={today} names={names} back={back} canWork={canWork} showDept={selected.length > 1} tone="bad" />
-        <Section title="Today" tasks={g.today} today={today} names={names} back={back} canWork={canWork} showDept={selected.length > 1} tone="warn" />
-        <Section title="Coming up" tasks={g.upcoming} today={today} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
-        <Section title="No date" tasks={g.undated} today={today} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
-        <Section title="Recently finished" tasks={g.finished} today={today} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
+        <Section title="Overdue" tasks={g.overdue} today={today} sources={sources} names={names} back={back} canWork={canWork} showDept={selected.length > 1} tone="bad" />
+        <Section title="Today" tasks={g.today} today={today} sources={sources} names={names} back={back} canWork={canWork} showDept={selected.length > 1} tone="warn" />
+        <Section title="Coming up" tasks={g.upcoming} today={today} sources={sources} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
+        <Section title="No date" tasks={g.undated} today={today} sources={sources} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
+        <Section title="Recently finished" tasks={g.finished} today={today} sources={sources} names={names} back={back} canWork={canWork} showDept={selected.length > 1} />
         {tasks.length === 0 ? <Empty>No tasks yet.</Empty> : null}
       </div>
     </>
@@ -129,6 +130,7 @@ function Section({
   title,
   tasks,
   today,
+  sources,
   names,
   back,
   canWork,
@@ -138,6 +140,7 @@ function Section({
   title: string;
   tasks: Task[];
   today: string;
+  sources: Map<string, SourceLink[]>;
   names: Map<string, string>;
   back: string;
   canWork: boolean;
@@ -163,6 +166,15 @@ function Section({
                   {t.assigned_to ? ` · ${names.get(t.assigned_to) ?? "Assigned"}` : ""}
                   {t.status === "cancelled" ? " · Cancelled" : ""}
                 </p>
+                {sources.get(t.id) ? (
+                  <p className="mt-1 flex flex-wrap gap-x-3 text-xs" data-testid="task-source">
+                    {sources.get(t.id)!.map((l) => (
+                      <Link key={l.href} href={l.href} className="font-semibold text-gold-dark underline">
+                        {l.label}
+                      </Link>
+                    ))}
+                  </p>
+                ) : null}
                 {t.notes ? <p className="mt-1 whitespace-pre-line text-sm text-ink-soft">{t.notes}</p> : null}
               </div>
               {canWork ? (

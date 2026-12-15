@@ -27,6 +27,7 @@ import { MAX_RANGE_DAYS, MIN_SAMPLE, buildAnalytics, canSeeAnalytics, formatDura
 import { customerModel, isPdfKind, pdfFileName, scriptRuns, sheetModel, type SheetInput } from "../src/lib/pdf-content";
 import { canMakeCustomerItinerary, canMakeOperationsSheet } from "../src/lib/roles";
 import { isActive } from "../src/lib/nav";
+import { MAX_QUERY, SEARCH_KINDS, cleanQuery, searchKindsFor, tooShort } from "../src/lib/search";
 import { DEFAULT_THEME, THEMES, THEME_COOKIE, buildStamp, isTheme, parseTheme } from "../src/lib/theme";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -1474,6 +1475,24 @@ function noComments12(src: string) { return src.replace(/\/\*[\s\S]*?\*\//g, "")
   check("ee_set_my_theme writes only the caller's own row, is hardened, and is closed to the public", /update public\.ee_staff set theme = p_theme where user_id = auth\.uid\(\)/.test(m25) && /security definer set search_path = public, pg_temp/.test(m25) && /ee_role\(\) is null/.test(m25) && /revoke all on function public\.ee_set_my_theme\(text\) from public, anon/.test(m25) && /grant execute on function public\.ee_set_my_theme\(text\) to authenticated/.test(m25) && !/grant (update|insert)[^;]*ee_staff/i.test(m25));
   const layoutSrc = read("src/app/(app)/layout.tsx");
   check("the shell shows the theme toggle and the build stamp; the sign-in page shows the stamp", /<ThemeToggle/.test(layoutSrc) && /data-testid="build-stamp"/.test(layoutSrc) && /data-testid="build-stamp"/.test(read("src/app/login/page.tsx")));
+}
+
+// --- Phase 14: global search (who may search what, decided before querying) -------
+{
+  const kindsOf = (r: (typeof ROLES)[number]) => searchKindsFor(r).join(",");
+  check("search: Admin searches everything; Reservations and Inspector never customers or team", kindsOf("admin") === "bookings,leads,customers,tasks,team" && !searchKindsFor("reservations").includes("customers") && !searchKindsFor("inspector").includes("customers") && !searchKindsFor("reservations").includes("team") && !searchKindsFor("inspector").includes("team"));
+  check("search: Operations only bookings and tasks; Marketing only tasks (no customer, lead or booking hits)", kindsOf("operations") === "bookings,tasks" && kindsOf("marketing") === "tasks");
+  check("search: the Photo Editor has no search at all", searchKindsFor("photo_editor").length === 0);
+  check("search: every kind a role is offered is one that role may already open (no new door)", ROLES.every((r) => searchKindsFor(r).every((k) => (k === "customers" ? canSeeCustomers(r) : k === "leads" ? canSeeFollowups(r) : k === "bookings" ? canSeeBookings(r) : k === "team" ? canManageTeam(r) : canSeeCalendar(r)))));
+  check("search: the query is cleaned (no filter syntax), capped, and too short is refused", eq(cleanQuery("a,b)(c%d*e\\\"f"), "a b c d e f") && cleanQuery("x".repeat(500)).length === MAX_QUERY && cleanQuery(undefined) === "" && tooShort("a") && !tooShort("ab") && SEARCH_KINDS.length === 5);
+  const sq = noComments12(read("src/lib/search-queries.ts"));
+  check("search: each kind is queried only if the role was offered it (skipped before querying, not filtered after)", ["bookings", "leads", "customers", "tasks", "team"].every((k) => sq.includes(`kinds.has("${k}")`)) && /searchKindsFor\(role\)/.test(sq));
+  check("search: runs on the person's own session (no secret key, no admin client)", !/service_role|SERVICE_ROLE|createClient|secret/i.test(sq) && /db: Db/.test(sq));
+  const sp = noComments12(read("src/app/(app)/search/page.tsx"));
+  check("search page: signs the person in first and shows no search for a role with no kinds", sp.indexOf("await requireStaff()") > 0 && /kinds\.length === 0/.test(sp) && sp.indexOf("kinds.length === 0") < sp.indexOf("runSearch("));
+  check("search: the header box appears only for roles with something to search, and nothing suggests results while typing", /searchKindsFor\(staff\.role\)\.length > 0/.test(read("src/app/(app)/layout.tsx")) && !/autoComplete="on"|<datalist|\/api\/search/.test(read("src/app/(app)/layout.tsx") + read("src/app/(app)/search/page.tsx")));
+  const tq = noComments12(read("src/lib/task-queries.ts"));
+  check("task links: a booking, lead or customer link is offered only when the role may open that page", /canSeeBookings\(role\) && bookingIds\.length/.test(tq) && /canSeeFollowups\(role\) && leadIds\.length/.test(tq) && /canSeeCustomers\(role\) && clientIds\.length/.test(tq));
 }
 
 console.log(`\n${total - failed} passed, ${failed} failed`);

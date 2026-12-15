@@ -28,8 +28,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
       <div className="mb-4 rounded-xl border border-line bg-sand px-4 py-3 text-sm text-ink-soft">
         <p>
-          <strong>Admin</strong>: everything, including this page. <strong>Reservations</strong>: clients, bookings, prices and days.{" "}
-          <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. <strong>Marketing</strong>: customer profiles and notes.{" "}
+          <strong>Admin</strong>: everything, including this page and the Customers area. <strong>Reservations</strong>: leads, bookings, quotes, prices, days and follow-ups.{" "}
+          <strong>Operations</strong>: day details, assignments, crew notes, and marking bookings completed. <strong>Marketing</strong>: the calendar, their department's tasks and the restricted Completed Services view (customer profiles are Admin only).{" "}
           <strong>Inspector</strong>: can read everything for review, and change nothing. <strong>Photo Editor</strong>: sees only the photo jobs they are given, with no prices or customer contact details. Nobody can delete a client or booking.
         </p>
         <p className="mt-2">
