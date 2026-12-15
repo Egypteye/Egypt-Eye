@@ -72,3 +72,11 @@ Not researched in depth: Pipedrive, Odoo Activities, notification practices. I m
 - Follow-ups now live inside My Desk (section `#followups`, Reservations/Admin), so the separate Follow-ups tab was removed. See `docs/navigation-architecture.md`.
 - Migration numbers 017 (Admin-only Customers) and 018 (per-day service completion) were taken by the navigation work. D3 attendance becomes 019, D4 messaging 020, D5 waiting-on-others 021.
 - The test-data reset used between browser suites also needs the Home tables (see the reset list in the README testing notes).
+
+## Phase 10: lead analytics (built after D6)
+
+`/desk/analytics`, Admin and Inspector, read only, no migration. Lead and speed metrics from `docs/os-enhancement-proposal.md` §13 (total, by source / service /
+owner, converted / lost / open, conversion with counts and a "too few to compare" rule, times to answer / quote / confirm, lost reasons, follow-ups logged).
+**Left out on purpose:** every money metric (confirmed value, cost, profit, margin) because currency handling is still pending; "realised service volume" and
+"confirmed bookings by confirmation date" (not lead analytics; the Calendar and Completed Services cover them); no department filter (the owner filter is
+the useful one).

@@ -429,6 +429,33 @@ so work can be shared out. It changes nothing and has no buttons that act.
 
 No migration. Browser test `e2e/workload.mts` (11 steps; re-runnable without a reset; the numbers on the page are compared with the database).
 
+## Lead analytics (Phase 10)
+
+**Admin and the Inspector, read only.** My Desk → **Lead analytics**. How many inquiries arrived, where they came from, what became a booking, why
+the rest were lost, and how fast the team answered. It changes nothing.
+
+- **Range and owner:** pick From, To (by the date the inquiry was received; the last 90 days by default, 366 days at most) and an owner (everyone,
+  nobody yet, or one person). A date that does not make sense is replaced and the page says so.
+- **What happened:** inquiries, became a booking (the booking is confirmed or completed), lost (the inquiry was closed with a reason, or its booking was
+  cancelled), still open. **Conversion = booked ÷ (booked + lost)**, shown with its counts ("20 of 35 finished"). Open inquiries are left out and
+  shown beside it, so a recent range is not unfairly low. Fewer than 10 finished inquiries prints **"too few to compare"** and no percentage; none at
+  all prints **n/a**.
+- **By source, by service asked for, by owner**, each with booked / lost / open and the same rule. Sources and services are grouped ignoring capital
+  letters; a missing one is its own "Not recorded" row. **Owners are listed A to Z, never ordered by results** ("Nobody yet" last): this is not a league table.
+- **How fast** (the middle value, so one slow inquiry does not distort it): inquiry to first answer (only inquiries with an arrival time; a follow-up
+  logged *before* the arrival time is "not recorded", and unanswered ones are counted), inquiry to quote, inquiry to confirmed. A booking from before
+  timestamps were kept, or an order of times that cannot be right, is counted as **not recorded**, never as 0.
+- **Why inquiries were lost** (the closing reason, or "Booking cancelled") and **follow-ups logged** per person in the range (A to Z; counts of
+  contacts, not a measure of quality).
+- **No money.** Value, cost and profit are not calculated: how currencies are handled has not been decided. When it is, financial analytics will be
+  added as its own section.
+- If a read fails, or the range holds more inquiries than the page reads (3000), a red note says so instead of showing a number as complete.
+- Limits: everything is as complete as what was recorded (the arrival time is optional on the form); conversion counts a lead at the moment the page
+  is opened; the Reservations team does not see this page (management = Admin only; the Inspector reads).
+
+No migration (everything is read through each person's own session). Browser test `e2e/analytics.mts` (14 steps; re-runnable without a reset: it makes
+one inquiry of its own and closes it; the page's totals are compared with a separate count from the database).
+
 ---
 
 ## The register (replaced)
@@ -689,6 +716,7 @@ npx tsx e2e/creator.mts             # who created each record, needs all six tes
 npx tsx e2e/messages.mts            # messages (send/read/mark read, links, privacy, Inspector), needs all six test logins; re-runnable
 npx tsx e2e/waiting.mts             # waiting-on marks (mark, replace, clear, roles, finished records), needs all six test logins; re-runnable
 npx tsx e2e/workload.mts            # Admin team workload (A to Z, numbers match the database, Admin only, phone layout), needs all six test logins; re-runnable
+npx tsx e2e/analytics.mts           # Admin/Inspector lead analytics (totals match the database, filters, who can open it, phone layout), needs all six test logins; re-runnable
 npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins
