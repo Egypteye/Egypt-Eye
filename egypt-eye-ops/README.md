@@ -410,6 +410,25 @@ A plain way to say "this booking (or inquiry) is stuck, and here is who it is wa
 Migration `021_waiting.sql` (additive: one table and three functions), rules test `supabase/tests/021_waiting_test.sql` (95 checks),
 browser test `e2e/waiting.mts` (19 steps; re-runnable without a reset because it makes its own booking and inquiry each run).
 
+## Team workload (My Desk, D6)
+
+**Admin only.** My Desk → **Team workload** (also under Admin's quick actions). It answers "who is carrying what, and what has been stuck for too long",
+so work can be shared out. It changes nothing and has no buttons that act.
+
+- **By team** (Admin, Reservations, Operations, Marketing, Photo Editor) and **By person**: open work, how much of it is late, how many records are
+  marked "waiting on someone", the oldest late item, and the hours logged this week next to the hours expected so far.
+- "Open work" is the person's own open inquiries, tasks assigned to them and tasks for their department. A "waiting on" mark is **not** counted as
+  open work (it is shown separately as Waiting), so a person is not penalised for something that is stuck on someone else.
+- **Inquiries nobody owns yet** are counted once, under the teams, with how many have a late follow-up.
+- **Delayed handovers**: a booking or inquiry that is still open and has been marked "waiting on" for 7 days or more, longest first, each linking to the record.
+- **No ranking, on purpose.** Everyone is listed A to Z, never by load, and nothing is scored. Hours are only explicit check-ins (see Attendance),
+  shown for information; expected hours are 7 hours for each working day so far this week (the day-off setting applies).
+- Only Admin can open it (anyone else is sent back to My Desk), and the numbers are read through each person's own session, so nothing
+  is shown that the database would not already allow Admin to read. If a part cannot be read, a red note says which, rather than showing zero.
+- Limits: teams are by role (there is no separate department column on the attendance list); inactive people are not listed; the Inspector has no hours.
+
+No migration. Browser test `e2e/workload.mts` (11 steps; re-runnable without a reset; the numbers on the page are compared with the database).
+
 ---
 
 ## The register (replaced)
@@ -669,6 +688,7 @@ npx tsx e2e/phase5.mts              # photo delivery, needs all six test logins
 npx tsx e2e/creator.mts             # who created each record, needs all six test logins
 npx tsx e2e/messages.mts            # messages (send/read/mark read, links, privacy, Inspector), needs all six test logins; re-runnable
 npx tsx e2e/waiting.mts             # waiting-on marks (mark, replace, clear, roles, finished records), needs all six test logins; re-runnable
+npx tsx e2e/workload.mts            # Admin team workload (A to Z, numbers match the database, Admin only, phone layout), needs all six test logins; re-runnable
 npx tsx e2e/attendance.mts          # attendance (check in/out, Admin corrections, Inspector read-only), needs all six test logins; re-runnable
 npx tsx e2e/phase6.mts              # itinerary and suppliers, needs all six test logins
 npx tsx e2e/phase7.mts              # quotes, costs and profit, needs all six test logins

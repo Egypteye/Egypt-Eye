@@ -36,7 +36,7 @@ Not researched in depth: Pipedrive, Odoo Activities, notification practices. I m
 | **D3 (done)** | Attendance: explicit check-in/out (a login is **not** attendance), today / week / month, expected 7 h × 6 days = 42 h, remaining and extra (display only), corrections kept with history, Inspector read | 019 (was 017; 017 and 018 are now the Admin-only Customers and service-completion migrations) |
 | **D4 (done)** | Messaging: one-to-one messages, optionally about one booking or inquiry (only when both people can open it), unread count, explicit mark-read, permanent history, name directory without e-mail. Left out on purpose: customer link (Admin-only data), @-mentions, groups, Inspector access | 020 |
 | **D5 (done)** | Waiting on Others: derived where the data exists (awaiting deposit, photos with the editor) plus a small explicit "waiting on" mark on a booking or an inquiry (a team member, management, or someone outside the team, with a note). One open mark per record; a new mark or a clear keeps the old row as history. Left out on purpose: a notification to the person waited on, marks on customers or tasks | 021 |
-| D6 | Team Workload for Admin: open work vs capacity per person and per department, aging, delayed handovers. No leaderboard, no ranking | none |
+| **D6 (done)** | Team Workload for Admin: open work vs hours logged per person and per team (by role), aging, delayed handovers (marked waiting 7 days or more). Listed A to Z, no leaderboard, no ranking, no score; waiting marks are shown but not counted as open work; read only | none |
 
 ## 4. Where I deliberately differ from, or narrow, the brief
 

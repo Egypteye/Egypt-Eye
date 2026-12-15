@@ -65,7 +65,7 @@ const addDays = (d: string, n: number) => {
 const RUN = Date.now().toString(36);
 const RUN_NUM = String(Date.now()).slice(-7);
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
-const menu = async (p: Page) => (await p.locator('nav[aria-label="Main"] a').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim());
+const menu = async (p: Page) => (await p.locator('nav[aria-label="Main"] a').allInnerTexts()).map((t) => t.replace(/\s*\d+\+?$/, "").trim());
 
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
 const ids: Record<string, string> = {};
