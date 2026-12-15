@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import { isIsoDate } from "@/lib/dates";
 import { friendlyError } from "@/lib/errors";
 import { done, fail } from "@/lib/flash";
 import {
@@ -56,89 +55,6 @@ export async function saveVisionAction(formData: FormData) {
   if (error) fail(`${HOME}#vision`, friendlyError(error));
   refresh();
   done(`${HOME}#vision`, "Vision saved.");
-}
-
-// ---- Objectives ------------------------------------------------------------
-
-export async function addObjectiveAction(formData: FormData) {
-  const { supabase, staff } = await requireStaff();
-  if (!canManageHome(staff.role)) fail(HOME, MANAGERS_ONLY);
-  const text = parseTitleBody(formData, { bodyRequired: false, bodyMax: 600 });
-  if ("error" in text) fail(`${HOME}#objectives`, text.error);
-  const due = parseOptionalDate(formData, "due_on", "due date");
-  if ("error" in due) fail(`${HOME}#objectives`, due.error);
-  const who = readAudience(formData, false, true);
-  if ("error" in who) fail(`${HOME}#objectives`, who.error);
-
-  const a = who.audience;
-  const row = {
-    title: text.title,
-    description: text.body,
-    due_on: due.date,
-    scope: a.kind === "everyone" ? "company" : a.kind === "department" ? "department" : "person",
-    department: a.kind === "department" ? a.department : null,
-    assignee: a.kind === "person" ? a.person : null,
-  };
-  const { error } = await supabase.from("ee_objectives").insert(row);
-  if (error) fail(`${HOME}#objectives`, friendlyError(error));
-  refresh();
-  done(`${HOME}#objectives`, "Objective added.");
-}
-
-export async function closeObjectiveAction(id: string) {
-  const { supabase, staff } = await requireStaff();
-  if (!canManageHome(staff.role)) fail(HOME, MANAGERS_ONLY);
-  if (!isUuid(id)) fail(HOME, "That objective doesn't exist.");
-  const { error } = await supabase.from("ee_objectives").update({ closed: true }).eq("id", id);
-  if (error) fail(`${HOME}#objectives`, friendlyError(error));
-  refresh();
-  done(`${HOME}#objectives`, "Objective closed.");
-}
-
-/** An employee ticks or unticks their own objective. */
-export async function setObjectiveDoneAction(id: string, formData: FormData) {
-  const { supabase } = await requireStaff();
-  if (!isUuid(id)) fail(HOME, "That objective doesn't exist.");
-  const doneNow = formData.get("done") === "yes";
-  const { error } = await supabase.rpc("ee_set_objective_done", { p_objective: id, p_done: doneNow });
-  if (error) fail(`${HOME}#objectives`, friendlyError(error));
-  refresh();
-  done(`${HOME}#objectives`);
-}
-
-// ---- Announcements ---------------------------------------------------------
-
-export async function addAnnouncementAction(formData: FormData) {
-  const { supabase, staff } = await requireStaff();
-  if (!canManageHome(staff.role)) fail(HOME, MANAGERS_ONLY);
-  const text = parseTitleBody(formData, { bodyRequired: true, bodyMax: 2000 });
-  if ("error" in text) fail(`${HOME}#announcements`, text.error);
-  const who = readAudience(formData, true, false);
-  if ("error" in who) fail(`${HOME}#announcements`, who.error);
-
-  const a = who.audience;
-  const row = {
-    title: text.title,
-    body: text.body,
-    important: formData.get("important") === "on",
-    audience: a.kind === "everyone" ? "everyone" : a.kind === "department" ? "department" : "people",
-    department: a.kind === "department" ? a.department : null,
-    people: a.kind === "people" ? a.people : [],
-  };
-  const { error } = await supabase.from("ee_announcements").insert(row);
-  if (error) fail(`${HOME}#announcements`, friendlyError(error));
-  refresh();
-  done(`${HOME}#announcements`, "Announcement published.");
-}
-
-export async function archiveAnnouncementAction(id: string) {
-  const { supabase, staff } = await requireStaff();
-  if (!canManageHome(staff.role)) fail(HOME, MANAGERS_ONLY);
-  if (!isUuid(id)) fail(HOME, "That announcement doesn't exist.");
-  const { error } = await supabase.from("ee_announcements").update({ archived: true }).eq("id", id);
-  if (error) fail(`${HOME}#announcements`, friendlyError(error));
-  refresh();
-  done(`${HOME}#announcements`, "Announcement removed from the page.");
 }
 
 // ---- Missions --------------------------------------------------------------
@@ -241,19 +157,6 @@ export async function setBonusPaidAction(id: string, userId: string, formData: F
 }
 
 // ---- Events ----------------------------------------------------------------
-
-export async function addEventAction(formData: FormData) {
-  const { supabase, staff } = await requireStaff();
-  if (!canManageHome(staff.role)) fail(HOME, MANAGERS_ONLY);
-  const text = parseTitleBody(formData, { bodyRequired: false, bodyKey: "note", bodyMax: 300 });
-  if ("error" in text) fail(`${HOME}#events`, text.error);
-  const date = String(formData.get("starts_on") ?? "");
-  if (!isIsoDate(date)) fail(`${HOME}#events`, "Enter the date of the event.");
-  const { error } = await supabase.from("ee_events").insert({ title: text.title, starts_on: date, note: text.body });
-  if (error) fail(`${HOME}#events`, friendlyError(error));
-  refresh();
-  done(`${HOME}#events`, "Event added.");
-}
 
 export async function deleteEventAction(id: string) {
   const { supabase, staff } = await requireStaff();

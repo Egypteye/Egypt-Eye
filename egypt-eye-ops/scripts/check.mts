@@ -1,10 +1,11 @@
 // Offline checks: no database, no network. Run with `npm run check`.
 // Each rule here guards something that would be costly to get wrong.
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, checkDateRange, daysBetween, dueBucket, dueLabel, isIsoDate, resolveNextDate, todayInCairo } from "../src/lib/dates";
 import { safeReturnTo } from "../src/lib/flash";
+import { REVIEW_STATUSES, SUGGESTION_LABELS, SUGGESTION_STATUSES, SUGGESTION_TONES, announcementState, canReply, isReviewStatus, longDateLine, parseAchievement, parseCategory, parseLink, parseMeeting, parseNote, parseReview, parseSuggestion, parseSuggestionBonus, parseTime, pickNextMeeting, pinnedFirst, snippet, suggestionBonusState } from "../src/lib/culture";
 import { FOLLOWUP_OUTCOMES, LEAD_STAGES, LEAD_STAGE_LABELS, filterByWhen, groupLeads, isFollowupOutcome, leadStage, parseNextAction, type StageBooking } from "../src/lib/leads";
 import { AGENDA_DAYS, WEEK_STARTS_ON, birthdaysBetween, groupByDate, monthGrid, parseView, shiftMonth, shiftView, sortItems, startOfWeek, viewRange, weekDates, withinRange, type CalendarItem } from "../src/lib/calendar";
 import { PHOTO_FILTERS, PHOTO_JOB_STATUSES, countByFilter, inFilter, isDriveLink, isPhotoJobStatus, overdueRows, parsePhotoFilter, sortPhotoRows, statusChoices, type PhotoQueueRow } from "../src/lib/photos";
@@ -584,8 +585,8 @@ check("only an admin manages the Home page", ROLES.every((r) => eq(canManageHome
 // --- Home page: the screen and its actions ---------------------------------
 const homeActions = read("src/app/(app)/home/actions.ts");
 const homeFns = homeActions.split(/export async function /).slice(1).map((b) => ({ name: /^(\w+)/.exec(b)![1], body: b }));
-const MANAGER_ACTIONS = ["saveVisionAction", "addObjectiveAction", "closeObjectiveAction", "addAnnouncementAction", "archiveAnnouncementAction", "addMissionAction", "setMissionStatusAction", "reviewMissionAction", "setBonusPaidAction", "addEventAction", "deleteEventAction"];
-const EMPLOYEE_ACTIONS = ["setObjectiveDoneAction", "claimMissionAction", "submitMissionAction", "saveAvatarAction", "removeAvatarAction"];
+const MANAGER_ACTIONS = ["saveVisionAction", "addMissionAction", "setMissionStatusAction", "reviewMissionAction", "setBonusPaidAction", "deleteEventAction"];
+const EMPLOYEE_ACTIONS = ["claimMissionAction", "submitMissionAction", "saveAvatarAction", "removeAvatarAction"];
 check("every Home action is accounted for as management's or the employee's own", eq(homeFns.length, MANAGER_ACTIONS.length + EMPLOYEE_ACTIONS.length) && homeFns.every((b) => MANAGER_ACTIONS.includes(b.name) || EMPLOYEE_ACTIONS.includes(b.name)));
 for (const b of homeFns.filter((b) => MANAGER_ACTIONS.includes(b.name))) {
   const iSession = b.body.indexOf("await requireStaff()");
@@ -752,7 +753,7 @@ check("migration 011: the guard stamps who completed a task and when, whatever t
 check("migration 011: the Photo Editor and the Inspector cannot change tasks", /ee_role\(\) = 'admin'\s+or/.test(m11) && !/photo_editor/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))) && !/inspector/.test(m11.slice(m11.indexOf("create policy ee_tasks_insert"))));
 check("migration 011: its functions pin their search path", (m11.match(/security definer\s+set search_path = public, pg_temp/g) ?? []).length >= 3);
 check("the task actions refuse roles that cannot work tasks, and never delete", /canWorkTasks/.test(read("src/app/(app)/tasks/actions.ts")) && !/\.delete\(/.test(read("src/app/(app)/tasks/actions.ts")) && /requireStaff/.test(read("src/app/(app)/tasks/actions.ts")));
-check("the calendar and tasks are in the menu; the tasks-due card is on Home and Today", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && ["home", "ops"].every((p) => /TasksDueCard/.test(read(`src/app/(app)/${p}/page.tsx`))));
+check("the calendar and tasks are in the menu; the tasks-due card is on Today", /\/calendar/.test(read("src/app/(app)/layout.tsx")) && /\/tasks/.test(read("src/app/(app)/layout.tsx")) && /TasksDueCard/.test(read("src/app/(app)/ops/page.tsx")));
 check("the calendar reads its items from the records they live on, not from a copy", /ee_booking_days/.test(read("src/lib/task-queries.ts")) && /next_followup_on/.test(read("src/lib/task-queries.ts")) && /ee_events/.test(read("src/lib/task-queries.ts")) && !/create table[^;]*calendar/i.test(m11));
 
 // --- Phase 5: photo delivery -------------------------------------------------
@@ -787,7 +788,7 @@ const photoAct = read("src/app/(app)/photos/actions.ts");
 check("the photo action starts with the signed-in check, uses the restricted function for the editor, and never deletes", /requireStaff/.test(photoAct) && /ee_photo_update/.test(photoAct) && /isPhotoEditor/.test(photoAct) && !/\.delete\(/.test(photoAct) && /isDriveLink/.test(photoAct));
 const photoPage = read("src/app/(app)/photos/page.tsx");
 check("the photo page links to a booking only for roles that may open bookings, and opens links safely", /canSeeBookings/.test(photoPage) && /noopener noreferrer/.test(read("src/components/PhotoJobForm.tsx")) && !/phone|email|total_cents/i.test(photoPage));
-check("Photos is in the menu for every role and on Home; the Today page lists photos not delivered", /\/photos/.test(read("src/app/(app)/layout.tsx")) && /\/photos/.test(read("src/app/(app)/home/page.tsx")) && /overdueRows/.test(read("src/app/(app)/ops/page.tsx")));
+check("Photos is in the menu for every role; the Today page lists photos not delivered", /\/photos/.test(read("src/app/(app)/layout.tsx")) && /overdueRows/.test(read("src/app/(app)/ops/page.tsx")));
 check("the booking page shows the photo job only to roles that may read it", /canReadPhotoJobs/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /photoJobForBooking/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
 
 // --- Creator tracking: who created each Customer, Lead and Booking -----------
@@ -837,7 +838,7 @@ const itemActs = read("src/app/(app)/bookings/itinerary-actions.ts");
 check("each activity action starts with the signed-in check, and none sends a creator or a booking", (itemActs.match(/await requireStaff\(\)/g) ?? []).length === 3 && !/created_by|booking_id/.test(itemActs));
 const supActs = read("src/app/(app)/suppliers/actions.ts");
 check("each supplier action starts with the signed-in check, checks the role, and never deletes", (supActs.match(/const \{ supabase, staff \} = await requireStaff\(\)/g) ?? []).length === 3 && (supActs.match(/if \(!canManageSuppliers\(staff\.role\)\) fail\(/g) ?? []).length === 3 && !/\.delete\(/.test(supActs) && !/created_by/.test(supActs));
-check("the booking page and the Today view both show a day's activities, and the supplier list is in the menu and on Home", /<DayItems/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /<DayItems/.test(read("src/app/(app)/ops/page.tsx")) && /\/suppliers/.test(read("src/app/(app)/layout.tsx")) && /\/suppliers/.test(read("src/app/(app)/home/page.tsx")));
+check("the booking page and the Today view both show a day's activities, and the supplier list is in the menu", /<DayItems/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /<DayItems/.test(read("src/app/(app)/ops/page.tsx")) && /\/suppliers/.test(read("src/app/(app)/layout.tsx")));
 check("the supplier page opens only for roles that may see the directory", /canSeeSuppliers\(staff\.role\)\) redirect/.test(read("src/app/(app)/suppliers/page.tsx")));
 check("the older free-text guide, driver and pickup fields on a day are still there", /name="guide"/.test(read("src/components/DayForm.tsx")) && /name="driver"/.test(read("src/components/DayForm.tsx")) && /<DayForm/.test(read("src/app/(app)/bookings/[ref]/page.tsx")));
 
@@ -911,7 +912,7 @@ check("the desk puts the most important work first: priority, then overdue befor
 check("summary counts overdue, due today, waiting and aging work separately", (() => { const s = summarize([...dFu, ...dBw]); return eq(s.overdue, 1) && eq(s.dueToday, 1) && eq(s.waiting, 1); })());
 check("grouping keeps the declared kind order and drops empty groups", eq(groupByKind([...dFu, ...dBw]).map((g) => g.kind).join(), "followup_due,booking_no_price,awaiting_deposit"));
 check("Marketing's desk has no generated work until their records exist; the Photo Editor sees only photo editing; the Inspector is read-only", eq(deskScope("marketing", null).kinds.length, 0) && eq(deskScope("photo_editor", null).kinds.join(), "photos_to_edit") && eq(deskScope("inspector", null).readOnly, true) && eq(deskScope("admin", null).readOnly, false) && eq(deskScope("reservations", "operations").label, "Operations") && !deskScope("operations", null).kinds.includes("followup_due") && !deskScope("reservations", null).kinds.includes("day_not_ready"));
-check("quick actions follow the role: Operations gets Today's services, Reservations gets Add a lead, the Photo Editor only the queue and Messages, Marketing no bookings links", quickActions("operations", null).some((a) => a.href === "/ops") && !quickActions("operations", null).some((a) => a.href === "/followups/new") && quickActions("reservations", null).some((a) => a.href === "/followups/new") && eq(quickActions("photo_editor", null).map((a) => a.href).join(), "/photos,/messages") && !quickActions("marketing", null).some((a) => a.href === "/" || a.href === "/ops" || a.href === "/bookings"));
+check("quick actions follow the role: Operations gets Today's services, Reservations gets Add a lead, the Photo Editor only the queue and Messages, Marketing no bookings links", quickActions("operations", null).some((a) => a.href === "/ops") && !quickActions("operations", null).some((a) => a.href === "/followups/new") && quickActions("reservations", null).some((a) => a.href === "/followups/new") && eq(quickActions("photo_editor", null).map((a) => a.href).join(), "/photos,/desk/objectives,/messages") && !quickActions("marketing", null).some((a) => a.href === "/" || a.href === "/ops" || a.href === "/bookings"));
 const deskSrc = read("src/lib/desk.ts");
 const deskQ = read("src/lib/desk-queries.ts");
 check("the desk stores nothing: no insert, update or delete anywhere in its files, and no migration for D1", !/\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(deskSrc + deskQ) && !/ee_desk|ee_work/i.test(deskSrc + deskQ));
@@ -1347,6 +1348,93 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
   const fonts = readdirSync("fonts");
   check("the fonts the PDFs need ship with the app (six files and their licences) and the build is told to include them with the route", ["noto-sans-latin", "noto-sans-latin-ext", "noto-naskh-arabic-arabic"].every((f) => fonts.includes(`${f}-400-normal.woff`) && fonts.includes(`${f}-700-normal.woff`)) && fonts.some((f) => /OFL/.test(f)) && /outputFileTracingIncludes/.test(cfg) && /fonts\/\*\*\/\*/.test(cfg) && /noto-naskh-arabic-arabic/.test(pdfTsx));
 }
+
+// --- Phase 12: the Home redesign (personal space) -----------------------------
+{
+  check("the date line is the long Cairo date", eq(longDateLine("2026-12-15"), "Tuesday, 15 December") && eq(longDateLine("nonsense"), ""));
+  check("a snippet leaves short text alone, cuts long text on a word and ends it with an ellipsis", eq(snippet("Short text"), "Short text") && eq(snippet("  a   b\n c "), "a b c") && /^The quick brown fox…$/.test(snippet("The quick brown fox jumps over the lazy dog again and again", 22)) && snippet("x".repeat(300), 100).length <= 101 && eq(snippet(null), ""));
+  const ann = (id: string, pinned: boolean, at: string) => ({ id, pinned, published_at: at, created_at: at });
+  const annList = [ann("old", false, "2026-01-01T00:00:00Z"), ann("newpin", true, "2026-03-01T00:00:00Z"), ann("new", false, "2026-05-01T00:00:00Z"), ann("oldpin", true, "2026-02-01T00:00:00Z")];
+  check("announcements: pinned first, then newest first; the list given is not changed", eq(pinnedFirst(annList).map((a) => a.id).join(), "newpin,oldpin,new,old") && eq(annList[0].id, "old"));
+  check("announcement state: archived beats published, an unpublished one is a draft", eq(announcementState({ published: true, archived: false }), "published") && eq(announcementState({ published: false, archived: false }), "draft") && eq(announcementState({ published: true, archived: true }), "archived") && eq(announcementState({ published: false, archived: true }), "archived"));
+  check("a category is optional and short", JSON.stringify(parseCategory(fd({}))) === '{"category":null}' && JSON.stringify(parseCategory(fd({ category: " News " }))) === '{"category":"News"}' && "error" in parseCategory(fd({ category: "x".repeat(41) })));
+
+  const mt = (id: string, on: string, time: string | null, o: Partial<{ kind: string; cancelled_at: string | null }> = {}) => ({ id, kind: "meeting", starts_on: on, starts_time: time, cancelled_at: null as string | null, ...o });
+  const T12 = "2026-12-15";
+  check("next meeting: the earliest meeting from today on, by date then time", eq(pickNextMeeting([mt("b", "2026-12-20", "09:00"), mt("a", "2026-12-18", "15:00"), mt("c", "2026-12-18", "09:00")], T12).next?.id, "c"));
+  check("next meeting: an untimed one on a day sorts after a timed one the same day", eq(pickNextMeeting([mt("u", "2026-12-18", null), mt("t", "2026-12-18", "18:00")], T12).next?.id, "t"));
+  check("next meeting: yesterday's, other kinds of event and nothing at all give no meeting (an empty state, never a made-up one)", eq(pickNextMeeting([mt("p", "2026-12-14", "09:00"), mt("e", "2026-12-20", "09:00", { kind: "event" })], T12).next, null) && eq(pickNextMeeting([], T12).next, null));
+  check("next meeting: today's still counts", eq(pickNextMeeting([mt("n", T12, "09:00")], T12).next?.id, "n"));
+  const cx = pickNextMeeting([mt("x", "2026-12-17", "10:00", { cancelled_at: "2026-12-16T08:00:00Z" }), mt("y", "2026-12-22", "10:00")], T12);
+  check("next meeting: a cancelled one is skipped but reported, so the page can say it was cancelled", eq(cx.next?.id, "y") && eq(cx.cancelled?.id, "x"));
+  check("next meeting: a cancelled one after the next live one is not reported; with no live one it is", eq(pickNextMeeting([mt("y", "2026-12-17", "10:00"), mt("x", "2026-12-22", "10:00", { cancelled_at: "z" })], T12).cancelled, null) && eq(pickNextMeeting([mt("x", "2026-12-22", "10:00", { cancelled_at: "z" })], T12).cancelled?.id, "x"));
+  check("a start time is HH:MM, 24 hour, or blank", JSON.stringify(parseTime(fd({ starts_time: "14:30" }))) === '{"time":"14:30"}' && JSON.stringify(parseTime(fd({}))) === '{"time":null}' && "error" in parseTime(fd({ starts_time: "24:00" })) && "error" in parseTime(fd({ starts_time: "9am" })) && "error" in parseTime(fd({ starts_time: "12:60" })));
+  check("a link must be a full web address: javascript:, mailto:, data: and bare words are refused", ["https://meet.example/x", "http://a.example"].every((l) => "link" in parseLink(fd({ link: l }))) && ["javascript:alert(1)", "mailto:a@b.c", "data:text/html,x", "meet.example", "https://a b"].every((l) => "error" in parseLink(fd({ link: l }))) && JSON.stringify(parseLink(fd({}))) === '{"link":null}');
+  const okMeeting = { title: "Town hall", starts_on: "2026-12-20", starts_time: "11:00", place: "HQ", link: "https://m.example/x", agenda: "Plan 2027" };
+  const pm = parseMeeting(fd(okMeeting));
+  check("a meeting needs a title and a real date; everything else is optional; the kind defaults to a meeting", !("error" in pm) && eq((pm as { kind: string }).kind, "meeting") && "error" in parseMeeting(fd({ ...okMeeting, title: " " })) && "error" in parseMeeting(fd({ ...okMeeting, starts_on: "2026-02-30" })) && "error" in parseMeeting(fd({ ...okMeeting, link: "javascript:x" })) && !("error" in parseMeeting(fd({ title: "t", starts_on: "2026-12-20" }))) && eq((parseMeeting(fd({ ...okMeeting, kind: "event" })) as { kind: string }).kind, "event"));
+
+  check("an achievement needs a title; the date, description and source are optional and checked", !("error" in parseAchievement(fd({ title: "Great week" }))) && "error" in parseAchievement(fd({ title: "" })) && "error" in parseAchievement(fd({ title: "t", awarded_on: "2026-13-01" })) && "error" in parseAchievement(fd({ title: "t", source: "x".repeat(81) })) && eq((parseAchievement(fd({ title: "t", awarded_on: "2026-12-01" })) as { awarded_on: string }).awarded_on, "2026-12-01"));
+  check("a note must have words and fits 2000 characters", JSON.stringify(parseNote(fd({ body: "  hi  " }))) === '{"body":"hi"}' && "error" in parseNote(fd({ body: "   " })) && "error" in parseNote(fd({ body: "x".repeat(2001) })) && !("error" in parseNote(fd({ body: "x".repeat(2000) }))));
+  check("a suggestion needs a title and a body", !("error" in parseSuggestion(fd({ title: "t", body: "b" }))) && "error" in parseSuggestion(fd({ title: "", body: "b" })) && "error" in parseSuggestion(fd({ title: "t", body: "" })) && "error" in parseSuggestion(fd({ title: "x".repeat(121), body: "b" })) && "error" in parseSuggestion(fd({ title: "t", body: "x".repeat(2001) })));
+  check("a review can only choose the four review statuses: Published is its own step, anything else is refused", ["under_review", "needs_clarification", "approved", "rejected"].every((s) => isReviewStatus(s)) && !isReviewStatus("published") && !isReviewStatus("submitted") && "error" in parseReview(fd({ status: "published", response: "x" })) && "error" in parseReview(fd({})));
+  check("rejecting or asking a question needs words for the employee; approving does not", "error" in parseReview(fd({ status: "rejected" })) && "error" in parseReview(fd({ status: "needs_clarification", response: "  " })) && !("error" in parseReview(fd({ status: "rejected", response: "Not now, sorry" }))) && !("error" in parseReview(fd({ status: "approved" }))) && eq((parseReview(fd({ status: "approved", internal: "private" })) as { internal: string }).internal, "private"));
+  check("an employee can reply only while it is open (submitted, under review, needs clarification)", ["submitted", "under_review", "needs_clarification"].every((s) => canReply(s as never)) && ["approved", "rejected", "published"].every((s) => !canReply(s as never)));
+  check("every suggestion status has a label and a colour, and the six are exactly those asked for", eq(SUGGESTION_STATUSES.join(), "submitted,under_review,needs_clarification,approved,rejected,published") && SUGGESTION_STATUSES.every((s) => SUGGESTION_LABELS[s].length > 0 && SUGGESTION_TONES[s].length > 0) && eq(SUGGESTION_LABELS.needs_clarification, "Needs clarification"));
+  check("a suggestion's bonus: whole pounds or a recognition, at least one; junk is refused", JSON.stringify(parseSuggestionBonus(fd({ bonus: "1,500" }))) === '{"bonus":1500,"recognition":null}' && JSON.stringify(parseSuggestionBonus(fd({ recognition: "Idea of the month" }))) === '{"bonus":null,"recognition":"Idea of the month"}' && "error" in parseSuggestionBonus(fd({})) && "error" in parseSuggestionBonus(fd({ bonus: "12.5" })) && "error" in parseSuggestionBonus(fd({ bonus: "0" })) && "error" in parseSuggestionBonus(fd({ recognition: "x".repeat(201) })));
+  check("a bonus is 'none' until Admin approves it, 'approved' until it is paid, then 'paid'", eq(suggestionBonusState({ bonus_egp: null, bonus_approved_at: null, bonus_paid_at: null }), "none") && eq(suggestionBonusState({ bonus_egp: 500, bonus_approved_at: null, bonus_paid_at: null }), "none") && eq(suggestionBonusState({ bonus_egp: 500, bonus_approved_at: "x", bonus_paid_at: null }), "approved") && eq(suggestionBonusState({ bonus_egp: 500, bonus_approved_at: "x", bonus_paid_at: "y" }), "paid"));
+
+  // The screens and their actions.
+  const cActions = read("src/app/(app)/home/culture-actions.ts");
+  const cFns = cActions.split(/export async function /).slice(1).map((b) => ({ name: /^(\w+)/.exec(b)![1], body: b }));
+  const C_MANAGER = ["saveAnnouncementAction", "updateAnnouncementAction", "setAnnouncementStateAction", "addMeetingAction", "updateMeetingAction", "setMeetingCancelledAction", "awardAchievementAction", "updateAchievementAction", "setAchievementArchivedAction", "reviewSuggestionAction", "publishSuggestionAction", "unpublishSuggestionAction", "setSuggestionBonusAction", "setSuggestionBonusPaidAction"];
+  const C_EMPLOYEE = ["addNoteAction", "updateNoteAction", "deleteNoteAction", "submitSuggestionAction", "replySuggestionAction"];
+  check("every culture action is accounted for as management's or the employee's own", eq(cFns.length, C_MANAGER.length + C_EMPLOYEE.length) && cFns.every((b) => C_MANAGER.includes(b.name) || C_EMPLOYEE.includes(b.name)));
+  for (const b of cFns) {
+    const iSession = b.body.indexOf("await requireStaff()");
+    check(`${b.name}: signs the person in before anything else`, iSession >= 0 && iSession < b.body.search(/supabase\s*\.(from|rpc)|canManageHome/));
+  }
+  for (const b of cFns.filter((b) => C_MANAGER.includes(b.name))) {
+    const iRole = b.body.indexOf("!canManageHome(staff.role)");
+    const iDb = b.body.search(/supabase\s*\.(from|rpc)/);
+    check(`${b.name}: management only, checked before the database is touched`, iRole > 0 && iDb > iRole, `${iRole} ${iDb}`);
+  }
+  const noteFns = cFns.filter((b) => /Note/.test(b.name));
+  check("notes: no action ever sends or reads a user id, so a note can only ever be the signed-in person's", noteFns.length === 3 && noteFns.every((b) => !/user_id|userId|staff\.userId|formData\.get\("(user|person)/.test(noComments12(b.body))));
+  check("suggestions are written only through the database functions, never by a direct insert or update", cFns.filter((b) => /Suggestion/.test(b.name)).every((b) => /supabase\.rpc\("ee_suggestion_/.test(b.body) && !/from\("ee_suggestion/.test(b.body)));
+  check("an employee's suggestion actions do not need to be management", ["submitSuggestionAction", "replySuggestionAction"].every((n) => !/canManageHome/.test(cFns.find((b) => b.name === n)!.body)));
+  const cq = read("src/lib/culture-queries.ts");
+  check("culture reads use the signed-in session (no service key, nothing filtered in code that the database would not)", !/createClient|SERVICE|createAdmin/.test(cq) && /import "server-only"/.test(cq));
+  const home12 = read("src/app/(app)/home/page.tsx");
+  const homeNoComments = noComments12(home12);
+  check("Home has every section asked for", ["welcome-name", "daily-quote", "vision", "achievements-card", "opportunities-card", "announcements-card", "meeting-card", "notes-card", "suggestions-card"].every((t) => home12.includes(`"${t}"`) || home12.includes(`testId="${t}"`)));
+  check("Home carries no work: no tasks-due card, objectives, bookings, leads, follow-ups, attendance, quick links or figures", !/TasksDueCard|tasksDue|listObjectives|ObjectiveList|Daily objectives|Quick links|listBookings|getBooking|bookings|leads|followups|attendance|profit|total_cents/i.test(homeNoComments));
+  check("Home shows the person's own achievements, never anyone else's", /listMyAchievements\(supabase, staff\.userId/.test(home12) && !/listAllAchievements/.test(home12));
+  check("Home lists only PUBLISHED announcements (a draft is never asked for)", /listPublishedAnnouncements/.test(home12) && /\.eq\("published", true\)/.test(cq));
+  check("Home has no private-note leak: notes come from the person's own session, and the page never asks for another person's", /listMyNotes\(supabase\)/.test(home12) && !/ee_notes/.test(home12));
+  check("Home forms for management are drawn only for management", (home12.match(/\{manager \? \(/g) ?? []).length >= 5);
+  check("the daily objectives moved under My Desk, with the same rules, and My Desk links to them", existsSync("src/app/(app)/desk/objectives/page.tsx") && /setObjectiveDoneAction[^]*?ee_set_objective_done/.test(read("src/app/(app)/desk/objectives/actions.ts")) && ["admin", "reservations", "operations", "marketing", "inspector", "photo_editor"].every((r) => quickActions(r as never, null).some((a) => a.href === "/desk/objectives")));
+  check("the tasks-due card is on Today (My Desk side), no longer on Home", /TasksDueCard/.test(read("src/app/(app)/ops/page.tsx")) && !/TasksDueCard/.test(home12));
+
+  // The migration's rules.
+  const m23 = read("supabase/023_home_redesign.sql").replace(/^\s*--.*$/gm, "");
+  const g24 = read("supabase/024_home_redesign_grants.sql").replace(/^\s*--.*$/gm, "");
+  const policiesOn = (t: string) => m23.split(";").filter((x) => new RegExp(`create policy \\w+ on public\\.${t}\\b`, "i").test(x));
+  check("private notes: every policy is the author's own and none mentions admin", policiesOn("ee_notes").length === 4 && policiesOn("ee_notes").every((p) => /user_id = auth\.uid\(\)/.test(p) && !/admin/i.test(p)));
+  check("private notes: the owner column can never be written (insert and update grants name only the text and time)", /grant insert \(body\) on public\.ee_notes/.test(g24) && /grant update \(body, updated_at\) on public\.ee_notes/.test(g24) && !/grant[^;]*user_id[^;]*ee_notes/.test(g24));
+  check("suggestions: there is no insert, update or delete policy and direct writes are revoked (writing goes through the functions)", !/create policy \w+ on public\.ee_suggestions? \w* ?for (insert|update|delete)/i.test(m23) && !policiesOn("ee_suggestions").some((p) => /for (insert|update|delete)/i.test(p)) && !policiesOn("ee_suggestion_comments").some((p) => /for (insert|update|delete)/i.test(p)) && /revoke insert, update, delete on public\.ee_suggestions, public\.ee_suggestion_comments from authenticated/.test(m23) && !/grant[^;]*(insert|update|delete)[^;]*ee_suggestion/.test(g24));
+  check("suggestions: an employee reads only their own suggestion and never an internal comment", /ee_suggestions_select[^;]*admin[^;]*user_id = auth\.uid\(\)/.test(m23.replace(/\n/g, " ")) && /ee_suggestion_comments_select[^;]*not internal/.test(m23.replace(/\n/g, " ")));
+  check("suggestions: an internal comment can only be management's", /not internal or from_management/.test(m23));
+  check("suggestions: published needs a publication time and back; a paid bonus needs an approved one", /ee_suggestions_published_fits/.test(m23) && /ee_suggestions_paid_needs_approval/.test(m23) && /ee_suggestions_bonus_approved_fits/.test(m23));
+  check("suggestions: every function pins its search path, checks its caller and is closed to the public", m23.split(/create or replace function /i).slice(1).filter((b) => /ee_suggestion|ee_published/.test(b.slice(0, 40))).every((b) => /security definer set search_path = public, pg_temp/.test(b) && /ee_role\(\)/.test(b)) && /revoke all on function public\.%s from public, anon/.test(m23));
+  check("suggestions: only management reviews, publishes, takes down, assigns a bonus or marks it paid", ["ee_suggestion_review", "ee_suggestion_publish", "ee_suggestion_unpublish", "ee_suggestion_bonus", "ee_suggestion_bonus_paid"].every((f) => new RegExp(`function public\\.${f}\\([^]*?ee_role\\(\\) is distinct from 'admin'`).test(m23)));
+  check("suggestions: the public view returns no user id, bonus or internal text", /function public\.ee_published_suggestions\(\)[^;]*returns table \(id uuid, title text, body text, response text, author_name text, published_at timestamptz\)/.test(m23.replace(/\n\s*/g, " ")));
+  check("a draft announcement is hidden from everyone but Admin by the visibility rule itself", /a\.published and not a\.archived/.test(m23) && /ee_role\(\) = 'admin'/.test(m23.slice(m23.indexOf("function public.ee_announcement_for_me"))));
+  check("meetings: a link must be a web address and the lengths are capped in the database", /link ~\* '\^https\?:\/\/'/.test(m23) && /length\(place\) <= 200/.test(m23));
+  check("achievements: nobody can delete one; an employee reads only their own, visible ones", /revoke delete on public\.ee_achievements from authenticated/.test(m23) && /user_id = auth\.uid\(\) and not archived/.test(m23));
+  check("every new table is closed to anonymous callers and has row-level security on", ["ee_achievements", "ee_notes", "ee_suggestions", "ee_suggestion_comments"].every((t) => new RegExp(`alter table public\\.${t} enable row level security`).test(m23)) && !/grant[^;]*\banon\b/i.test(m23 + g24.replace(/revoke[^;]*;/g, "")));
+}
+function noComments12(src: string) { return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, ""); }
 
 console.log(`\n${total - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

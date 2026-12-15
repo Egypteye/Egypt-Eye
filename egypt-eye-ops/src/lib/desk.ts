@@ -452,7 +452,7 @@ export type QuickAction = { label: string; href: string };
 
 /** Shortcuts by role. Only places the role can already open; the database still decides what they may do there. */
 export function quickActions(role: Role, department: Department | null): QuickAction[] {
-  if (role === "photo_editor") return [{ label: "Open the photo queue", href: "/photos" }, { label: "Messages", href: "/messages" }];
+  if (role === "photo_editor") return [{ label: "Open the photo queue", href: "/photos" }, { label: "Daily objectives", href: "/desk/objectives" }, { label: "Messages", href: "/messages" }];
   const scope = deskScope(role, department).label;
   const out: QuickAction[] = [];
   if (role === "admin" || scope === "Reservations") out.push({ label: "Add a lead or booking", href: "/followups/new" }, { label: "Open Leads", href: "/leads" });
@@ -460,7 +460,7 @@ export function quickActions(role: Role, department: Department | null): QuickAc
   if (role === "admin" || scope === "Operations") out.push({ label: "Today's services", href: "/ops" }, { label: "Manage suppliers", href: "/suppliers" });
   if (role === "inspector") out.push({ label: "Open Leads", href: "/leads" }, { label: "Completed Services", href: "/completed" });
   if (scope === "Marketing") out.push({ label: "Completed Services", href: "/completed" });
-  out.push({ label: "Calendar", href: "/calendar" }, { label: "Tasks", href: "/tasks" });
+  out.push({ label: "Calendar", href: "/calendar" }, { label: "Tasks", href: "/tasks" }, { label: "Daily objectives", href: "/desk/objectives" });
   if (canSeeBookings(role)) out.push({ label: "Business overview", href: "/" });
   if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team workload", href: "/desk/workload" }, { label: "Team", href: "/team" });
   if (role === "inspector") out.push({ label: "Assigned tasks", href: "/desk/assignments" });
