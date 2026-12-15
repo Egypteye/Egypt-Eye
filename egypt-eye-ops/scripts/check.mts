@@ -22,6 +22,7 @@ import { EXPECTED_WEEK_MINUTES, cairoToIso, canCorrectAttendance, canSeeAllAtten
 import { MESSAGE_ROLES, canLinkBetween, canOpenLinked, conversations, hasMessages, isLinkKind, linkHref, preview, threadWith, unreadCount, type MessageRow } from "../src/lib/messages";
 import { MAX_NAME, MAX_NOTE, canMarkWaiting, canSeeWaiting, isLiveRecord, isOnKind, isRecordKind, markProblem, openMark, pastMarks, waitHref, type WaitRow } from "../src/lib/waiting";
 import { GROUP_LABELS, HANDOVER_DAYS, buildWorkload, canSeeWorkload, groupOf, markDays, type WorkloadInput } from "../src/lib/workload";
+import { MAX_RANGE_DAYS, MIN_SAMPLE, buildAnalytics, canSeeAnalytics, formatDuration, median, outcomeOf, parseFilters, rateOf, type AnBooking, type AnLead } from "../src/lib/analytics";
 import { isActive } from "../src/lib/nav";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -1221,6 +1222,63 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
     check("the page is Admin only, and only reads: no action, no write, no database call from the page", /canSeeWorkload\(staff\.role\)\) redirect\("\/desk"\)/.test(page) && !/actions"|rpc\(|\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(page + q));
     check("the Team workload shortcut is offered to Admin only", quickActions("admin", null).some((x) => x.href === "/desk/workload") && !["reservations", "operations", "marketing", "photo_editor", "inspector"].some((r) => quickActions(r as never, null).some((x) => x.href === "/desk/workload")));
     check("a failed read is reported on the page, not shown as zero", /workload-failed/.test(page) && (q.match(/failed\.push/g) ?? []).length >= 6);
+  }
+}
+
+// Phase 10 lead analytics
+{
+  const lead = (o: Partial<AnLead>): AnLead => ({ id: "l1", platform: "WhatsApp", interested_in: "Photoshoot", assigned_to: "u1", status: "open", closed_reason: null, request_date: "2026-12-01", received_at: null, created_at: "2026-12-01T08:00:00Z", booking_id: null, ...o });
+  const bk = (o: Partial<AnBooking>): AnBooking => ({ id: "b1", status: "confirmed", quoted_at: "2026-12-01T10:00:00Z", confirmed_at: "2026-12-03T08:00:00Z", ...o });
+  const names = new Map([["u1", "Zed"], ["u2", "Amy"]]);
+  const none = { firstFollowups: [], rangeFollowups: [] };
+  check("an inquiry's booking decides first: confirmed or completed is converted, cancelled is lost, quoted is still open", eq(outcomeOf({ status: "booked" }, { status: "confirmed" }), "converted") && eq(outcomeOf({ status: "booked" }, { status: "completed" }), "converted") && eq(outcomeOf({ status: "booked" }, { status: "cancelled" }), "lost") && eq(outcomeOf({ status: "booked" }, { status: "quoted" }), "open") && eq(outcomeOf({ status: "open" }, null), "open") && eq(outcomeOf({ status: "closed" }, null), "lost"));
+  check("conversion is converted over converted plus lost; open ones are shown but left out", eq(rateOf(12, 18, 5).text, "40%") && eq(rateOf(12, 18, 5).finished, 30) && eq(rateOf(12, 18, 5).open, 5));
+  check("fewer than the minimum finished inquiries is 'too few to compare' and prints no percentage; none at all is n/a, never 0%", eq(MIN_SAMPLE, 10) && eq(rateOf(3, 6, 0).text, "too few to compare") && eq(rateOf(5, 5, 0).text, "50%") && eq(rateOf(0, 0, 7).text, "n/a") && !/%/.test(rateOf(3, 6, 0).text));
+  {
+    const leads = [
+      lead({ id: "l1", booking_id: "b1", status: "booked" }),
+      lead({ id: "l2", platform: "instagram", status: "closed", closed_reason: "Too expensive", assigned_to: "u2" }),
+      lead({ id: "l3", platform: "Instagram", status: "closed", closed_reason: "too expensive ", assigned_to: "u2" }),
+      lead({ id: "l4", platform: null, interested_in: null, assigned_to: null }),
+      lead({ id: "l5", booking_id: "b5", status: "booked", assigned_to: "gone" }),
+    ];
+    const a = buildAnalytics({ leads, bookings: [bk({}), bk({ id: "b5", status: "cancelled" })], ...none, names });
+    check("totals: five inquiries, one converted, three lost (one booking cancelled), one open", eq(a.total, 5) && eq(a.rate.converted, 1) && eq(a.rate.lost, 3) && eq(a.rate.open, 1));
+    check("sources are grouped ignoring case, and a missing source is its own 'Not recorded' row", eq(a.byPlatform.find((r) => r.label.toLowerCase() === "instagram")!.total, 2) && eq(a.byPlatform.filter((r) => r.label.toLowerCase() === "instagram").length, 1) && a.byPlatform.some((r) => r.label === "Not recorded" && r.total === 1));
+    check("people are listed A to Z with 'Nobody yet' last, whatever their results", eq(a.byEmployee.map((r) => r.label).join(), "A former team member,Amy,Zed,Nobody yet"));
+    check("lost reasons are counted case-insensitively, and a cancelled booking is its own reason", eq(a.lostReasons[0].count, 2) && a.lostReasons.some((r) => r.reason === "Booking cancelled" && r.count === 1));
+  }
+  {
+    const leads = [lead({ id: "l1", booking_id: "b1", status: "booked", created_at: "2026-12-01T00:00:00Z" }), lead({ id: "l2", booking_id: "b2", status: "booked", created_at: "2026-12-01T00:00:00Z" }), lead({ id: "l3", booking_id: "b3", status: "booked", created_at: "2026-12-01T00:00:00Z" })];
+    const a = buildAnalytics({ leads, bookings: [bk({ id: "b1", quoted_at: "2026-12-01T06:00:00Z", confirmed_at: "2026-12-02T00:00:00Z" }), bk({ id: "b2", quoted_at: "2026-12-01T12:00:00Z", confirmed_at: "2026-12-04T00:00:00Z" }), bk({ id: "b3", quoted_at: null, confirmed_at: null })], ...none, names });
+    check("times use the middle value over what was recorded, and a booking without timestamps is counted as not recorded, never as 0", eq(a.toQuote.measured, 2) && eq(a.toQuote.medianMs, 9 * 3600000) && eq(a.toQuote.notRecorded, 1) && eq(a.toConfirmed.measured, 2) && eq(a.toConfirmed.medianMs, 2 * 86400000) && eq(a.toConfirmed.notRecorded, 1));
+    check("an order of times that cannot be right (confirmed before the inquiry existed) is not recorded rather than negative", eq(buildAnalytics({ leads: [leads[0]], bookings: [bk({ id: "b1", confirmed_at: "2026-11-01T00:00:00Z", quoted_at: "2026-11-01T00:00:00Z" })], ...none, names }).toConfirmed.measured, 0));
+    check("durations read naturally, and nothing measured is n/a", eq(formatDuration(null), "n/a") && eq(formatDuration(45 * 60000), "45 minutes") && eq(formatDuration(7 * 3600000), "7 hours") && eq(formatDuration(3 * 86400000), "3 days") && eq(median([]), null) && eq(median([1, 9, 3]), 3) && eq(median([2, 4]), 3));
+  }
+  {
+    const leads = [lead({ id: "l1", received_at: "2026-12-01T08:00:00Z" }), lead({ id: "l2", received_at: "2026-12-01T08:00:00Z" }), lead({ id: "l3", received_at: "2026-12-01T08:00:00Z" }), lead({ id: "l4", received_at: null })];
+    const fu = (lead_id: string, created_at: string) => ({ lead_id, created_at, by_user: "u1", by_name: "Zed" });
+    const a = buildAnalytics({ leads, bookings: [], firstFollowups: [fu("l1", "2026-12-01T09:00:00Z"), fu("l1", "2026-12-05T09:00:00Z"), fu("l2", "2026-11-30T09:00:00Z"), fu("l4", "2026-12-01T09:00:00Z")], rangeFollowups: [], names });
+    check("response time: first follow-up minus arrival; a follow-up logged before arrival is not recorded; unanswered ones are counted; no arrival time is left out", eq(a.response.measured, 1) && eq(a.response.medianMs, 3600000) && eq(a.response.notRecorded, 1) && eq(a.response.noFollowupYet, 1));
+    const f = buildAnalytics({ leads: [], bookings: [], firstFollowups: [], rangeFollowups: [fu("l1", "x"), fu("l1", "x"), { lead_id: "l2", created_at: "x", by_user: "u2", by_name: "Amy" }, { lead_id: "l3", created_at: "x", by_user: null, by_name: null }], names });
+    check("follow-ups logged are counted per person, A to Z, and a missing author is its own row", eq(f.followupsBy.map((r) => `${r.label}:${r.count}`).join(), "Amy:1,Zed:2,Not recorded:1") && eq(f.followupsTotal, 4));
+  }
+  {
+    const T = "2026-12-15";
+    const parse = (r: object) => parseFilters(r, T, addDays, daysBetween);
+    check("filters: nothing given is the last 90 days and everyone; a bad date, a backwards range or a huge range falls back and says so", eq(parse({}).from, addDays(T, -89)) && eq(parse({}).to, T) && eq(parse({}).owner, "all") && eq(parse({ from: "nonsense" }).from, addDays(T, -89)) && parse({ from: "2026-12-10", to: "2026-12-01" }).notice !== null && eq(daysBetween(parse({ from: "2020-01-01", to: T }).from, T) + 1, MAX_RANGE_DAYS) && parse({ from: "2020-01-01", to: T }).notice !== null && parse({ from: "2026-12-01", to: "2026-12-10" }).notice === null);
+    check("filters: the owner is all, nobody, or a real id; anything else is everyone", eq(parse({ owner: "none" }).owner, "none") && eq(parse({ owner: "11111111-1111-1111-1111-111111111111" }).owner, "11111111-1111-1111-1111-111111111111") && eq(parse({ owner: "'; drop table" }).owner, "all"));
+  }
+  check("only Admin and the Inspector can open the analytics page; the shortcut is theirs alone", canSeeAnalytics("admin") && canSeeAnalytics("inspector") && !["reservations", "operations", "marketing", "photo_editor"].some((r) => canSeeAnalytics(r as never)) && ["admin", "inspector"].every((r) => quickActions(r as never, null).some((x) => x.href === "/desk/analytics")) && !["reservations", "operations", "marketing", "photo_editor"].some((r) => quickActions(r as never, null).some((x) => x.href === "/desk/analytics")));
+  {
+    const lib = read("src/lib/analytics.ts");
+    const page = read("src/app/(app)/desk/analytics/page.tsx");
+    const q = read("src/lib/analytics-queries.ts");
+    check("never a ranking: people are sorted by name only (never by counts or rate), and the page says so", /localeCompare\(b\.label\)\);\s*\n\s*\n?\s*const reasons|\.sort\(\(a, b\) => \(a\.key === "-" \? 1 : b\.key === "-" \? -1 : a\.label\.localeCompare\(b\.label\)\)\)/.test(lib) && !/byEmployee[^;]*\.sort\([^)]*(total|rate)/.test(lib) && /not ranked/i.test(page));
+    check("no money anywhere in the analytics: no cost, profit, margin or amount is read or shown", !/cents|profit|margin|cost|total_cents|deposit/i.test(lib + q) && /No money figures/.test(page));
+    check("the page is for Admin and the Inspector only, and only reads", /canSeeAnalytics\(staff\.role\)\) redirect\("\/desk"\)/.test(page) && !/actions"|rpc\(|\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(page + lib) && !/\.rpc\(|\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(q.replace(/listLeadOwners/g, "")));
+    check("a failed or cut-off read is said on the page, not shown as a complete number", /analytics-failed/.test(page) && /analytics-truncated/.test(page) && (q.match(/failed\.push/g) ?? []).length >= 4 && /capped/.test(q));
+    check("response time reads only inquiries with an arrival time, and the range filter is on the date of the request", /\.filter\(\(l\) => l\.received_at\)/.test(q) && /gte\("request_date"/.test(q) && /lte\("request_date"/.test(q));
   }
 }
 

@@ -465,6 +465,7 @@ export function quickActions(role: Role, department: Department | null): QuickAc
   if (role === "admin") out.push({ label: "Assign a task", href: "/desk/assignments" }, { label: "Team workload", href: "/desk/workload" }, { label: "Team", href: "/team" });
   if (role === "inspector") out.push({ label: "Assigned tasks", href: "/desk/assignments" });
   if (role === "admin" || role === "inspector") out.push({ label: "Attendance", href: "/attendance" });
+  if (role === "admin" || role === "inspector") out.push({ label: "Lead analytics", href: "/desk/analytics" });
   if (role !== "inspector") out.push({ label: "Messages", href: "/messages" });
   return out.filter((a, i, all) => all.findIndex((b) => b.href === a.href) === i);
 }
