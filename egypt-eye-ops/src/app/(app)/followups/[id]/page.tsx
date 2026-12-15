@@ -24,6 +24,7 @@ import {
   inputClass,
 } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
+import { canOpenLinked } from "@/lib/messages";
 import { quotesForLead } from "@/lib/cost-queries";
 import { formatDate, todayInCairo } from "@/lib/dates";
 import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStage } from "@/lib/leads";
@@ -87,6 +88,11 @@ export default async function LeadPage({
         <Link href="/followups" className="text-sm font-semibold text-gold-dark underline">
           ← Follow-ups
         </Link>
+        {canOpenLinked(staff.role, "lead") ? (
+          <Link href={`/messages?kind=lead&link=${lead.id}`} data-testid="message-about" className="text-sm font-semibold text-gold-dark underline">
+            Message someone about this
+          </Link>
+        ) : null}
       </PageHeader>
       <Flash error={error} ok={ok} />
       <CreatedBy name={lead.created_by_name} at={lead.created_at} className="-mt-2 mb-4" />

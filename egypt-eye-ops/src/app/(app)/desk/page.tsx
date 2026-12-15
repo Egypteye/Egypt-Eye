@@ -6,8 +6,11 @@ import { FollowupsSection, type FollowupParams } from "@/components/FollowupsSec
 import { countAssigned, groupByRecurrence } from "@/lib/assignments";
 import { myAssignedWork, myDepartmentTasks } from "@/lib/assignment-queries";
 import { AttendanceCard } from "@/components/AttendanceCard";
+import { MessagesCard } from "@/components/MessagesCard";
 import { hasAttendance } from "@/lib/attendance";
 import { myAttendance } from "@/lib/attendance-queries";
+import { messagePeople, myMessages } from "@/lib/message-queries";
+import { hasMessages } from "@/lib/messages";
 import { requireStaff } from "@/lib/auth";
 import { dueBucket, formatDate, todayInCairo } from "@/lib/dates";
 import { KIND_LABELS, deskScope, groupByKind, quickActions, sortWork, summarize, type WorkItem } from "@/lib/desk";
@@ -30,13 +33,15 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const today = todayInCairo();
   const scope = deskScope(staff.role, staff.department);
   const attendanceOn = hasAttendance(staff.role);
+  const messagesOn = hasMessages(staff.role);
   const nowMs = Date.now();
-  const [desk, recent, assigned, teamTasks, attendance] = await Promise.all([
+  const [desk, recent, assigned, teamTasks, attendance, inbox] = await Promise.all([
     loadDesk(supabase, { userId: staff.userId, role: staff.role, department: staff.department }, today),
     myRecentActivity(supabase, staff.userId),
     myAssignedWork(supabase, staff.userId, today),
     canWorkTasks(staff.role) ? myDepartmentTasks(supabase, staff.userId) : Promise.resolve({ tasks: [], failed: false }),
     attendanceOn ? myAttendance(supabase, staff.userId, `${today.slice(0, 7)}-01`) : Promise.resolve(null),
+    messagesOn ? Promise.all([myMessages(supabase), messagePeople(supabase)]) : Promise.resolve(null),
   ]);
   const failedParts = [...desk.failed, ...(assigned.failed ? ["assigned tasks"] : []), ...(teamTasks.failed ? ["department tasks"] : [])];
   const mine = countAssigned(assigned.items);
@@ -111,6 +116,15 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
         {attendance ? (
           <AttendanceCard rows={attendance.rows} dayOff={attendance.dayOff} today={today} nowMs={nowMs} returnTo="/desk" failed={attendance.failed} />
+        ) : null}
+
+        {inbox ? (
+          <MessagesCard
+            rows={inbox[0].rows}
+            names={new Map(inbox[1].people.map((p) => [p.user_id, p.name]))}
+            me={staff.userId}
+            failed={inbox[0].failed || inbox[1].failed}
+          />
         ) : null}
 
         {canSeeFollowups(staff.role) ? <FollowupsSection supabase={supabase} staff={staff} params={followupParams} /> : null}

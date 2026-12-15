@@ -24,6 +24,7 @@ import {
 } from "@/components/ui";
 import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
+import { canOpenLinked } from "@/lib/messages";
 import { latestQuote, quoteGap, type CostLine, type Quote } from "@/lib/costs";
 import { costsForBooking, quotesForLead } from "@/lib/cost-queries";
 import { formatDate, formatTime, todayInCairo } from "@/lib/dates";
@@ -105,6 +106,11 @@ export default async function BookingPage({
         <Link href="/bookings" className="text-sm font-semibold text-gold-dark underline">
           ← All bookings
         </Link>
+        {canOpenLinked(staff.role, "booking") ? (
+          <Link href={`/messages?kind=booking&link=${booking.id}`} data-testid="message-about" className="text-sm font-semibold text-gold-dark underline">
+            Message someone about this
+          </Link>
+        ) : null}
       </PageHeader>
       <Flash error={error} ok={ok} />
       <CreatedBy name={booking.created_by_name} at={booking.created_at} className="-mt-2 mb-4" />

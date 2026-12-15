@@ -19,6 +19,7 @@ import { AGING_DAYS, bookingWork, bucketFor, deskScope, groupByKind, leadWork, o
 import { DAY_OFF, countAssigned, deskAssignments, groupByRecurrence, occurrencesBetween, occursOn, scheduleLabel, summarizeAssignment, weekdayOf, workingDayOnOrAfter, type Assignment, type Completion } from "../src/lib/assignments";
 import { digitsOf, sameNumber, telLink, whatsappLink } from "../src/lib/phone";
 import { EXPECTED_WEEK_MINUTES, cairoToIso, canCorrectAttendance, canSeeAllAttendance, countedMinutes, dayOffOf, formatMinutes, hasAttendance, monthRange, runningSession, sessionState, staleSessions, totalsFor, weekRange, workingDaysIn, type AttendanceRow } from "../src/lib/attendance";
+import { MESSAGE_ROLES, canLinkBetween, canOpenLinked, conversations, hasMessages, isLinkKind, linkHref, preview, threadWith, unreadCount, type MessageRow } from "../src/lib/messages";
 import { isActive } from "../src/lib/nav";
 import { PIPELINE_VIEWS, buildPipeline, countByView, filterPipeline, serviceGaps, sortPipeline, viewOfStage, type PipelineBooking } from "../src/lib/pipeline";
 import { completedTotals, filterCompleted, resolveCompletedWindow, type CompletedRow } from "../src/lib/completed";
@@ -905,7 +906,7 @@ check("the desk puts the most important work first: priority, then overdue befor
 check("summary counts overdue, due today, waiting and aging work separately", (() => { const s = summarize([...dFu, ...dBw]); return eq(s.overdue, 1) && eq(s.dueToday, 1) && eq(s.waiting, 1); })());
 check("grouping keeps the declared kind order and drops empty groups", eq(groupByKind([...dFu, ...dBw]).map((g) => g.kind).join(), "followup_due,booking_no_price,awaiting_deposit"));
 check("Marketing's desk has no generated work until their records exist; the Photo Editor sees only photo editing; the Inspector is read-only", eq(deskScope("marketing", null).kinds.length, 0) && eq(deskScope("photo_editor", null).kinds.join(), "photos_to_edit") && eq(deskScope("inspector", null).readOnly, true) && eq(deskScope("admin", null).readOnly, false) && eq(deskScope("reservations", "operations").label, "Operations") && !deskScope("operations", null).kinds.includes("followup_due") && !deskScope("reservations", null).kinds.includes("day_not_ready"));
-check("quick actions follow the role: Operations gets Today's services, Reservations gets Add a lead, the Photo Editor only the queue, Marketing no bookings links", quickActions("operations", null).some((a) => a.href === "/ops") && !quickActions("operations", null).some((a) => a.href === "/followups/new") && quickActions("reservations", null).some((a) => a.href === "/followups/new") && eq(quickActions("photo_editor", null).map((a) => a.href).join(), "/photos") && !quickActions("marketing", null).some((a) => a.href === "/" || a.href === "/ops" || a.href === "/bookings"));
+check("quick actions follow the role: Operations gets Today's services, Reservations gets Add a lead, the Photo Editor only the queue and Messages, Marketing no bookings links", quickActions("operations", null).some((a) => a.href === "/ops") && !quickActions("operations", null).some((a) => a.href === "/followups/new") && quickActions("reservations", null).some((a) => a.href === "/followups/new") && eq(quickActions("photo_editor", null).map((a) => a.href).join(), "/photos,/messages") && !quickActions("marketing", null).some((a) => a.href === "/" || a.href === "/ops" || a.href === "/bookings"));
 const deskSrc = read("src/lib/desk.ts");
 const deskQ = read("src/lib/desk-queries.ts");
 check("the desk stores nothing: no insert, update or delete anywhere in its files, and no migration for D1", !/\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(deskSrc + deskQ) && !/ee_desk|ee_work/i.test(deskSrc + deskQ));
@@ -1084,6 +1085,49 @@ check("Reservations quick actions: Add a lead or booking and Open Leads; only Ad
     check("the Attendance page sends away anyone who has neither their own attendance nor the right to review", /if \(!own && !all\) redirect\("\/desk"\)/.test(pg));
     check("the desk shows the attendance card only to people who have attendance", /attendanceOn \? myAttendance/.test(read("src/app/(app)/desk/page.tsx")) && quickActions("admin", null).some((a) => a.href === "/attendance") && quickActions("inspector", null).some((a) => a.href === "/attendance") && !quickActions("reservations", "reservations").some((a) => a.href === "/attendance"));
     check("every attendance action starts with requireStaff and re-checks the role first", (read("src/app/(app)/attendance/actions.ts").match(/await requireStaff\(\)/g) ?? []).length === 6 && (read("src/app/(app)/attendance/actions.ts").match(/canCorrectAttendance\(staff\.role\)/g) ?? []).length === 4);
+  }
+}
+
+// D4 internal messages
+{
+  const m20 = read("supabase/020_messages.sql");
+  const code20 = m20.replace(/--[^\n]*/g, "");
+  const msg = (o: Partial<MessageRow>): MessageRow => ({ id: "m", sender_id: "a", recipient_id: "b", body: "hi", link_kind: null, link_id: null, link_label: null, created_at: "2026-12-14T10:00:00Z", read_at: null, ...o });
+  check("who has messages: Admin, Reservations, Operations, Marketing, Photo Editor; the read-only Inspector has none", MESSAGE_ROLES.length === 5 && hasMessages("admin") && hasMessages("reservations") && hasMessages("operations") && hasMessages("marketing") && hasMessages("photo_editor") && !hasMessages("inspector"));
+  check("a booking can be linked only between people who can both open it (Admin, Reservations, Operations)", canLinkBetween("reservations", "operations", "booking") && canLinkBetween("admin", "reservations", "booking") && !canLinkBetween("reservations", "marketing", "booking") && !canLinkBetween("photo_editor", "admin", "booking"));
+  check("an inquiry can be linked only between Admin and Reservations", canLinkBetween("admin", "reservations", "lead") && canLinkBetween("reservations", "admin", "lead") && !canLinkBetween("reservations", "operations", "lead") && !canLinkBetween("operations", "admin", "lead") && canOpenLinked("admin", "lead") && !canOpenLinked("operations", "lead"));
+  check("only a booking or an inquiry is a link kind", isLinkKind("booking") && isLinkKind("lead") && !isLinkKind("customer") && !isLinkKind("") && !isLinkKind(undefined));
+  check("a linked booking opens by its reference, an inquiry by its id", linkHref("booking", "id1", "EE-1042") === "/bookings/EE-1042" && linkHref("lead", "id1", "Inquiry from Alma") === "/followups/id1");
+  {
+    const rows = [
+      msg({ id: "1", sender_id: "me", recipient_id: "x", created_at: "2026-12-14T09:00:00Z", body: "first to x" }),
+      msg({ id: "2", sender_id: "x", recipient_id: "me", created_at: "2026-12-14T09:05:00Z", body: "x replies" }),
+      msg({ id: "3", sender_id: "y", recipient_id: "me", created_at: "2026-12-14T10:00:00Z", body: "y writes" }),
+      msg({ id: "4", sender_id: "y", recipient_id: "me", created_at: "2026-12-14T10:30:00Z", body: "y again", read_at: "2026-12-14T11:00:00Z" }),
+      msg({ id: "5", sender_id: "p", recipient_id: "q", body: "someone else's" }),
+    ];
+    const c = conversations(rows, "me");
+    check("conversations: one per person, newest first, someone else's messages never included", c.length === 2 && c[0].with === "y" && c[1].with === "x" && c[0].last.id === "4");
+    check("unread counts only messages TO me that I have not read", unreadCount(rows, "me") === 2 && c[0].unread === 1 && c[1].unread === 1 && unreadCount(rows, "x") === 1 && unreadCount([msg({ sender_id: "me", recipient_id: "x" })], "me") === 0);
+    check("a thread holds only the two people's messages, oldest first", threadWith(rows, "me", "x").map((m) => m.id).join() === "1,2" && threadWith(rows, "me", "y").map((m) => m.id).join() === "3,4" && threadWith(rows, "me", "p").length === 0);
+  }
+  check("a preview is one short line", preview("a\n\nb   c") === "a b c" && preview("x".repeat(200)).length === 80 && preview("x".repeat(200)).endsWith("…"));
+  check("migration 020 is additive: no drop, truncate or change to an existing table", !/drop\s+table|drop\s+column|truncate|alter\s+table\s+public\.ee_(staff|bookings|clients|leads|booking_days|attendance)/i.test(code20));
+  check("nobody writes messages directly: the app role has SELECT only", /grant select on public\.ee_messages to authenticated/.test(m20) && !/grant[^;]*\b(insert|update|delete)\b[^;]*on public\.ee_messages/.test(m20));
+  check("only the sender and the recipient can read a message: no Admin or Inspector exception", /ee_messages_select[\s\S]*sender_id = auth\.uid\(\) or recipient_id = auth\.uid\(\)/.test(m20) && !/ee_messages_select[^;]*\b(admin|inspector)\b/.test(code20) && (m20.match(/enable row level security/g) ?? []).length === 1);
+  check("a linked record must be openable by BOTH people, checked in the database", (m20.match(/Both people must be able to open/g) ?? []).length === 2 && /Only a booking or an inquiry can be linked/.test(m20) && /That record does not exist/.test(m20));
+  check("a message is 1 to 2000 characters, never to yourself, and only to an active team member", /between 1 and 2000/.test(m20) && /ee_messages_not_self check \(sender_id <> recipient_id\)/.test(m20) && /That person cannot receive messages/.test(m20) && /Choose someone else to message/.test(m20));
+  check("only the recipient can mark messages read, and only the read time changes", /update public\.ee_messages\s+set read_at = now\(\)\s+where recipient_id = auth\.uid\(\)/.test(m20) && (code20.match(/update public\.ee_messages/g) ?? []).length === 1 && !/delete from public\.ee_messages/.test(code20));
+  check("the directory returns name, role and job title, never an email address", /returns table \(user_id uuid, name text, role text, job_title text\)/.test(m20) && !/s\.email,/.test(code20.replace(/split_part\(s\.email, '@', 1\)/g, "")));
+  check("every function has a fixed search_path and none is open to anon", (m20.match(/set search_path = public, pg_temp/g) ?? []).length === (m20.match(/^create or replace function/gm) ?? []).length && (m20.match(/security definer/g) ?? []).length === 3 && !/grant execute[^;]*to anon/.test(m20));
+  {
+    const appSrc = [read("src/app/(app)/messages/actions.ts"), read("src/app/(app)/messages/page.tsx"), read("src/lib/message-queries.ts"), read("src/components/MessagesCard.tsx")].join("\n");
+    check("the app never writes the messages table directly: only the database functions", !/from\("ee_messages"\)\s*\.\s*(insert|update|delete|upsert)/.test(appSrc) && /rpc\("ee_send_message"/.test(appSrc) && /rpc\("ee_mark_read"/.test(appSrc));
+    check("every message action starts with requireStaff and re-checks the role first", (read("src/app/(app)/messages/actions.ts").match(/await requireStaff\(\)/g) ?? []).length === 2 && (read("src/app/(app)/messages/actions.ts").match(/hasMessages\(staff\.role\)/g) ?? []).length === 2);
+    check("the Messages page sends away anyone who has no messages", /if \(!hasMessages\(staff\.role\)\) redirect\("\/desk"\)/.test(read("src/app/(app)/messages/page.tsx")));
+    check("opening a conversation never marks it read by itself (no write while rendering)", !/rpc\("ee_mark_read"/.test(read("src/app/(app)/messages/page.tsx")) && !/rpc\(/.test(read("src/components/MessagesCard.tsx")));
+    check("the desk shows the messages card only to people who have messages; the Inspector gets no Messages action", /messagesOn \? Promise\.all/.test(read("src/app/(app)/desk/page.tsx")) && quickActions("admin", null).some((a) => a.href === "/messages") && quickActions("photo_editor", null).some((a) => a.href === "/messages") && quickActions("reservations", "reservations").some((a) => a.href === "/messages") && !quickActions("inspector", null).some((a) => a.href === "/messages"));
+    check("the booking and inquiry pages offer 'Message someone about this' only to people who can open the record", /canOpenLinked\(staff\.role, "booking"\)/.test(read("src/app/(app)/bookings/[ref]/page.tsx")) && /canOpenLinked\(staff\.role, "lead"\)/.test(read("src/app/(app)/followups/[id]/page.tsx")));
   }
 }
 
