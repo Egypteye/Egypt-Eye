@@ -114,8 +114,8 @@ try {
     expect(/Urgent/.test(t) && /Overdue/.test(t) && /Yours/.test(t) && /Call about the photoshoot/.test(t), `item: ${t}`);
     expect((await it.getAttribute("href")) === `/followups/${leadA}`, "wrong link");
     await it.click();
-    await page.waitForLoadState("networkidle");
-    expect(page.url().includes(`/followups/${leadA}`), "did not open the lead");
+    await page.waitForURL(`**/followups/${leadA}`, { timeout: 15000 }).catch(() => undefined);
+    expect(page.url().includes(`/followups/${leadA}`), `did not open the lead: ${page.url()}`);
   });
   await step("the unpriced booking needs a price; the deposit booking is flagged unconfirmed", async () => {
     await desk(page, "/desk/work");
@@ -149,7 +149,7 @@ try {
   await step("Recent activity shows the person's own change from the existing history", async () => {
     await desk(page);
     const t = await bodyText(page);
-    expect(/My recent activity/.test(t) && /(Total price|Booking created|Inquiry recorded)/.test(t), `activity: ${t.slice(0, 300)}`);
+    expect(/My recent activity/i.test(t) && /(Total price|Booking created|Inquiry recorded)/.test(t) && !/Booking set to [0-9a-f]{8}-/.test(t), `activity: ${t.slice(0, 300)}`);
   });
 
   console.log("Confirming the booking hands it to Operations");

@@ -138,6 +138,8 @@ export async function myRecentActivity(db: Db, userId: string): Promise<MyActivi
     .from("ee_changes")
     .select("id, created_at, entity, kind, field, old_value, new_value, day_date, ref, lead_id")
     .eq("by_user", userId)
+    // The link from a lead to its booking is bookkeeping (it reads as a raw id), not something a person did.
+    .or("field.is.null,field.neq.booking_id")
     .order("created_at", { ascending: false })
     .limit(8);
   if (error) return [];
