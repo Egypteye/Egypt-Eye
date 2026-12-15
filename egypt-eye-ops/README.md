@@ -2,7 +2,7 @@
 
 A small web app for Egypt Eye Travel & Tours. It does nine things and nothing else:
 
-1. **Home** — the first page after signing in: a personal welcome, a quote of the day, the company vision, daily objectives, announcements, extra missions with bonuses, events and quick links.
+1. **Home** — the first page after signing in: a personal welcome, a quote of the day, the company vision, your achievements, the next company meeting, announcements, bonus opportunities, your private notes and suggestions to management. (No work items: those are in My Desk.)
 2. **Customers** — one permanent profile per person, started with a name and filled in over time; the same profile is used by follow-ups, bookings, on-ground and marketing.
 3. **Bookings** — create a booking for a new or existing client; one or more days; price, deposit, balance.
 4. **Today** — the daily operations view: who is being picked up, when, where, by whom, with the itinerary and important notes.
@@ -52,28 +52,42 @@ The same labels and order everywhere. Older addresses still work and lead to the
 
 ---
 
-## The Home page
+## The Home page (personal space)
 
-Everyone lands here after signing in (`/home`). The booking dashboard is still at `/` under **Dashboard**. It is a grid of
-soft pastel cards of different sizes on a computer, and one column on a phone.
+Everyone lands here after signing in (`/home`). Home is the employee's **personal** starting point: who they are here,
+where the company is heading, what they have been recognised for, what is new, and a private place for their own notes
+and ideas. It is deliberately **not** a work screen. Tasks, objectives, bookings, leads, follow-ups, attendance and
+reports live under **My Desk** and the other menu items, and none of them appears on Home. It is an uneven grid of soft
+pastel cards on a computer and a single column on a phone (the order on a phone is Welcome, Quote, Vision,
+Achievements, Next meeting, Announcements, Opportunities, Notes, Suggestions). The booking dashboard is still at `/`.
 
 | Card | What it does | Who changes it |
 |---|---|---|
-| **Welcome** | Photo, first name, job title and department, and *Good morning / afternoon / evening* by the time in Cairo. All of it comes from the person's own account. | Each person uploads their own photo (shrunk on their phone first and kept in a private storage bucket). Admin sets job titles on the **Team** page. |
-| **Quote of the day** | One short line, the same for everyone all day, changing at Cairo midnight. About 60 original lines, chosen by date, so there is nothing to type or schedule. | Edit `src/lib/quotes.ts` to change the list. |
-| **Egypt Eye Vision 2027** | A headline and a paragraph. Blank until management writes it. | Admin |
-| **Daily objectives** | Title, short description, optional due date, for everyone, one department or one person. Each person ticks their own as done. Management sees "3 of 6 done" and can close an objective. No points or scores. | Admin creates and closes; each person ticks their own |
-| **Announcements** | Title, message, date, for everyone, a department or selected people. Important ones are shaded red with a badge. | Admin |
-| **Extra missions and bonuses** | Title, description, who is eligible, optional bonus in Egyptian pounds, optional deadline, and how many people can take it (default 1). Someone can say *I'm interested* (which does not use up a place), or *Take it* (which does). They hand it in with a note; management approves it or sends it back with a note, and marks the bonus as paid when it is. No leaderboard, points or ranking. | Admin creates, reviews and confirms payment; people take, hand in and withdraw |
-| **Coming up** | Upcoming company events. | Admin |
-| **Quick links** | Only the pages that person's role can open. | Automatic |
+| **Welcome** | Photo, first name, job title, department, today's date and *Good morning / afternoon / evening* by the time in Cairo. | Each person uploads their own photo. Admin sets job titles on **Team**. |
+| **Quote of the day** | One short line, the same for everyone all day, changing at Cairo midnight (about 60 original lines in `src/lib/quotes.ts`, chosen by date). | Edit the list in code for now. Letting Admin manage quotes in the app is **not built yet**. |
+| **Egypt Eye Vision 2027** | The large card. A headline and a paragraph. Until management writes it, it says *Awaiting approval*: **no company targets, numbers or promises are invented**. | Admin |
+| **My achievements** | The person's own recognition (title, description, date, who recognised it), newest first. The whole card opens their full history at `/home/achievements`. No scores or points. | Admin awards, edits and hides (hiding takes it out of the person's history; nothing is deleted). Employees only read their own. |
+| **Next company meeting** | Title, date, start time, place, an optional join link (must be a web address), and a short description or agenda. A clean "no meeting scheduled" state when there is none. A cancelled meeting is shown as *Cancelled*, never silently dropped. Other upcoming events appear under "Also coming up". | Admin schedules, edits, reschedules and cancels. Nothing is created automatically. |
+| **Company announcements** | Pinned first, then newest. Title, category, a short preview; a click opens the full text at `/home/announcements/<id>`. Important ones are shaded. For everyone, a department or selected people. | Admin writes, **saves as a draft or publishes**, pins, archives and restores. A draft is invisible to employees, even by its address. |
+| **Extra achievements and bonus opportunities** | The existing missions: title, description and conditions, who is eligible, optional reward in Egyptian pounds, optional deadline, how many people can take it. Completed, full, closed and expired ones are shown muted and labelled. | Admin creates, reviews and marks the bonus paid; **nothing is ever awarded automatically**. |
+| **My notes** | A private notepad: write, edit, delete. Kept across sign-ins. Up to 100 notes of 2000 characters. | Only the author. **Management cannot read, edit, delete or create them**: the database has no rule that allows it. |
+| **Suggestions** | An employee writes a suggestion that goes **privately to management** and sees its status: *Submitted, Under review, Needs clarification, Approved, Rejected, Published*. They can answer a question from management. Ten a day at most. | Admin reviews (approve, reject, ask a question, answer), adds **internal comments the employee never sees**, decides whether an approved suggestion is **published** on Home (with or without the author's name, with a response), and may assign a bonus or recognition that stays unpaid until marked paid. Nothing is published automatically. |
 
-*Department* means the person's role: Management (admin), Reservations, On-Ground (operations), Marketing. Only
-**Admin** manages Home content. Everyone sees only what is meant for them: the database itself hides other people's
-objectives, announcements and missions, and only the places taken, not who took them, are visible to others.
-Objectives, announcements and missions are never deleted, only closed or taken off the page.
+The daily objectives that used to sit on Home moved, unchanged, to **My Desk → Daily objectives** (`/desk/objectives`);
+the tasks-due card is on **Today** (`/ops`) as before; the Home quick links were removed because the menu has them.
 
-Not built (kept simple on purpose): team spotlight and idea of the week.
+*Department* means the person's role: Management (admin), Reservations, On-Ground (operations), Marketing,
+Inspection, Photo Editing. Only **Admin** manages company content. Every active team member is an "employee" here.
+Permissions are enforced in the database (row-level rules and checked functions), not only by hiding buttons.
+
+Database changes (all additive, nothing deleted; a backup copy of the altered tables is in schema `ee_backup_p12`):
+`supabase/023_home_redesign.sql` (announcement category, pin and draft/publish; meeting fields on events; new tables
+`ee_achievements`, `ee_notes`, `ee_suggestions`, `ee_suggestion_comments` and the suggestion functions) and
+`supabase/024_home_redesign_grants.sql` (the privileges the screens need). The rules test is
+`supabase/tests/023_home_redesign_test.sql`; the browser test is `e2e/culture.mts` (plus the updated `e2e/home.mts`).
+
+Not built (on purpose, or waiting for you): Admin editing of the quote list in the app, a quote author field, a
+separate meeting history, and any automatic award or publication.
 
 ---
 
@@ -231,7 +245,7 @@ none of it. Migration `010_history.sql` (additive), rules test `supabase/tests/0
 title, an optional date and time, an optional person from the same department, and notes. People see and work **their own
 department's** tasks; Admin sees and works all of them (and can filter by department); the Inspector reads all and changes
 nothing; the Photo Editor has no tasks. Tasks are completed, reopened or **cancelled, never deleted**; the database
-stamps who completed a task and when. Tasks due today or overdue show as a small card on Home, Today and Follow-ups.
+stamps who completed a task and when. Tasks due today or overdue show as a small card on Today and Follow-ups.
 Follow-ups, service days and photo jobs are not tasks; they stay on their own records.
 
 **Calendar** (menu → *Calendar*): month, week and list views of what already exists, **nothing copied into a calendar
@@ -557,8 +571,10 @@ own tables are never touched) and can be hosted on a free Vercel project.
 | Completed Services | yes | yes | yes | restricted | yes | restricted |
 | Record a service day as completed | yes | yes | yes | no | no | no |
 | Reopen a completed day (with a reason) | **yes** | no | no | no | no | no |
-| Home page: see their own objectives, announcements and missions, tick objectives, take and hand in missions, set their own photo | yes | yes | yes | yes | yes | yes |
-| Home page: write the vision, create objectives, announcements, missions and events, review missions, confirm bonuses | **yes** | no | no | no | no | no |
+| Home page: see announcements meant for them, their own achievements, the next meeting; take and hand in missions; keep private notes; send and follow their own suggestions; set their own photo | yes | yes | yes | yes | yes | yes |
+| Daily objectives (My Desk): see their own and tick them | yes | yes | yes | yes | yes | yes |
+| Home page: write the vision, write/publish/pin/archive announcements, schedule or cancel meetings, award achievements, create missions and review them, review suggestions and decide to publish them, assign suggestion bonuses; create and close objectives | **yes** | no | no | no | no | no |
+| Read another person's private notes or private suggestions they did not send to you | **nobody** (notes) / Admin only (suggestions) | no | no | no | no | no |
 
 **Nobody can delete a customer or a booking.** Customers are *archived* (or *merged*), bookings are *cancelled with a reason*, so the
 history is never lost. A day can only be removed while the booking still has another day.

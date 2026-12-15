@@ -136,12 +136,12 @@ try {
     const t = await regionText(page, "tasks-today");
     expect(t.includes("E2E Cal call Maya") && t.includes("10:30"), `today list: ${t.slice(0, 200)}`);
   });
-  await step("the task shows on Home and on Today as due today", async () => {
-    for (const path of ["/home", "/ops"]) {
-      await page.goto(`${BASE}${path}`);
-      const t = await regionText(page, "tasks-due");
-      expect(t.includes("E2E Cal call Maya"), `${path} card: ${t.slice(0, 200)}`);
-    }
+  await step("the task shows on Today as due today, and no longer on Home (Home is the personal page)", async () => {
+    await page.goto(`${BASE}/ops`);
+    const t = await regionText(page, "tasks-due");
+    expect(t.includes("E2E Cal call Maya"), `Today card: ${t.slice(0, 200)}`);
+    await page.goto(`${BASE}/home`);
+    expect((await page.locator('[data-testid="tasks-due"]').count()) === 0, "Home still shows the tasks-due card");
   });
   await step("an overdue task is listed as overdue", async () => {
     await page.goto(`${BASE}/tasks`);
