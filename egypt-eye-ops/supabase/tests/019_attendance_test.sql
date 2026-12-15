@@ -190,12 +190,12 @@ begin
   rep := rep || pg_temp.t(106, 'admin', $q$select public.ee_attendance_set_day_off('{res}', 7::smallint)::text$q$, 'ERROR:weekday') || E'\n';
   rep := rep || pg_temp.t(107, 'admin', $q$select public.ee_attendance_set_day_off('{insp}', 1::smallint)::text$q$, 'ERROR:kept for') || E'\n';
   rep := rep || pg_temp.t(108, 'admin', $q$select public.ee_attendance_set_day_off('{cust}', 1::smallint)::text$q$, 'ERROR:kept for') || E'\n';
-  rep := rep || pg_temp.t(110, 'admin', $q$select count(*)::text from public.ee_attendance_people()$q$, 'VAL:6') || E'\n';
-  rep := rep || pg_temp.t(111, 'insp', $q$select count(*)::text from public.ee_attendance_people()$q$, 'VAL:6') || E'\n';
+  rep := rep || pg_temp.t(110, 'admin', $q$select count(*)::text from public.ee_attendance_people() p where p.user_id::text like '00000000-0000-4000-8000-0000000000a%'$q$, 'VAL:6') || E'\n';
+  rep := rep || pg_temp.t(111, 'insp', $q$select count(*)::text from public.ee_attendance_people() p where p.user_id::text like '00000000-0000-4000-8000-0000000000a%'$q$, 'VAL:6') || E'\n';
   rep := rep || pg_temp.t(112, 'res', $q$select count(*)::text from public.ee_attendance_people()$q$, 'VAL:0') || E'\n';
   rep := rep || pg_temp.t(113, 'photo', $q$select count(*)::text from public.ee_attendance_people()$q$, 'VAL:0') || E'\n';
   rep := rep || pg_temp.t(114, 'anon', $q$select count(*)::text from public.ee_attendance_people()$q$, 'ERROR') || E'\n';
-  rep := rep || pg_temp.t(115, 'admin', $q$select count(*)::text from public.ee_attendance_people() where name ~ '@' and false$q$, 'VAL:0') || E'\n';
+  rep := rep || pg_temp.t(115, 'admin', $q$select count(*)::text from public.ee_attendance_people() p where p.user_id::text like '00000000-0000-4000-8000-0000000000a%' and p.name = 't-ops@example.invalid'$q$, 'VAL:1') || E'\n';
   rep := rep || pg_temp.t(116, 'admin', $q$select count(*)::text from public.ee_attendance_people() where role = 'inspector'$q$, 'VAL:0') || E'\n';
 
   reset role;
