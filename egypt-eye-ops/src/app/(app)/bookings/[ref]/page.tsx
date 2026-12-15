@@ -24,7 +24,11 @@ import {
 } from "@/components/ui";
 import { DEPOSIT_HINT, depositNotConfirmed } from "@/lib/attention";
 import { requireStaff } from "@/lib/auth";
+import { WaitingPanel } from "@/components/WaitingPanel";
 import { canOpenLinked } from "@/lib/messages";
+import { messagePeople } from "@/lib/message-queries";
+import { marksFor } from "@/lib/waiting-queries";
+import { canMarkWaiting, canSeeWaiting, isLiveRecord } from "@/lib/waiting";
 import { latestQuote, quoteGap, type CostLine, type Quote } from "@/lib/costs";
 import { costsForBooking, quotesForLead } from "@/lib/cost-queries";
 import { formatDate, formatTime, todayInCairo } from "@/lib/dates";
@@ -83,6 +87,10 @@ export default async function BookingPage({
   const quotes: Quote[] = canSeeQuotes(staff.role) && fromLead ? await quotesForLead(supabase, fromLead.id).catch(() => []) : [];
   const lastQuote = latestQuote(quotes);
   const gap = quoteGap(quotes, booking.total_cents);
+  // Who the booking is waiting on: a failed read must not stop the booking page from opening.
+  const waitingOn = canSeeWaiting(staff.role, "booking")
+    ? await Promise.all([marksFor(supabase, "booking", booking.id), messagePeople(supabase)])
+    : null;
   const stamps = (
     [
       ["Created", booking.created_at],
@@ -134,6 +142,19 @@ export default async function BookingPage({
         <p className="mb-4 rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
           <strong>Cancelled.</strong> {booking.cancellation_reason}
         </p>
+      ) : null}
+
+      {waitingOn && (waitingOn[0].rows.length > 0 || canMarkWaiting(staff.role, "booking")) ? (
+        <WaitingPanel
+          kind="booking"
+          recordId={booking.id}
+          returnTo={here}
+          rows={waitingOn[0].rows}
+          failed={waitingOn[0].failed}
+          canWrite={canMarkWaiting(staff.role, "booking") && isLiveRecord("booking", booking.status)}
+          people={waitingOn[1].people}
+          me={{ userId: staff.userId, name: staff.name }}
+        />
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-5">

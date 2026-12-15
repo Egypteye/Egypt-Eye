@@ -6,6 +6,8 @@ import {
   leadWork,
   operationsWork,
   photoWork,
+  photosWithEditor,
+  waitingWork,
   type DeskBooking,
   type DeskLead,
   type DeskPhoto,
@@ -14,7 +16,10 @@ import {
 import { describeChange, type ChangeRow } from "./history";
 import { photoQueue } from "./photo-queries";
 import { canEditBookings, canSeeBookings, canSeeFollowups, canSeeQuotes, type Department, type Role } from "./roles";
+import { messagePeople } from "./message-queries";
+import { listLeadOwners } from "./queries";
 import { taskAssignees } from "./task-queries";
+import { openMarks } from "./waiting-queries";
 
 // Every read goes through the signed-in person's own database session, so the
 // database (row-level security) decides which rows they may see. This file only
@@ -68,7 +73,7 @@ export async function loadDesk(db: Db, who: Who, today: string): Promise<Desk> {
           .limit(1000)
       : null,
     wantsBookings && (kinds.has("needs_itinerary")) ? db.from("ee_day_items").select("booking_id").limit(10000) : null,
-    kinds.has("photos_to_edit") || kinds.has("photos_to_review") ? photoQueue(db).then((rows) => ({ rows: rows as unknown as DeskPhoto[], error: null as string | null })).catch((e: Error) => ({ rows: [] as DeskPhoto[], error: e.message })) : null,
+    kinds.has("photos_to_edit") || kinds.has("photos_to_review") || kinds.has("photos_with_editor") ? photoQueue(db).then((rows) => ({ rows: rows as unknown as DeskPhoto[], error: null as string | null })).catch((e: Error) => ({ rows: [] as DeskPhoto[], error: e.message })) : null,
     wantsLeads ? taskAssignees(db, "reservations").catch(() => []) : Promise.resolve([]),
   ]);
 
@@ -124,6 +129,32 @@ export async function loadDesk(db: Db, who: Who, today: string): Promise<Desk> {
       const rows = photoRes.rows;
       if (kinds.has("photos_to_edit")) items.push(...photoWork(rows, "edit", today));
       if (kinds.has("photos_to_review")) items.push(...photoWork(rows, "review", today));
+      if (kinds.has("photos_with_editor")) items.push(...photosWithEditor(rows, today));
+    }
+  }
+
+  // Records somebody marked as waiting. Admin and the Inspector see everyone's marks;
+  // everyone else sees the ones they put on themselves. A mark on a finished record is left out.
+  if (kinds.has("marked_waiting")) {
+    const marks = await openMarks(db);
+    if (marks.failed) failed.push("waiting marks");
+    else {
+      const seesAll = who.role === "admin" || who.role === "inspector";
+      const mine = marks.rows.filter((m) => seesAll || m.set_by === who.userId);
+      const bookingIds = mine.filter((m) => m.record_kind === "booking").map((m) => m.record_id);
+      const leadIds = mine.filter((m) => m.record_kind === "lead").map((m) => m.record_id);
+      const [bk, ld] = await Promise.all([
+        bookingIds.length ? db.from("ee_bookings").select("id, status").in("id", bookingIds) : null,
+        leadIds.length ? db.from("ee_leads").select("id, status").in("id", leadIds) : null,
+      ]);
+      if (bk?.error || ld?.error) failed.push("waiting marks");
+      const statuses = new Map<string, string>();
+      for (const r of (bk?.data ?? []) as { id: string; status: string }[]) statuses.set(`booking:${r.id}`, r.status);
+      for (const r of (ld?.data ?? []) as { id: string; status: string }[]) statuses.set(`lead:${r.id}`, r.status);
+      // Names come from the two team lists this person may read; anyone neither list shows is "A teammate".
+      const [msgPeople, leadOwners] = await Promise.all([messagePeople(db), listLeadOwners(db).catch(() => [])]);
+      const names = new Map<string, string>([...leadOwners.map((o) => [o.user_id, o.name] as const), ...msgPeople.people.map((p) => [p.user_id, p.name] as const)]);
+      items.push(...waitingWork(mine, statuses, who.userId, (id) => names.get(id) ?? "A teammate", today));
     }
   }
 

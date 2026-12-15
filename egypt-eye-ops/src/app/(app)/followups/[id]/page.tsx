@@ -24,7 +24,11 @@ import {
   inputClass,
 } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
+import { WaitingPanel } from "@/components/WaitingPanel";
 import { canOpenLinked } from "@/lib/messages";
+import { messagePeople } from "@/lib/message-queries";
+import { marksFor } from "@/lib/waiting-queries";
+import { canMarkWaiting, canSeeWaiting, isLiveRecord } from "@/lib/waiting";
 import { quotesForLead } from "@/lib/cost-queries";
 import { formatDate, todayInCairo } from "@/lib/dates";
 import { FOLLOWUP_OUTCOMES, FOLLOWUP_OUTCOME_LABELS, LEAD_STAGE_LABELS, leadStage } from "@/lib/leads";
@@ -75,6 +79,9 @@ export default async function LeadPage({
   const ownerName = owners.find((o) => o.user_id === lead.assigned_to)?.name ?? null;
   const matches = lead.status !== "booked" && !lead.client_id ? await leadClientMatches(supabase, lead) : [];
 
+  // Who the inquiry is waiting on: a failed read must not stop the page from opening.
+  const waitingOn = canSeeWaiting(staff.role, "lead") ? await Promise.all([marksFor(supabase, "lead", lead.id), messagePeople(supabase)]) : null;
+
   const tel = telLink(lead.phone);
   const wa = whatsappLink(lead.phone);
 
@@ -96,6 +103,19 @@ export default async function LeadPage({
       </PageHeader>
       <Flash error={error} ok={ok} />
       <CreatedBy name={lead.created_by_name} at={lead.created_at} className="-mt-2 mb-4" />
+
+      {waitingOn && (waitingOn[0].rows.length > 0 || canMarkWaiting(staff.role, "lead")) ? (
+        <WaitingPanel
+          kind="lead"
+          recordId={lead.id}
+          returnTo={`/followups/${lead.id}`}
+          rows={waitingOn[0].rows}
+          failed={waitingOn[0].failed}
+          canWrite={canMarkWaiting(staff.role, "lead") && isLiveRecord("lead", lead.status)}
+          people={waitingOn[1].people}
+          me={{ userId: staff.userId, name: staff.name }}
+        />
+      ) : null}
 
       {/* The paper list's columns, at a glance. */}
       <Card className="mb-4">

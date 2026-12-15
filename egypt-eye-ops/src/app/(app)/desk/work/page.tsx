@@ -9,18 +9,19 @@ import { loadDesk } from "@/lib/desk-queries";
 
 export const metadata: Metadata = { title: "All my work" };
 
-export default async function AllWorkPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+export default async function AllWorkPage({ searchParams }: { searchParams: Promise<{ kind?: string; waiting?: string }> }) {
   const { supabase, staff } = await requireStaff();
-  const { kind } = await searchParams;
+  const { kind, waiting } = await searchParams;
+  const onlyWaiting = waiting === "1";
   const only = (WORK_KINDS as readonly string[]).includes(kind ?? "") ? (kind as WorkKind) : null;
   const scope = deskScope(staff.role, staff.department);
   const desk = await loadDesk(supabase, { userId: staff.userId, role: staff.role, department: staff.department }, todayInCairo());
-  const items = sortWork(desk.items.filter((i) => !only || i.kind === only));
+  const items = sortWork(desk.items.filter((i) => (!only || i.kind === only) && (!onlyWaiting || i.bucket === "blocked")));
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-ink">{only ? KIND_LABELS[only] : "All my work"}</h1>
+          <h1 className="text-2xl font-bold text-ink">{only ? KIND_LABELS[only] : onlyWaiting ? "Waiting on others" : "All my work"}</h1>
           <p className="text-sm text-ink-soft">{scope.label} · {items.length} {items.length === 1 ? "item" : "items"}, most important first</p>
         </div>
         <Link href="/desk" className="text-sm font-semibold text-gold-dark underline">Back to My Desk</Link>

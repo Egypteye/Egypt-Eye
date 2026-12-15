@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from "./dates";
 import { canSeeBookings, type Department, type Role } from "./roles";
+import { isLiveRecord, waitHref, type WaitRow } from "./waiting";
 
 // My Desk: the work that is waiting for a person, READ FROM THE REAL RECORDS.
 //
@@ -28,6 +29,8 @@ export const WORK_KINDS = [
   "needs_itinerary",
   "photos_to_edit",
   "photos_to_review",
+  "marked_waiting",
+  "photos_with_editor",
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -43,6 +46,8 @@ export const KIND_LABELS: Record<WorkKind, string> = {
   needs_itinerary: "Bookings needing an itinerary",
   photos_to_edit: "Photos to edit",
   photos_to_review: "Photos ready to review",
+  marked_waiting: "Marked as waiting",
+  photos_with_editor: "Photos with the editor",
 };
 
 /** What the person does next, in a few words. */
@@ -58,6 +63,8 @@ export const KIND_ACTIONS: Record<WorkKind, string> = {
   needs_itinerary: "Prepare the itinerary",
   photos_to_edit: "Edit the photos",
   photos_to_review: "Review and deliver the photos",
+  marked_waiting: "Follow up with whoever it is waiting on",
+  photos_with_editor: "Wait for the editor, or ask how it is going",
 };
 
 export type Bucket = "overdue" | "today" | "upcoming" | "open" | "blocked";
@@ -161,8 +168,8 @@ export function sortWork(items: WorkItem[]): WorkItem[] {
 
 export type DeskScope = { kinds: WorkKind[]; label: string; readOnly: boolean };
 
-const RESERVATIONS_KINDS: WorkKind[] = ["followup_due", "lead_needs_quote", "booking_no_price", "deposit_not_confirmed", "booking_no_dates", "lead_no_followup", "awaiting_deposit", "photos_to_review"];
-const OPERATIONS_KINDS: WorkKind[] = ["day_not_ready", "needs_itinerary", "photos_to_review"];
+const RESERVATIONS_KINDS: WorkKind[] = ["followup_due", "lead_needs_quote", "booking_no_price", "deposit_not_confirmed", "booking_no_dates", "lead_no_followup", "awaiting_deposit", "photos_to_review", "marked_waiting", "photos_with_editor"];
+const OPERATIONS_KINDS: WorkKind[] = ["day_not_ready", "needs_itinerary", "photos_to_review", "marked_waiting"];
 
 /**
  * Which kinds of work appear on a person's desk. The database still decides which
@@ -353,6 +360,66 @@ export function photoWork(rows: DeskPhoto[], mode: "edit" | "review", today: str
           dueOn: r.overdue ? addDays(today, -1) : null,
           since: (r.editing_started_at ?? r.completed_at ?? r.last_date ?? null)?.slice(0, 10) ?? null,
           base: r.overdue ? "high" : "normal",
+        },
+        today,
+      ),
+    );
+}
+
+/**
+ * Photos the Photo Editor has not finished: the booking's team is WAITING on
+ * the editor, so they sit under "Waiting on others", never in anyone's overdue work.
+ */
+export function photosWithEditor(rows: DeskPhoto[], today: string): WorkItem[] {
+  return rows
+    .filter((r) => r.status === "waiting_for_editing" || r.status === "editing")
+    .map((r) =>
+      mk(
+        {
+          key: `photos_with_editor:${r.job_id}`,
+          kind: "photos_with_editor",
+          title: `${r.first_name} · ${r.ref}`,
+          detail: r.status === "editing" ? "The editor is working on it" : "Not started yet",
+          href: `/photos`,
+          owner: "Photo editor",
+          mine: false,
+          dueOn: null,
+          since: (r.editing_started_at ?? r.completed_at ?? r.last_date ?? null)?.slice(0, 10) ?? null,
+          base: r.overdue ? "high" : "normal",
+          bucketOverride: "blocked",
+          waitingOn: "The photo editor",
+        },
+        today,
+      ),
+    );
+}
+
+/** One open mark as My Desk needs it (a WaitRow). */
+export type DeskMark = Pick<WaitRow, "id" | "record_kind" | "record_id" | "record_label" | "on_label" | "note" | "set_by" | "set_at">;
+
+/**
+ * Records somebody has marked as waiting. A mark on a record that is finished (or that
+ * this person can no longer read) is not shown, so a completed booking never lingers.
+ * `statuses` is keyed `kind:id`; `nameOf` turns a person's id into a name.
+ */
+export function waitingWork(marks: DeskMark[], statuses: ReadonlyMap<string, string>, me: string, nameOf: (id: string) => string, today: string): WorkItem[] {
+  return marks
+    .filter((m) => isLiveRecord(m.record_kind, statuses.get(`${m.record_kind}:${m.record_id}`)))
+    .map((m) =>
+      mk(
+        {
+          key: `marked_waiting:${m.id}`,
+          kind: "marked_waiting",
+          title: m.record_label,
+          detail: m.note?.trim() || KIND_ACTIONS.marked_waiting,
+          href: waitHref(m.record_kind, m.record_id, m.record_label),
+          owner: m.set_by === me ? "You" : nameOf(m.set_by),
+          mine: m.set_by === me,
+          dueOn: null,
+          since: m.set_at.slice(0, 10),
+          base: "normal",
+          bucketOverride: "blocked",
+          waitingOn: m.on_label,
         },
         today,
       ),

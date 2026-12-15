@@ -181,7 +181,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         {waiting.length > 0 ? (
           <Card title={`Waiting on others (${waiting.length})`} className="md:col-span-3">
             <ul className="space-y-2">{waiting.slice(0, PER_CARD).map((i) => <WorkRow key={i.key} item={i} />)}</ul>
-            {waiting.length > PER_CARD ? <p className="mt-2 text-xs"><Link href="/desk/work?kind=awaiting_deposit" className="font-semibold text-gold-dark underline">See all {waiting.length}</Link></p> : null}
+            {waiting.length > PER_CARD ? <p className="mt-2 text-xs"><Link href="/desk/work?waiting=1" className="font-semibold text-gold-dark underline">See all {waiting.length}</Link></p> : null}
           </Card>
         ) : null}
 
