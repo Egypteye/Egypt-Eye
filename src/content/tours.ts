@@ -33,6 +33,7 @@ export const tours: Tour[] = [
     badge: "5-Star Dahabiya",
     imageLabel: "Nile Cruise",
     imageTone: "nile",
+    image: "/photos/tours/dahabiya-cruise-aerial.jpg",
     description:
       "Board a 5-star luxury dahabiya in Aswan and sail north along the Nile to Luxor over three nights. The river days stop at Kom Ombo and Edfu temples, the sandstone quarries at Gebel el-Silsila and the lock at Esna, with meals served on board and evenings of music, a folkloric show and a galabeya party. The boat has 10 accommodation units, panoramic windows, an indoor restaurant and lounge, an outdoor sundeck, an upper jacuzzi deck and free Wi-Fi.",
     highlights: [
@@ -96,6 +97,7 @@ export const tours: Tour[] = [
     badge: "5-Star Dahabiya",
     imageLabel: "Nile Cruise",
     imageTone: "nile",
+    image: "/photos/tours/dahabiya-cruise-night-deck.jpg",
     description:
       "Start in Luxor and sail south to Aswan over four nights on a 5-star luxury dahabiya. The route passes the Esna lock, the temples at Esna, Edfu and Kom Ombo, the sandstone quarries at Gebel el-Silsila and El Kab, with meals on board throughout and evenings of music, a folkloric show and a galabeya party. The boat has 10 accommodation units, panoramic windows, an indoor restaurant and lounge, an outdoor sundeck, an upper jacuzzi deck and free Wi-Fi.",
     highlights: [
