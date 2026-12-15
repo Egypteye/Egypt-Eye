@@ -244,7 +244,7 @@ export function describeOutfits(choices: readonly OutfitChoice[]): string {
  * so now, and nothing in this codebase tracks dress stock.
  */
 export const OUTFIT_INCLUDED_NOTE =
-  "Every outfit in the collection is included in the price — choosing one does not change what you pay.";
+  "Every outfit in the collection is included in the price, so choosing one does not change what you pay.";
 
 export const OUTFIT_PREFERENCE_NOTE =
   "We note your choice and have it ready for you. If anything is unavailable on the day we will contact you before your shoot.";

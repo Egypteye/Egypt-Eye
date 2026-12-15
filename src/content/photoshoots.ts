@@ -10,7 +10,49 @@ import { FLYING_DRESS_OUTFITS } from "./outfitCollection";
 // reasoning for every value in it, including why the men's outfits are
 // photo-less and why `BronZey` keeps its capital.
 
+/**
+ * The times the Sand Dunes and Fayoum shoots offer, and the add-ons all three
+ * sell. The rooftop keeps its own list below, which stops at 3pm because the
+ * roof closes at four and a session runs 30-45 minutes; the Studio currently
+ * offers it a 4pm slot the roof cannot accommodate, which is flagged to the
+ * owner rather than copied in here.
+ *
+ * SANITY IS THE AUTHORITY FOR BOTH. These are the fallback, and they exist
+ * because the fallback is not theoretical: a cold lambda whose first Sanity
+ * fetch fails renders from this file, and that is exactly what the Fayoum
+ * checkout did for the first minute after a deploy. With these fields absent
+ * it served a free-text "Time of day" box and no add-ons at all — the booking
+ * form quietly missing two of its sections, on the page that takes the money.
+ *
+ * Kept in step with the Studio deliberately, for the same reason the prices
+ * below were corrected against it: a fallback that disagrees with the CMS is
+ * invisible until the moment it is load-bearing.
+ */
+const FLYING_DRESS_TIME_SLOTS = [
+  "7:00 AM",
+  "8:00 AM",
+  "9:00 AM",
+  "10:00 AM",
+  "11:00 AM",
+  "12:00 PM",
+  "1:00 PM",
+  "2:00 PM",
+  "3:00 PM",
+  "4:00 PM",
+];
 
+/**
+ * Only the fixed-price add-ons, and that is the rule rather than the current
+ * contents. Light makeup, the hairdresser and the custom dress are all quoted
+ * "from", and a price that moves after payment is the one thing the deposit
+ * flow must never do — they stay in each product's `addOns` prose and are
+ * handled by enquiry. See lib/booking/extras.ts.
+ */
+const FLYING_DRESS_EXTRAS = [
+  { label: "Full Makeup", priceUsd: 45 },
+  { label: "2 Instagram Reels", priceUsd: 25 },
+  { label: "Extra Dress", priceUsd: 99 },
+];
 
 // Photoshoot Packages — Egypt Eye's signature products.
 
@@ -96,6 +138,8 @@ export const photoshoots: Photoshoot[] = [
     // The dress collection. The same one for all three Flying Dress products;
     // switch any off per product in the Studio.
     outfits: FLYING_DRESS_OUTFITS,
+    timeSlots: FLYING_DRESS_TIME_SLOTS,
+    extras: FLYING_DRESS_EXTRAS,
     title: "Sand Dunes Flying Dress Photoshoot",
     duration: "1 hour",
     // Verified against the live Sanity dataset (project eoashi0y, production)
@@ -161,6 +205,8 @@ export const photoshoots: Photoshoot[] = [
     // The dress collection. The same one for all three Flying Dress products;
     // switch any off per product in the Studio.
     outfits: FLYING_DRESS_OUTFITS,
+    timeSlots: FLYING_DRESS_TIME_SLOTS,
+    extras: FLYING_DRESS_EXTRAS,
     title: "Fayoum Flying Dress Photoshoot",
     duration: "1 hour",
     // Verified against the live Sanity dataset (project eoashi0y, production)
@@ -441,15 +487,9 @@ export const photoshoots: Photoshoot[] = [
       "2:00 PM",
       "3:00 PM",
     ],
-    // Only the fixed-price add-ons. Light makeup, the hairdresser and the
-    // custom dress are all quoted "from", and a price that moves after payment
-    // is the one thing the deposit flow must never do \u2014 they stay in `addOns`
-    // as prose and are handled by enquiry.
-    extras: [
-      { label: "Full Makeup", priceUsd: 45 },
-      { label: "2 Instagram Reels", priceUsd: 25 },
-      { label: "Extra Dress", priceUsd: 99 },
-    ],
+    // The same three add-ons as the other two shoots; the rule for what may
+    // live here is on FLYING_DRESS_EXTRAS.
+    extras: FLYING_DRESS_EXTRAS,
     // `bookable` is deliberately absent, as it is on every other entry here.
     // The listing renders only Sanity documents, but the product PAGE falls
     // back to this entry, so a bookable local copy would take real deposits at

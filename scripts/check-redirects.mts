@@ -19,6 +19,10 @@ import ptr, { type Key } from "next/dist/compiled/path-to-regexp/index.js";
 
 const { pathToRegexp, compile } = ptr;
 import { redirectRules, type RedirectRule } from "../src/content/redirectRules";
+import { FLYING_DRESSES_HOST } from "../src/lib/brand/flyingDressesHost";
+import { brand as flyingDressesBrand } from "../src/content/flyingDresses";
+
+const FLYING_DRESSES_URL = flyingDressesBrand.url;
 
 const errors: string[] = [];
 function ok(label: string, condition: boolean) {
@@ -146,6 +150,52 @@ for (const slug of [
   ok(
     `/2024/05/03/${slug} falls through to /stories/${slug}, which does not exist — a 301 into a 404`,
     landed !== undefined && landed !== `/stories/${slug}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// A RULE THAT POINTS AT A DOMAIN THIS DEPLOYMENT SERVES MUST NOT FIRE ON IT.
+//
+// next.config.ts redirects() is one list applied to every host this
+// deployment answers on, and it runs BEFORE middleware — so src/proxy.ts
+// cannot correct it. The six Flying Dresses short forms were written when
+// only egypteyetravel.com was served here. Once flyingdressesegypt.com
+// pointed at the same deployment, the same rule fired on that domain and
+// redirected each URL to itself with a 301: a permanent loop across
+// /packages, /rentals, /wardrobe, /celebrations, /creative and /enquire.
+//
+// The guard is structural rather than a list of the six, so a seventh added
+// later is covered without anyone remembering this. It checks the escaped
+// pattern against both the apex and the www form by actually running it,
+// rather than string-matching the value, so an incorrectly escaped or
+// anchored pattern fails here instead of in production.
+const crossDomain = rules.filter((r) => r.destination.startsWith(FLYING_DRESSES_URL));
+
+ok(
+  "no rule points at the Flying Dresses domain any more — this guard is watching nothing",
+  crossDomain.length > 0
+);
+
+for (const rule of crossDomain) {
+  const excludes = (host: string) =>
+    (rule.missing ?? []).some(
+      (m) => m.type === "host" && new RegExp(`^(?:${m.value})$`).test(host)
+    );
+
+  ok(
+    `${rule.source} redirects to ${FLYING_DRESSES_HOST} with no host guard, so on that ` +
+      "domain it is a 301 to itself and the page never loads",
+    excludes(FLYING_DRESSES_HOST)
+  );
+  ok(
+    `${rule.source} is guarded on ${FLYING_DRESSES_HOST} but not on www.${FLYING_DRESSES_HOST}, ` +
+      "which is a real hostname reaching this deployment",
+    excludes(`www.${FLYING_DRESSES_HOST}`)
+  );
+  ok(
+    `${rule.source} is guarded too widely — its host pattern also excludes egypteyetravel.com, ` +
+      "the one domain the rule exists to serve",
+    !excludes("egypteyetravel.com")
   );
 }
 

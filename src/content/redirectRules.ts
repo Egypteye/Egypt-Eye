@@ -12,13 +12,46 @@ import { GOOGLE_REVIEW_URL } from "./googleReviews";
 // definition, in the content file that owns the brand. A hardcoded copy here
 // would be a second place to forget if the domain ever changes.
 import { brand as flyingDressesBrand } from "./flyingDresses";
+// Relative, not the "@/" alias. next.config.ts imports this file and is
+// compiled with a plain require() that does not read tsconfig paths, so an
+// aliased import here type-checks cleanly and then fails at startup with
+// MODULE_NOT_FOUND — taking the build with it. Every other import in this
+// file is relative for the same reason.
+import { FLYING_DRESSES_HOST } from "../lib/brand/flyingDressesHost";
 
 const FLYING_DRESSES_URL = flyingDressesBrand.url;
+
+/**
+ * "Every host except the Flying Dresses one."
+ *
+ * Attached to the rules that point AT that domain, so they cannot fire on it
+ * and redirect a URL to itself. Both the apex and the www form are excluded:
+ * www is a real hostname that reaches this deployment, and src/proxy.ts
+ * handles its canonicalisation itself.
+ *
+ * The host is a regular expression as far as Next is concerned, so the dots
+ * are escaped — unescaped, `flyingdressesegypt.com` would also match a
+ * hostname like `flyingdressesegyptxcom`.
+ */
+const NOT_THE_FLYING_DRESSES_DOMAIN: { type: "host"; value: string }[] = [
+  { type: "host", value: `(www\\.)?${FLYING_DRESSES_HOST.replace(/\./g, "\\.")}` },
+];
 
 export type RedirectRule = {
   source: string;
   destination: string;
   permanent: boolean;
+  /**
+   * Next.js route-matcher guard: the rule is skipped when the request's host
+   * matches any entry here.
+   *
+   * Needed because next.config.ts `redirects()` has no notion of host: it is
+   * one list applied to every domain this deployment answers on, and it runs
+   * BEFORE middleware, so src/proxy.ts never gets to correct it. A rule whose
+   * destination is a different domain is therefore a loop waiting to happen
+   * the moment that domain starts being served by this same deployment.
+   */
+  missing?: { type: "host"; value: string }[];
 };
 
 export function redirectRules(): RedirectRule[] {
@@ -254,17 +287,44 @@ export function redirectRules(): RedirectRule[] {
     // The cost is that this domain gives up these six paths. If Egypt Eye
     // ever wants /packages for tour packages, delete that line — but it needs
     // to be a decision, not a surprise, which is why it is written down.
+    // NOT ON THE FLYING DRESSES DOMAIN ITSELF, which is the whole reason
+    // `missing` exists on RedirectRule.
+    //
+    // These six rules were written when this deployment answered only as
+    // egypteyetravel.com, where sending /enquire to the other brand's domain
+    // is exactly right. next.config.ts redirects() has no host condition, so
+    // once flyingdressesegypt.com began pointing at this same deployment the
+    // identical rule fired there too and redirected
+    // flyingdressesegypt.com/enquire to flyingdressesegypt.com/enquire — the
+    // same URL, permanently, forever. Safari reported "too many redirects"
+    // and the owner reported the enquiry button dead "anywhere", correctly:
+    // this took out /packages, /rentals, /wardrobe, /celebrations, /creative
+    // and /enquire plus everything beneath them, which is most of that site's
+    // navigation.
+    //
+    // It hid for so long because the checkout was fine. /secure is not one of
+    // these six slugs, so the booking pages — the ones under active work —
+    // answered 200 throughout while the nav around them looped.
+    //
+    // A `missing` host guard rather than a `has` one on purpose: the rule must
+    // keep working on egypteyetravel.com AND on the preview and localhost
+    // hosts that serve Egypt Eye, and the only place it must not fire is the
+    // domain it points at. On that domain src/proxy.ts rewrites these paths
+    // into /flying-dresses/* as it always did, which is the behaviour this
+    // rule was stealing.
     ...["packages", "rentals", "wardrobe", "celebrations", "creative", "enquire"].flatMap(
       (slug): RedirectRule[] => [
         {
           source: `/${slug}`,
           destination: `${FLYING_DRESSES_URL}/${slug}`,
           permanent: true,
+          missing: NOT_THE_FLYING_DRESSES_DOMAIN,
         },
         {
           source: `/${slug}/:path*`,
           destination: `${FLYING_DRESSES_URL}/${slug}/:path*`,
           permanent: true,
+          missing: NOT_THE_FLYING_DRESSES_DOMAIN,
         },
       ]
     ),

@@ -187,3 +187,86 @@ settles an order by its id against the shared Supabase, so the webhook already
 registered on the Egypt Eye domain settles orders started on this one. A
 second endpoint would need a second registration and a second webhook id and
 would buy nothing, while adding a second thing that can settle one payment.
+
+---
+
+# SECOND PAYPAL APP — decided 7 December 2026
+
+The owner created a second PayPal REST app for this brand, **under the same
+PayPal business account**, and chose to use it rather than share Egypt Eye's.
+I recommended sharing; this records the decision, what it changed, and the one
+loose end it leaves.
+
+## What changed in the code
+
+`/api/webhooks/paypal` now answers on flyingdressesegypt.com. It did not
+before, and the note that kept it shut argued the case well for **one** app:
+the Egypt Eye webhook settles any order, because the handler finds the booking
+by order id in the shared Supabase and does not care which deployment made it.
+
+With two apps that breaks, and it breaks by stranding money:
+
+1. An order is created here with app 2's credentials.
+2. PayPal delivers the capture event to the URL registered on **app 2**.
+3. `verifyWebhook` checks the signature against the **one** `PAYPAL_WEBHOOK_ID`
+   its deployment holds, using that deployment's own credentials.
+4. An app 2 event arriving at the Egypt Eye domain is checked against app 1's
+   webhook id. It does not verify, and an unverified event is refused.
+5. PayPal has the customer's money. The booking is never settled.
+
+So each app now has its endpoint on its own domain with its own webhook id.
+That is isolation, not duplication: an endpoint only accepts events signed for
+the id it holds, and `payment_events.event_id` is uniquely indexed, so a
+duplicate delivery is a no-op.
+
+## What you need to set
+
+Vercel, project **flying-dresses-egypt**, Production:
+
+| Variable | Value |
+|---|---|
+| `PAYPAL_CLIENT_ID` | **app 2's** client id |
+| `PAYPAL_CLIENT_SECRET` | **app 2's** secret |
+| `PAYPAL_ENV` | `sandbox` first, `live` later |
+| `PAYPAL_INTENT` | the same value Egypt Eye uses |
+| `PAYPAL_WEBHOOK_ID` | the webhook you create on app 2, below |
+
+In the PayPal dashboard, on **app 2**, add a webhook pointing at:
+
+```
+https://flyingdressesegypt.com/api/webhooks/paypal
+```
+
+Subscribe it to the same events Egypt Eye's webhook uses. PayPal shows the
+webhook id once it is created; that is what goes in `PAYPAL_WEBHOOK_ID`.
+
+`PAYPAL_INTENT` is not optional. If Egypt Eye runs `AUTHORIZE` and this project
+defaults to `CAPTURE`, the same business holds money on one domain and takes it
+on the other, and both sites describe what they do correctly while disagreeing.
+
+## The loose end, stated plainly
+
+`/api/bookings/reconcile` is the nightly sweep that catches payments the
+webhook missed — a closed tab, a dropped connection, a payment PayPal held for
+review, a refund issued from the dashboard. `reconcilePayments()` reads **every
+row** of `payment_attempts` and talks to PayPal with whatever provider its
+deployment is configured with. It does not filter by which app created the row,
+because until now there was only one.
+
+With two apps that means Egypt Eye's nightly sweep will encounter rows created
+by app 2. Whether app 1's credentials can read an order created by app 2 under
+the same business account is **not something I am willing to assert without
+testing** — PayPal's behaviour here is not obvious from the documentation, and
+guessing on a live payment system is how money goes missing.
+
+It stays shut on this domain for now, so there is exactly one sweep. The
+sandbox test run will show which of these is true:
+
+- **App 1 can read app 2's orders.** Nothing more to do; one sweep covers both.
+- **It cannot.** Then `payment_attempts` needs a column recording which app
+  created each attempt, and the sweep needs to skip rows that are not its own.
+  That is a migration on the live payments table and should be its own change.
+
+Either way the webhook is the primary path and is correct by construction. The
+sweep is the safety net, and the gap only matters for payments that the webhook
+already failed to settle.

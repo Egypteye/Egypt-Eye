@@ -662,6 +662,42 @@ const AGENCY_WORK = new Set([
   // /generated/. One message, two destinations, decided by the bytes.
   "/photos/flying-dresses/shoots/photo/fayoum-cover.jpg",
   "/photos/flying-dresses/shoots/photo/pyramids-rooftop-cover.jpg",
+
+  // THE AIN SOKHNA YACHT SESSION, supplied by the owner 4 December 2026 and
+  // installed the same day, replacing the thirteen generated yacht scenes
+  // that stood in for a shoot that had not happened yet. The generated files
+  // are deleted, not parked: nothing in /generated/ is named red-sea-yacht
+  // any more.
+  //
+  // Admitted here because their bytes carry no generative claim: 4284x5712
+  // JPEGs with an EXIF block and an Adobe APP14 marker, no C2PA manifest, no
+  // JUMBF box, no trainedAlgorithmicMedia, no named generator. Checked on the
+  // Drive originals before conversion; the byte guard below re-checks the
+  // published files on every run.
+  //
+  // WHAT THESE DO NOT PROVE, said plainly: the Adobe export stripped the
+  // camera tags, so unlike the Fayoum frames there is no Make, Model or
+  // DateTimeOriginal in them. They are photographs of a real session exported
+  // through Adobe software. The capture device is not provable from the
+  // files, and this list should not be read as claiming otherwise.
+  //
+  // The same Drive folder also held 13 OpenAI-signed PNGs of imagined yacht
+  // scenes, sitting beside the real work with titles like "Golden Gown on
+  // Turquoise Seas". None of them is here and none was installed. One folder,
+  // two kinds of file, decided by the bytes rather than by the folder.
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-cover.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-detail.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-1.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-2.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-3.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-4.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-5.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-6.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-7.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-8.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-9.jpg",
+  "/photos/flying-dresses/shoots/photo/red-sea-yacht-10.jpg",
+
   "/photos/flying-dresses/wardrobe-lineup.jpg",
   "/photos/flying-dresses/fayoum-black.jpg",
 
@@ -1468,9 +1504,20 @@ ok(
 //
 // Three properties, each of which fails on its own.
 // ---------------------------------------------------------------------------
-const fdCheckout = read("src/app/flying-dresses/secure/[type]/[slug]/page.tsx");
+// READ DEFENSIVELY, because these two files disappearing is a thing this
+// section is supposed to REPORT and not a thing it should die on. The first
+// version called read() straight away, so deleting the checkout route threw
+// ENOENT out of the whole run: every later assertion, including the payment
+// note's own "is the checkout still there" guard, never executed. A crash is
+// not a finding; it is the absence of all of them.
+const FD_CHECKOUT_PAGE = "src/app/flying-dresses/secure/[type]/[slug]/page.tsx";
+const FD_CHECKOUT_FORM = "src/app/flying-dresses/_components/SecureBookingFields.tsx";
+for (const file of [FD_CHECKOUT_PAGE, FD_CHECKOUT_FORM]) {
+  ok(`${file} is missing, so this brand has no checkout of its own`, existsSync(file));
+}
+const fdCheckout = existsSync(FD_CHECKOUT_PAGE) ? read(FD_CHECKOUT_PAGE) : "";
 const fdCheckoutCode = stripComments(fdCheckout);
-const fdForm = read("src/app/flying-dresses/_components/SecureBookingFields.tsx");
+const fdForm = existsSync(FD_CHECKOUT_FORM) ? read(FD_CHECKOUT_FORM) : "";
 const fdFormCode = stripComments(fdForm);
 
 // 1. THE GATE. Without it, /secure/photoshoot/<any-egypt-eye-slug> on this
@@ -1500,13 +1547,57 @@ ok(
   "the Flying Dresses checkout page computes its own figures instead of asking productRail",
   fdCheckoutCode.includes("productRail(")
 );
-for (const forbidden of ["productRail", "quoteDeposit", "resolveDeposit", "payPalConfig"]) {
+//
+//    NARROWED, AND THE REASON MATTERS. This list used to include
+//    quoteDeposit, which was wrong in a way that only showed up when the
+//    owner asked for a running total on the form.
+//
+//    The rule is not "a component may not mention money". It is CLAUDE.md
+//    section 5: there is ONE authority and no second answer computed beside
+//    it. quoteDeposit IS that authority — a pure function, the same one the
+//    booking route runs — so calling it is obeying the rule, not breaking it.
+//    Forbidding the call left anyone who needed a live figure with exactly
+//    one option: multiply the price by the headcount in the component. The
+//    guard's letter was pushing code toward the thing its spirit forbids, and
+//    the note in check-quote.mts spells out why that is the dangerous one:
+//    "every figure comes from quoteDeposit; a multiplication written in the
+//    component is a second answer".
+//
+//    So what stays forbidden is the server's own decisions — whether this can
+//    be booked at all, down which rail, with which credentials — and what is
+//    newly forbidden is arithmetic.
+for (const forbidden of ["productRail", "resolveDeposit", "payPalConfig"]) {
   ok(
-    `the Flying Dresses booking form imports ${forbidden} — a client component must not be a second ` +
-      "authority on money",
+    `the Flying Dresses booking form imports ${forbidden} — a client component must not decide ` +
+      "whether or how money is taken",
     !fdFormCode.includes(forbidden)
   );
 }
+
+// Every figure on the form is a field of a quote, so there is nothing for a
+// component to get wrong. These patterns are the ways a second answer gets
+// written: each was in the file at some point in this change, and the
+// extras row ("$45 each · $90 for 2") really did multiply before this guard
+// existed.
+for (const arithmetic of [
+  /priceUsd\s*[*+]/,
+  /[*+]\s*extra\.priceUsd/,
+  /\*\s*form\.people/,
+  /form\.people\s*\*/,
+  /amountCents\s*[*+]/,
+  /cents\s*\/\s*100/,
+]) {
+  ok(
+    `the Flying Dresses booking form computes money itself (${arithmetic.source}) instead of reading a quote line`,
+    !arithmetic.test(fdFormCode)
+  );
+}
+// And it must actually be reading one, or the guards above pass on a form
+// that shows no figures at all and the owner's running total is simply gone.
+ok(
+  "the Flying Dresses booking form shows no running total, so the quote is not reaching the customer",
+  fdFormCode.includes("quoteDeposit(") && fdFormCode.includes("quote.lines") && fdFormCode.includes("formatCents(")
+);
 
 // 3. ONE IMPLEMENTATION OF THE BEHAVIOUR. The form is markup over the shared
 //    hook and the shared copy; a form holding its own fetch to /api/bookings
@@ -1623,12 +1714,44 @@ ok(
     "one answering it is a second thing that can double-settle a payment",
   !proxyCode.includes('pathname === "/api/bookings/reconcile"')
 );
+// THE WEBHOOK ANSWERS HERE, AND THIS ASSERTION USED TO SAY IT MUST NOT.
+//
+// It read: "a second PayPal webhook endpoint answers on the Flying Dresses
+// domain ... the Egypt Eye webhook already settles orders started here; a
+// second endpoint needs a second registration and a second PAYPAL_WEBHOOK_ID
+// and buys nothing." That was correct while both brands shared ONE PayPal
+// app. The owner created a second app for this brand on 7 December 2026, and
+// with two apps the old arrangement strands money: PayPal signs each event
+// for the webhook id of the app that created the order, verifyWebhook checks
+// against the one id its deployment holds, and an app 2 event delivered to
+// the Egypt Eye domain fails verification and is refused. Capture taken,
+// booking never settled. See the long note in src/proxy.ts.
+//
+// So the assertion inverts, and gains the pairing that makes two endpoints
+// safe rather than merely two.
 ok(
-  "a second PayPal webhook endpoint answers on the Flying Dresses domain. PayPal resolves a booking by " +
-    "order id in the shared Supabase, so the Egypt Eye webhook already settles orders started here; a " +
-    "second endpoint needs a second registration and a second PAYPAL_WEBHOOK_ID and buys nothing",
-  !proxyCode.includes('pathname === "/api/webhooks/paypal"')
+  "the PayPal webhook does not answer on the Flying Dresses domain, so events for this brand's own " +
+    "PayPal app have nowhere to be delivered and its captures never settle",
+  proxyCode.includes('pathname === "/api/webhooks/paypal"')
 );
+// The property that keeps two endpoints from being two ways to settle one
+// payment: an endpoint with no webhook id configured refuses everything, and
+// verification is against ONE id, so neither domain can act on the other's
+// events. If this ever became "accept when unverified", two open endpoints
+// would be exactly the hazard the old assertion feared.
+{
+  const provider = read("src/lib/booking/paypalProvider.ts");
+  ok(
+    "verifyWebhook no longer refuses outright when no webhook id is set, which is what stops an " +
+      "endpoint accepting events signed for another PayPal app",
+    /if \(!config\.webhookId\)[\s\S]{0,200}?return false;/.test(provider)
+  );
+  ok(
+    "verifyWebhook no longer sends the configured webhook id to PayPal, so it is not checking which " +
+      "app an event was signed for",
+    provider.includes("webhook_id: config.webhookId")
+  );
+}
 
 ok(
   "the Flying Dresses enquiry endpoint is not reachable on the brand's own domain, so its form cannot submit",
@@ -3391,6 +3514,62 @@ for (const section of ["celebrations", "creative"]) {
   ok(
     "settings seed would publish a cancellation policy nobody has written",
     merged.cancellation.published === false
+  );
+
+  // ---------------------------------------------------------------------
+  // THE PAYMENT NOTE MUST NOT DENY A CHECKOUT THAT EXISTS.
+  //
+  // This is asserted on `merged`, not on the content file, because `merged`
+  // is what a visitor reads: the Studio holds a `paymentNote` field and a
+  // value typed there REPLACES the repository's string outright (CLAUDE.md
+  // section 3). Checking the content file alone would have passed happily
+  // while the live site said the opposite.
+  //
+  // The sentence it is guarding against is a real one that shipped. Until
+  // December 2026 this note read "No payment is taken on this website.
+  // Nothing on these pages charges a card, and we will never ask you to type
+  // card details into a form here", and it was rendered on five surfaces:
+  // /packages, every /rentals page, two blocks of every /experiences page,
+  // and the FAQ. It was true when written and false from the moment the
+  // deposit checkout at app/flying-dresses/secure/[type]/[slug] was given
+  // PayPal credentials — a change made in a dashboard, by one person, with
+  // nothing in the repository that would have noticed.
+  //
+  // So the guard is a PAIRING, like the reel and route guards: if the
+  // checkout route exists, the note may not claim that payments do not
+  // happen. The first assertion is what stops this becoming a check that
+  // passes because the thing it guards has quietly been deleted.
+  //
+  // Proven by restoring the old sentence to the fixture (red on three of the
+  // denials), by blanking the card-details clause (red), and by renaming the
+  // checkout route (red on the first assertion).
+  // ---------------------------------------------------------------------
+  const fdCheckoutRoute = "src/app/flying-dresses/secure/[type]/[slug]/page.tsx";
+  ok(
+    `${fdCheckoutRoute} is gone, so the payment-note guard below is checking nothing`,
+    existsSync(fdCheckoutRoute)
+  );
+  const denials: [RegExp, string][] = [
+    [/\bno payment is taken\b/i, "no payment is taken"],
+    [/\bnothing (?:on these pages|here) charges a card\b/i, "nothing here charges a card"],
+    [/\bthere is no checkout\b/i, "there is no checkout"],
+    [/\bwe do not take payment\b/i, "we do not take payment"],
+  ];
+  for (const [pattern, label] of denials) {
+    ok(
+      `the published payment note says "${label}" while this domain has a deposit checkout: ` +
+        `"${merged.payment.note}"`,
+      !pattern.test(merged.payment.note)
+    );
+  }
+  // And the half that is still true has to survive. Deleting the whole
+  // sentence would pass every assertion above and lose the one reassurance
+  // worth printing.
+  ok(
+    "the payment note no longer tells anyone where card details are typed, which is the part that " +
+      "stayed true and is the reason the sentence exists",
+    /card details are never typed/i.test(merged.payment.note) &&
+      /paypal/i.test(merged.payment.note)
   );
 
   // THE FALLBACK. No document means the content file, unchanged.
@@ -8451,32 +8630,92 @@ for (const pkg of packages) {
   // label, so the caption is now empty by design and asserting on it would
   // just be asserting on a styling choice.
   //
-  // What still has to be true is the record: every clip declares its
-  // provenance, is served from the generated directory, and never claims in
-  // its alt text that a session happened. The first two are what stop a
-  // generated clip being mistaken for footage later; the third is what stops
-  // it being described as one to a screen reader or to Google, which is a
-  // claim rather than a design decision and is not covered by the owner's
-  // call on captions.
+  // THE STRIP IS NO LONGER ALL GENERATED, which is what this loop had assumed
+  // since it was written. On 4 December 2026 the four Runway yacht clips were
+  // replaced by filmed footage from the owner's Ain Sokhna session, and the
+  // old assertions — "provenance must match /generated/i" and "mp4 must be
+  // under /shoots/generated/" — would have forced real footage to either lie
+  // about itself or sit in the generated folder. Both are the exact confusion
+  // the guard exists to prevent, so it now checks the PAIRING instead:
   //
-  // Proven by blanking a provenance string (red), by pointing a clip at the
-  // photo directory (red), and by putting "session" in an alt (red).
+  //   generated provenance  <->  served from /shoots/generated/
+  //   filmed provenance     <->  served from /shoots/photo/ AND its bytes
+  //                              carry no generative marker
+  //
+  // A clip that records neither is still a failure: silence about what a file
+  // is remains the thing this is here to catch.
+  //
+  // The alt-text rule changed with it. "This generated motion may not claim a
+  // session" is right for a Runway clip and wrong for footage of an actual
+  // session, so it now applies only to the generated ones.
+  //
+  // Proven by blanking a provenance string (red), by swapping the two
+  // directories over (red both ways), by giving a filmed clip the generated
+  // provenance string (red), and by putting "session" in a generated alt
+  // (red).
   for (const [slug, clips] of Object.entries(shootReels)) {
     for (const clip of clips) {
+      const saysGenerated = /generated/i.test(clip.provenance);
+      const saysFilmed = /^Filmed\b/.test(clip.provenance);
       ok(
         `reel "${clip.id}" on ${slug} records no provenance, so nothing in the repo ` +
           "says what the file is",
-        /generated/i.test(clip.provenance)
+        saysGenerated || saysFilmed
       );
       ok(
-        `reel "${clip.id}" records generated provenance but is not served from the ` +
-          "generated directory, so the record and the file disagree",
-        clip.mp4.includes("/shoots/generated/")
+        `reel "${clip.id}" records both generated and filmed provenance, which cannot both be true`,
+        !(saysGenerated && saysFilmed)
       );
-      ok(
-        `reel "${clip.id}" claims a session in its alt text, which generated motion may not`,
-        !/\bshoot\b|\bsession\b|client/i.test(clip.alt)
-      );
+      if (saysGenerated) {
+        ok(
+          `reel "${clip.id}" records generated provenance but is not served from the ` +
+            "generated directory, so the record and the file disagree",
+          clip.mp4.includes("/shoots/generated/")
+        );
+        ok(
+          `reel "${clip.id}" claims a session in its alt text, which generated motion may not`,
+          !/\bshoot\b|\bsession\b|client/i.test(clip.alt)
+        );
+      }
+      if (saysFilmed) {
+        ok(
+          `reel "${clip.id}" records filmed provenance but is served from the generated ` +
+            "directory, so the record and the file disagree",
+          clip.mp4.includes("/shoots/photo/") && clip.webm.includes("/shoots/photo/")
+        );
+        ok(
+          `reel "${clip.id}" records filmed provenance but its poster sits in the generated directory`,
+          clip.poster.includes("/shoots/photo/")
+        );
+        // THE FILE EXISTS. That is all that can be checked here, and the
+        // reason is worth writing down because the obvious stronger check
+        // was written, run, and deleted.
+        //
+        // It scanned each filmed clip's bytes for "c2pa", "jumbf",
+        // "trainedAlgorithmicMedia", "Runway" and "Gen-4", on the reasoning
+        // that a generated clip in a filmed slot is the one failure a
+        // directory name cannot catch. It was then break-tested the only way
+        // that means anything: by copying a genuinely generated clip
+        // (white-desert-reel-1.mp4, Runway output) over a filmed one and
+        // re-running. The check stayed GREEN.
+        //
+        // Every published clip in this repo, generated and filmed alike, went
+        // through ffmpeg, and the transcode drops the C2PA manifest with the
+        // rest of the source metadata — all four files report encoder
+        // "Lavf60.16.100" and carry no marker at all. So the scan could never
+        // fire on a published file. A check that passes on the broken version
+        // checks nothing (CLAUDE.md section 4), and leaving it in would be
+        // worse than not having it: it reads like protection.
+        //
+        // What actually carries video provenance here is the record beside
+        // the file, which is why `provenance` is a field and why the pairing
+        // above is asserted. The bytes are checked at the point they still
+        // say something, which is on the ORIGINALS before conversion, by the
+        // person installing them.
+        for (const file of [clip.mp4, clip.webm]) {
+          ok(`reel "${clip.id}" points at ${file}, which does not exist`, existsSync(`public${file}`));
+        }
+      }
     }
   }
 

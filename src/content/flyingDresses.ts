@@ -1569,10 +1569,33 @@ export const payment = {
   ],
   confidence: "confirm" as Confidence,
   /**
-   * No card details are ever collected by this website. There is no checkout
-   * here and there will not be one until someone implements it deliberately.
+   * NO CARD DETAILS ARE EVER COLLECTED BY THIS WEBSITE, AND THAT IS STILL THE
+   * WHOLE POINT OF THIS SENTENCE.
+   *
+   * What changed is the clause around it. This used to open "No payment is
+   * taken on this website", and the comment here used to say "there is no
+   * checkout here and there will not be one until someone implements it
+   * deliberately". Somebody implemented it deliberately: the deposit checkout
+   * at app/flying-dresses/secure/[type]/[slug] takes a deposit on this
+   * domain as soon as the PayPal credentials are set on the project.
+   *
+   * So the old wording was a sentence that was true when written and was
+   * going to become false the moment an environment variable changed, on
+   * five rendered surfaces at once (/packages, /rentals, both /experiences
+   * blocks and the FAQ), with nothing in the repo to catch it.
+   *
+   * The replacement is true in BOTH states — before the credentials are set
+   * and after — which is why it can go in now rather than having to be timed
+   * against a dashboard change nobody would remember to make. It keeps the
+   * reassurance that actually matters and that remains true either way: the
+   * card form is PayPal's, on PayPal's pages, never ours.
+   *
+   * SANITY WINS OVER THIS STRING. The Studio holds a `paymentNote` field and
+   * it had the old sentence typed into it, so changing this file alone would
+   * have changed nothing on the live site. The Studio document was patched in
+   * the same change. CLAUDE.md section 3.
    */
-  note: "No payment is taken on this website. Nothing on these pages charges a card, and we will never ask you to type card details into a form here.",
+  note: "Card details are never typed into a form on this website. Where you pay a deposit online, PayPal collects them on its own pages.",
 } as const;
 
 export const cancellation = {

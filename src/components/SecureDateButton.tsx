@@ -13,6 +13,7 @@ import {
   guideEligible,
 } from "@/lib/booking/guide";
 import { quoteDeposit, MAX_EXTRA_QUANTITY, type QuotableProduct } from "@/lib/booking/quote";
+import { CUSTOM_TIME, normaliseSlots, slotLabelFor, slotReady } from "@/lib/booking/slots";
 import { DEFAULT_DIAL_ISO, DIAL_CODES, flagFor } from "@/lib/booking/countryCodes";
 import { composePhone } from "@/lib/booking/phone";
 import { lockModals } from "@/lib/ui/modalLock";
@@ -92,7 +93,16 @@ type Props = {
   label?: string;
 };
 
-const OTHER_TIME = "__other__";
+/**
+ * The "none of these times" sentinel, now shared with Flying Dresses.
+ *
+ * It was a local constant and the slotLabel below was a local ternary, which
+ * sent a time the business never offered onto a booking looking exactly like
+ * a slot the customer had picked off the page. lib/booking/slots.ts marks it
+ * instead, and both brands read that one function. The alias keeps this
+ * file's own markup reading as it did.
+ */
+const OTHER_TIME = CUSTOM_TIME;
 
 type Stage =
   | { kind: "form" }
@@ -144,7 +154,10 @@ export function SecureDateButton({
   const [deadEnd, setDeadEnd] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const slots = useMemo(() => (timeSlots ?? []).filter((slot) => slot.trim() !== ""), [timeSlots]);
+  // normaliseSlots, not a filter: the live rooftop product holds all three of
+  // its times in ONE Studio row ("\t6:00 AM, 9:00 AM, 1:00 PM"), which this
+  // filter passed through as a single option with three times printed on it.
+  const slots = useMemo(() => normaliseSlots(timeSlots), [timeSlots]);
   // Normalised here as well as on the server: an extra with no price must not
   // be offered at all, and the browser is where it would be offered.
   const available = useMemo(() => normaliseExtras(extras), [extras]);
@@ -300,7 +313,7 @@ export function SecureDateButton({
   // Instant Booking button exists — so the footer has nothing to claim.
   const liveDepositLabel = liveQuote ? money(liveQuote.totalCents) : null;
 
-  const timeReady = slots.length === 0 || (form.timeChoice !== "" && (form.timeChoice !== OTHER_TIME || form.otherTime.trim() !== ""));
+  const timeReady = slotReady({ slots, choice: form.timeChoice, customTime: form.otherTime });
   // The same two functions the server runs, so the sheet cannot show a
   // selection the booking would then drop. chosenExtras is already computed
   // above from the live quote; the allowance reads it so buying an extra
@@ -325,12 +338,9 @@ export function SecureDateButton({
   const emailValid = !emailGiven || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guestEmail.trim());
   const stepTwoReady = form.guestName.trim() !== "" && phone.ok && emailValid;
 
-  const slotLabel =
-    slots.length === 0
-      ? form.otherTime.trim()
-      : form.timeChoice === OTHER_TIME
-        ? form.otherTime.trim()
-        : form.timeChoice;
+  // Shared with Flying Dresses, so a time we do not offer is marked as a
+  // request on both brands' bookings rather than on neither.
+  const slotLabel = slotLabelFor({ slots, choice: form.timeChoice, customTime: form.otherTime });
 
   /**
    * Change one extra's quantity.
