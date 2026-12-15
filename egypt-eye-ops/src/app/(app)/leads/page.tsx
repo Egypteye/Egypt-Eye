@@ -203,7 +203,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           {filtered ? "Nothing matches those filters." : showClosed ? "Nothing closed or cancelled." : view === "progress" ? "No inquiries in progress. Start one with New inquiry." : "No confirmed bookings are waiting for their date."}
         </Empty>
       ) : (
-        <ul data-testid="leads-list" className="grid gap-2 lg:grid-cols-2">
+        <ul data-testid="leads-list" className="grid grid-cols-1 gap-2 lg:grid-cols-2 [&>*]:min-w-0">
           {shown.map((r) => (
             <LeadRow key={r.key} row={r} today={today} ownerName={r.ownerId ? ownerNames.get(r.ownerId) ?? null : null} />
           ))}

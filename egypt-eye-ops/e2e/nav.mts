@@ -61,6 +61,9 @@ const addDays = (d: string, n: number) => {
   x.setUTCDate(x.getUTCDate() + n);
   return x.toISOString().slice(0, 10);
 };
+// Unique per run, so the suite can be re-run without clearing earlier test records (the duplicate guard refuses a repeat).
+const RUN = Date.now().toString(36);
+const RUN_NUM = String(Date.now()).slice(-7);
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 const menu = async (p: Page) => (await p.locator('nav[aria-label="Main"] a').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim());
 
@@ -77,7 +80,7 @@ try {
 
   console.log("Set-up: an inquiry, a quoted booking with a deposit, and two confirmed bookings");
   await step("made through Reservations' own intake, then confirmed by Admin", async () => {
-    const inq = await res.rpc("ee_intake", { p: { name: "E2E Nav Inquiry", phone: "+201234567811", platform: "WhatsApp", next_followup_on: addDays(today, 1), next_action: "Send the price" } });
+    const inq = await res.rpc("ee_intake", { p: { name: `E2E Nav Inquiry ${RUN}`, phone: `+2011${RUN_NUM}1`, platform: "WhatsApp", next_followup_on: addDays(today, 1), next_action: "Send the price" } });
     expect(!inq.error, `inquiry: ${inq.error?.message}`);
     ids.inquiry = (inq.data as { lead_id?: string }).lead_id ?? "";
     // A follow-up cannot be entered in the past, but it can fall behind: make it overdue the way time would.
@@ -90,9 +93,9 @@ try {
       refs[key] = d.booking_ref ?? d.ref ?? "";
       if (key === "deposit") customerId = d.client_id ?? "";
     };
-    await mk("deposit", "E2E Nav Deposit", "+201234567812", 100000, 20000, addDays(today, 4));
-    await mk("conf", "E2E Nav Confirmed", "+201234567813", 100000, 30000, addDays(today, 6));
-    await mk("zero", "E2E Nav Zero", "+201234567814", 100000, 0, addDays(today, 7));
+    await mk("deposit", `E2E Nav Deposit ${RUN}`, `+2011${RUN_NUM}2`, 100000, 20000, addDays(today, 4));
+    await mk("conf", `E2E Nav Confirmed ${RUN}`, `+2011${RUN_NUM}3`, 100000, 30000, addDays(today, 6));
+    await mk("zero", `E2E Nav Zero ${RUN}`, `+2011${RUN_NUM}4`, 100000, 0, addDays(today, 7));
     for (const k of ["conf", "zero"]) {
       const u = await adm.from("ee_bookings").update({ status: "confirmed" }).eq("ref", refs[k]).select("id");
       expect(!u.error && u.data?.length === 1, `confirm ${k}: ${u.error?.message}`);
@@ -142,7 +145,7 @@ try {
     expect(new URL(page.url()).pathname === "/team", `team went to ${page.url()}`);
     await page.goto(`${BASE}/customers`);
     await settle(page);
-    expect(new URL(page.url()).pathname === "/customers" && (await text(page)).includes("E2E Nav Deposit"), "customers not shown to Admin");
+    expect(new URL(page.url()).pathname === "/customers" && (await text(page)).includes(`E2E Nav Deposit ${RUN}`), "customers not shown to Admin");
   });
 
   console.log("The database says no too");
@@ -194,18 +197,18 @@ try {
     await settle(rp);
     expect((await rp.locator('[data-testid="leads-tab-progress"]').getAttribute("aria-selected")) === "true", "In Progress is not the first view");
     const t = await rp.locator('[data-testid="leads-list"]').innerText();
-    expect(t.includes("E2E Nav Inquiry") && t.includes("E2E Nav Deposit"), "an in-progress record is missing");
-    expect(!t.includes("E2E Nav Confirmed") && !t.includes("E2E Nav Zero"), "a confirmed booking is in In Progress");
+    expect(t.includes(`E2E Nav Inquiry ${RUN}`) && t.includes(`E2E Nav Deposit ${RUN}`), "an in-progress record is missing");
+    expect(!t.includes(`E2E Nav Confirmed ${RUN}`) && !t.includes(`E2E Nav Zero ${RUN}`), "a confirmed booking is in In Progress");
     expect((await rp.locator('[data-testid="lead-row"][data-stage="deposit"]').count()) === 1, "the deposit stage is wrong");
   });
   await step("Confirmed & Upcoming lists both confirmed bookings, flags the one with no deposit, and does not list the inquiry", async () => {
     await rp.goto(`${BASE}/leads?view=confirmed`);
     await settle(rp);
     const t = await rp.locator('[data-testid="leads-list"]').innerText();
-    expect(t.includes("E2E Nav Confirmed") && t.includes("E2E Nav Zero"), "a confirmed booking is missing");
-    expect(!t.includes("E2E Nav Inquiry") && !t.includes("E2E Nav Deposit"), "an in-progress record is in Confirmed");
-    const zero = await rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Zero" }).innerText();
-    const conf = await rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Confirmed" }).innerText();
+    expect(t.includes(`E2E Nav Confirmed ${RUN}`) && t.includes(`E2E Nav Zero ${RUN}`), "a confirmed booking is missing");
+    expect(!t.includes(`E2E Nav Inquiry ${RUN}`) && !t.includes(`E2E Nav Deposit ${RUN}`), "an in-progress record is in Confirmed");
+    const zero = await rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Zero ${RUN}` }).innerText();
+    const conf = await rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Confirmed ${RUN}` }).innerText();
     expect(/No deposit recorded/.test(zero) && !/No deposit recorded/.test(conf), "the zero-deposit flag is wrong");
     expect((await rp.locator('[data-testid="leads-help"]').innerText()).length > 20, "no explanation of the view");
   });
@@ -229,16 +232,16 @@ try {
     await rp.goto(`${BASE}/leads?view=progress&overdue=1`);
     await settle(rp);
     const t = await text(rp);
-    expect(t.includes("E2E Nav Inquiry"), "the overdue filter lost the overdue inquiry");
+    expect(t.includes(`E2E Nav Inquiry ${RUN}`), "the overdue filter lost the overdue inquiry");
   });
   await step("a row opens the same record: the inquiry's own page and the booking's own page", async () => {
     await rp.goto(`${BASE}/leads`);
     await settle(rp);
-    await Promise.all([rp.waitForURL(/\/followups\/[0-9a-f-]{36}/), rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Inquiry" }).locator("a").first().click()]);
+    await Promise.all([rp.waitForURL(/\/followups\/[0-9a-f-]{36}/), rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Inquiry ${RUN}` }).locator("a").first().click()]);
     expect(rp.url().includes(ids.inquiry), "the row opened a different record");
     await rp.goto(`${BASE}/leads?view=confirmed`);
     await settle(rp);
-    await Promise.all([rp.waitForURL(new RegExp(`/bookings/${refs.conf}`)), rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Confirmed" }).locator("a").first().click()]);
+    await Promise.all([rp.waitForURL(new RegExp(`/bookings/${refs.conf}`)), rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Confirmed ${RUN}` }).locator("a").first().click()]);
   });
   await step("confirming a booking moves it between the views with no copy: the booking count never changes", async () => {
     const before = await adm.from("ee_bookings").select("id", { count: "exact", head: true });
@@ -246,10 +249,10 @@ try {
     expect(!u.error && u.data?.length === 1, `confirm: ${u.error?.message}`);
     await rp.goto(`${BASE}/leads?view=confirmed`);
     await settle(rp);
-    expect((await rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Deposit" }).count()) === 1, "not in Confirmed & Upcoming after confirming");
+    expect((await rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Deposit ${RUN}` }).count()) === 1, "not in Confirmed & Upcoming after confirming");
     await rp.goto(`${BASE}/leads`);
     await settle(rp);
-    expect((await rp.locator('[data-testid="lead-row"]', { hasText: "E2E Nav Deposit" }).count()) === 0, "still in In Progress after confirming");
+    expect((await rp.locator('[data-testid="lead-row"]', { hasText: `E2E Nav Deposit ${RUN}` }).count()) === 0, "still in In Progress after confirming");
     const after = await adm.from("ee_bookings").select("id", { count: "exact", head: true });
     expect(before.count === after.count, "the number of bookings changed");
   });
@@ -258,7 +261,7 @@ try {
     expect(!u.error && u.data?.length === 1, `cancel: ${u.error?.message}`);
     await rp.goto(`${BASE}/leads?view=confirmed`);
     await settle(rp);
-    expect(!(await text(rp)).includes("E2E Nav Zero"), "a cancelled booking is still in Confirmed & Upcoming");
+    expect(!(await text(rp)).includes(`E2E Nav Zero ${RUN}`), "a cancelled booking is still in Confirmed & Upcoming");
   });
   await step("Marketing and the Photo Editor are turned away from /leads", async () => {
     for (const who of [MKT, PHOTO]) {
@@ -280,8 +283,8 @@ try {
     await settle(rp);
     expect(new URL(rp.url()).pathname === "/desk", `went to ${rp.url()}`);
     const t = await rp.locator("#followups").innerText();
-    expect(t.includes("E2E Nav Inquiry"), "the inquiry is not in the Follow-ups section");
-    const link = await rp.locator("#followups a", { hasText: "E2E Nav Inquiry" }).first().getAttribute("href");
+    expect(t.includes(`E2E Nav Inquiry ${RUN}`), "the inquiry is not in the Follow-ups section");
+    const link = await rp.locator("#followups a", { hasText: `E2E Nav Inquiry ${RUN}` }).first().getAttribute("href");
     expect(!!link && link.includes(ids.inquiry), `the entry links to ${link}, not to the original lead`);
   });
   await step("Operations has no Follow-ups section on My Desk", async () => {
@@ -296,13 +299,13 @@ try {
     const newDate = addDays(today, 3);
     const u = await res.from("ee_leads").update({ next_followup_on: newDate }).eq("id", ids.inquiry).select("id");
     expect(!u.error && u.data?.length === 1, `reschedule: ${u.error?.message}`);
-    const n = await res.from("ee_leads").select("id", { count: "exact", head: true }).ilike("name", "E2E Nav Inquiry%");
+    const n = await res.from("ee_leads").select("id", { count: "exact", head: true }).ilike("name", `E2E Nav Inquiry ${RUN}%`);
     expect(n.count === 1, `${n.count} leads for the inquiry`);
     const h = await res.from("ee_changes").select("id").eq("lead_id", ids.inquiry);
     expect((h.data?.length ?? 0) >= 1, "no history for the lead");
     await rp.goto(`${BASE}/desk`);
     await settle(rp);
-    expect((await rp.locator("#followups").innerText()).includes("E2E Nav Inquiry"), "the rescheduled inquiry vanished");
+    expect((await rp.locator("#followups").innerText()).includes(`E2E Nav Inquiry ${RUN}`), "the rescheduled inquiry vanished");
   });
 
   console.log("Phone width");
