@@ -1,5 +1,5 @@
 // End-to-end test for My Desk (D1): a real browser against the running app and the real database.
-// Needs the throwaway logins from README "Testing". Everything it creates is named "E2E Desk ...".
+// Needs the throwaway logins from README "Testing". Everything it creates is named "E2E Desk ..." with a per-run tag, so it can be re-run without a reset.
 //
 //   BASE_URL=http://localhost:3100 npx tsx e2e/desk.mts
 
@@ -57,6 +57,9 @@ async function dbAs(email: string) {
   if (error) throw new Error(`login ${email}: ${error.message}`);
   return c;
 }
+// Unique per run, so the suite can be re-run without clearing the earlier test records (the duplicate guard would refuse a repeat).
+const RUN = Date.now().toString(36);
+const RUN_NUM = String(Date.now()).slice(-7);
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const items = (page: Page, kind: string) => page.locator(`[data-testid="work-item"][data-kind="${kind}"]`);
@@ -79,19 +82,19 @@ try {
   console.log("Set-up: one overdue follow-up, one booking with no price, one booking with a deposit but unconfirmed");
   await step("Reservations records the three cases through the normal intake", async () => {
     const res = await dbAs(RES);
-    const a = await res.rpc("ee_intake", { p: { name: "E2E Desk Alma", phone: "+201234567801", platform: "WhatsApp", next_followup_on: plus(1), next_action: "Call about the photoshoot" } });
+    const a = await res.rpc("ee_intake", { p: { name: `E2E Desk Alma ${RUN}`, phone: `+2010${RUN_NUM}1`, platform: "WhatsApp", next_followup_on: plus(1), next_action: "Call about the photoshoot" } });
     expect(!a.error, `A: ${a.error?.message}`);
     // The intake refuses a past date, but a follow-up becomes overdue as days pass: age it the way time would.
-    const aged = await res.from("ee_leads").update({ next_followup_on: plus(-10) }).eq("name", "E2E Desk Alma").select("id");
+    const aged = await res.from("ee_leads").update({ next_followup_on: plus(-10) }).eq("name", `E2E Desk Alma ${RUN}`).select("id");
     expect(!aged.error && aged.data?.length === 1, `aging the follow-up: ${aged.error?.message}`);
-    const b = await res.rpc("ee_intake", { p: { name: "E2E Desk Basma", phone: "+201234567802", platform: "WhatsApp", next_followup_on: plus(30), booking: { service_type: "Photoshoot", total_cents: 0, deposit_cents: 0, start: plus(1), end: plus(1) } } });
+    const b = await res.rpc("ee_intake", { p: { name: `E2E Desk Basma ${RUN}`, phone: `+2010${RUN_NUM}2`, platform: "WhatsApp", next_followup_on: plus(30), booking: { service_type: "Photoshoot", total_cents: 0, deposit_cents: 0, start: plus(1), end: plus(1) } } });
     expect(!b.error, `B: ${b.error?.message}`);
     refB = (b.data as { booking_ref: string }).booking_ref;
-    const c = await res.rpc("ee_intake", { p: { name: "E2E Desk Cara", phone: "+201234567803", platform: "WhatsApp", next_followup_on: plus(30), booking: { service_type: "Photoshoot", total_cents: 100000, deposit_cents: 20000, start: plus(2), end: plus(2) } } });
+    const c = await res.rpc("ee_intake", { p: { name: `E2E Desk Cara ${RUN}`, phone: `+2010${RUN_NUM}3`, platform: "WhatsApp", next_followup_on: plus(30), booking: { service_type: "Photoshoot", total_cents: 100000, deposit_cents: 20000, start: plus(2), end: plus(2) } } });
     expect(!c.error, `C: ${c.error?.message}`);
     refC = (c.data as { booking_ref: string }).booking_ref;
     const admin = await dbAs(ADMIN);
-    const l = await admin.from("ee_leads").select("id").eq("name", "E2E Desk Alma").limit(1);
+    const l = await admin.from("ee_leads").select("id").eq("name", `E2E Desk Alma ${RUN}`).limit(1);
     leadA = l.data?.[0]?.id ?? "";
     expect(!!leadA, "lead A not found");
     const d = await admin.from("ee_booking_days").select("id, ee_bookings!inner(ref)").eq("ee_bookings.ref", refC).limit(1);
@@ -108,7 +111,7 @@ try {
   });
   await step("the overdue follow-up is Urgent, owned by the person who recorded it, and links to the lead", async () => {
     await desk(page);
-    const it = items(page, "followup_due").filter({ hasText: "E2E Desk Alma" }).first();
+    const it = items(page, "followup_due").filter({ hasText: `E2E Desk Alma ${RUN}` }).first();
     expect((await it.count()) === 1, "follow-up item missing");
     const t = ((await it.textContent()) ?? "").replace(/\s+/g, " ");
     expect(/Urgent/.test(t) && /Overdue/.test(t) && /Yours/.test(t) && /Call about the photoshoot/.test(t), `item: ${t}`);
@@ -119,9 +122,9 @@ try {
   });
   await step("the unpriced booking needs a price; the deposit booking is flagged unconfirmed", async () => {
     await desk(page, "/desk/work");
-    expect((await itemsFor(page, "booking_no_price", "E2E Desk Basma")) === 1, "no price item");
-    expect((await itemsFor(page, "deposit_not_confirmed", "E2E Desk Cara")) === 1, "no deposit item");
-    expect((await itemsFor(page, "booking_no_price", "E2E Desk Cara")) === 0, "priced booking wrongly listed");
+    expect((await itemsFor(page, "booking_no_price", `E2E Desk Basma ${RUN}`)) === 1, "no price item");
+    expect((await itemsFor(page, "deposit_not_confirmed", `E2E Desk Cara ${RUN}`)) === 1, "no deposit item");
+    expect((await itemsFor(page, "booking_no_price", `E2E Desk Cara ${RUN}`)) === 0, "priced booking wrongly listed");
   });
   await step("an item is never listed twice on one page", async () => {
     await desk(page, "/desk/work");
@@ -137,14 +140,14 @@ try {
     const bk = await res.from("ee_bookings").update({ total_cents: 90000 }).eq("ref", refB).select("ref");
     expect(!bk.error && bk.data?.length === 1, `price update: ${bk.error?.message}`);
     await desk(page, "/desk/work");
-    expect((await itemsFor(page, "booking_no_price", "E2E Desk Basma")) === 0, "item stayed after the price was set");
+    expect((await itemsFor(page, "booking_no_price", `E2E Desk Basma ${RUN}`)) === 0, "item stayed after the price was set");
   });
   await step("recording the follow-up (new date) removes the follow-up item", async () => {
     const res = await dbAs(RES);
     const up = await res.from("ee_leads").update({ next_followup_on: plus(20) }).eq("id", leadA).select("id");
     expect(!up.error && up.data?.length === 1, `lead update: ${up.error?.message}`);
     await desk(page, "/desk/work");
-    expect((await itemsFor(page, "followup_due", "E2E Desk Alma")) === 0, "follow-up stayed after rescheduling");
+    expect((await itemsFor(page, "followup_due", `E2E Desk Alma ${RUN}`)) === 0, "follow-up stayed after rescheduling");
   });
   await step("Recent activity shows the person's own change from the existing history", async () => {
     await desk(page);
@@ -158,22 +161,22 @@ try {
     const bk = await res.from("ee_bookings").update({ status: "confirmed" }).eq("ref", refC).select("ref");
     expect(!bk.error && bk.data?.length === 1, `confirm: ${bk.error?.message}`);
     await desk(page, "/desk/work");
-    expect((await itemsFor(page, "deposit_not_confirmed", "E2E Desk Cara")) === 0, "still flagged after confirming");
+    expect((await itemsFor(page, "deposit_not_confirmed", `E2E Desk Cara ${RUN}`)) === 0, "still flagged after confirming");
   });
   await signIn(page, OPS);
   await step("Operations sees the missing details and the missing itinerary for that booking, nothing about leads or prices", async () => {
     await desk(page, "/desk/work");
-    const day = items(page, "day_not_ready").filter({ hasText: "E2E Desk Cara" }).first();
+    const day = items(page, "day_not_ready").filter({ hasText: `E2E Desk Cara ${RUN}` }).first();
     expect((await day.count()) === 1, "day item missing");
     const t = ((await day.textContent()) ?? "").replace(/\s+/g, " ");
     expect(/pickup time/.test(t) && /driver/.test(t) && /guide/.test(t) && /Operations team/.test(t), `day: ${t}`);
-    expect((await itemsFor(page, "needs_itinerary", "E2E Desk Cara")) === 1, "itinerary item missing");
+    expect((await itemsFor(page, "needs_itinerary", `E2E Desk Cara ${RUN}`)) === 1, "itinerary item missing");
     expect((await items(page, "followup_due").count()) === 0 && (await items(page, "booking_no_price").count()) === 0, "reservations work shown to Operations");
     expect(!/\$\s?\d/.test(await bodyText(page)), "a price appears on the Operations desk");
   });
   await step("the day item links to that day on the daily view", async () => {
     await desk(page, "/desk/work");
-    const href = await items(page, "day_not_ready").filter({ hasText: "E2E Desk Cara" }).first().getAttribute("href");
+    const href = await items(page, "day_not_ready").filter({ hasText: `E2E Desk Cara ${RUN}` }).first().getAttribute("href");
     expect(href === `/ops?date=${plus(2)}`, `href: ${href}`);
   });
   await step("filling in the day removes the item; adding itinerary text removes the other", async () => {
@@ -181,15 +184,15 @@ try {
     const up = await ops.from("ee_booking_days").update({ pickup_time: "09:30", pickup_location: "Hotel lobby", assigned_to: "E2E Desk Runner", driver: "E2E Driver", guide: "E2E Guide", itinerary: "Giza plateau" }).eq("id", dayC).select("id");
     expect(!up.error && up.data?.length === 1, `day update: ${up.error?.message}`);
     await desk(page, "/desk/work");
-    expect((await itemsFor(page, "day_not_ready", "E2E Desk Cara")) === 0, "day item stayed");
-    expect((await itemsFor(page, "needs_itinerary", "E2E Desk Cara")) === 0, "itinerary item stayed");
+    expect((await itemsFor(page, "day_not_ready", `E2E Desk Cara ${RUN}`)) === 0, "day item stayed");
+    expect((await itemsFor(page, "needs_itinerary", `E2E Desk Cara ${RUN}`)) === 0, "itinerary item stayed");
   });
   await step("clearing the guide again brings the day back (the item follows the record, both ways)", async () => {
     const ops = await dbAs(OPS);
     const up = await ops.from("ee_booking_days").update({ guide: null }).eq("id", dayC).select("id");
     expect(!up.error, `day update: ${up.error?.message}`);
     await desk(page, "/desk/work");
-    const t = ((await items(page, "day_not_ready").filter({ hasText: "E2E Desk Cara" }).first().textContent()) ?? "");
+    const t = ((await items(page, "day_not_ready").filter({ hasText: `E2E Desk Cara ${RUN}` }).first().textContent()) ?? "");
     expect(/guide/.test(t) && !/pickup time/.test(t), `day: ${t}`);
   });
 
