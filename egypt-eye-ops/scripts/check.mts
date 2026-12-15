@@ -1491,6 +1491,7 @@ function noComments12(src: string) { return src.replace(/\/\*[\s\S]*?\*\//g, "")
   const sp = noComments12(read("src/app/(app)/search/page.tsx"));
   check("search page: signs the person in first and shows no search for a role with no kinds", sp.indexOf("await requireStaff()") > 0 && /kinds\.length === 0/.test(sp) && sp.indexOf("kinds.length === 0") < sp.indexOf("runSearch("));
   check("search: the header box appears only for roles with something to search, and nothing suggests results while typing", /searchKindsFor\(staff\.role\)\.length > 0/.test(read("src/app/(app)/layout.tsx")) && !/autoComplete="on"|<datalist|\/api\/search/.test(read("src/app/(app)/layout.tsx") + read("src/app/(app)/search/page.tsx")));
+  check("search: there is no separate search route or API to scrape (the page is the only way in)", walk("src").filter((f) => /[\\/]route\.tsx?$/.test(f)).every((f) => !/search/i.test(f)) && !existsSync("src/app/api/search"));
   const tq = noComments12(read("src/lib/task-queries.ts"));
   check("task links: a booking, lead or customer link is offered only when the role may open that page", /canSeeBookings\(role\) && bookingIds\.length/.test(tq) && /canSeeFollowups\(role\) && leadIds\.length/.test(tq) && /canSeeCustomers\(role\) && clientIds\.length/.test(tq));
 }
