@@ -198,7 +198,7 @@ create table if not exists public.ee_pricing_events (
   note text check (note is null or length(note) <= 2000),
   by_user uuid references auth.users (id) on delete set null,
   by_name text,
-  at timestamptz not null default now()
+  at timestamptz not null default clock_timestamp()  -- real time, so steps in one transaction still order correctly
 );
 create index if not exists ee_pricing_events_request_idx on public.ee_pricing_events (request_id, at);
 
