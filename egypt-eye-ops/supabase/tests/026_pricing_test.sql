@@ -119,7 +119,7 @@ begin
   rep := rep || pg_temp.t(7, 'insp', $q$select public.ee_can_quote()::text$q$, 'VAL:false') || E'\n';
   rep := rep || pg_temp.t(8, 'old', $q$select public.ee_can_quote()::text$q$, 'VAL:false') || E'\n';
   rep := rep || pg_temp.t(9, 'cust', $q$select public.ee_can_quote()::text$q$, 'VAL:false') || E'\n';
-  rep := rep || pg_temp.t(10, 'anon', $q$select public.ee_can_quote()::text$q$, 'VAL:false') || E'\n';
+  rep := rep || pg_temp.t(10, 'anon', $q$select public.ee_can_quote()::text$q$, 'ERROR') || E'\n';
   rep := rep || pg_temp.t(11, 'res', $q$insert into public.ee_quotes (lead_id, amount_cents, note) values (current_setting('t026.a')::uuid, 100000, 'T026 first') returning version::text$q$, 'VAL:1') || E'\n';
   rep := rep || pg_temp.t(12, 'ops', $q$insert into public.ee_quotes (lead_id, amount_cents) values (current_setting('t026.a')::uuid, 100000) returning 'x'$q$, 'ERROR') || E'\n';
   rep := rep || pg_temp.t(13, 'insp', $q$insert into public.ee_quotes (lead_id, amount_cents) values (current_setting('t026.a')::uuid, 100000) returning 'x'$q$, 'ERROR') || E'\n';
@@ -223,7 +223,6 @@ begin
   rep := rep || pg_temp.t(112, 'res2', $q$select public.ee_can_quote()::text$q$, 'VAL:true') || E'\n';
   rep := rep || pg_temp.t(113, 'admin', $q$select count(*)::text from public.ee_responsibilities where kind = 'pricing'$q$, 'VAL:2') || E'\n';
   rep := rep || pg_temp.t(114, 'admin', $q$select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname in ('ee_holds','ee_pricing_configured','ee_can_quote','ee_pricing_holders','ee_set_pricing_holder','ee_request_pricing','ee_start_pricing','ee_request_revision','ee_cancel_pricing_request','ee_quotes_answer_request') and prosecdef and proconfig @> array['search_path=public, pg_temp']$q$, 'VAL:10') || E'\n';
-  rep := rep || pg_temp.t(115, 'anon', $q$select public.ee_can_quote()::text$q$, 'ERROR') || E'\n';
   rep := rep || pg_temp.t(116, 'anon', $q$select public.ee_set_pricing_holder('{res}', true)::text$q$, 'ERROR') || E'\n';
   rep := rep || pg_temp.t(117, 'res', $q$select public.ee_quotes_answer_request()::text$q$, 'ERROR') || E'\n';
 
