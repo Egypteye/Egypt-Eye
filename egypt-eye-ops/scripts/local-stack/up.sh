@@ -17,7 +17,7 @@ docker run -d --name ee-auth --network host \
   -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
   -e DATABASE_URL="postgres://supabase_auth_admin:postgres@127.0.0.1:54322/postgres?search_path=auth" \
   -e GOTRUE_SITE_URL=http://localhost:3100 -e GOTRUE_JWT_SECRET="$SECRET" -e GOTRUE_JWT_EXP=3600 \
-  -e GOTRUE_MAILER_AUTOCONFIRM=true -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
+  -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_MAILER_AUTOCONFIRM=true -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
   mirror.gcr.io/supabase/gotrue:v2.174.0 >/dev/null
 for i in $(seq 1 60); do $PSQL -tAc "select to_regclass('auth.users')" | grep -q users && break; sleep 1; done
 for i in $(seq 1 60); do curl -sf http://127.0.0.1:9999/health >/dev/null && break; sleep 1; done

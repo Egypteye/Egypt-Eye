@@ -22,7 +22,7 @@ mkdirSync(OUT, { recursive: true });
 const RUN = Date.now().toString(36);
 
 const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
+  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
     .split("\n")
     .filter((l) => l.includes("="))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),

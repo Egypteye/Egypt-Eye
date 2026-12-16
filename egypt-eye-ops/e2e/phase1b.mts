@@ -18,7 +18,7 @@ const OUT = "e2e/output";
 mkdirSync(OUT, { recursive: true });
 
 const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
+  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
     .split("\n")
     .filter((l) => l.includes("="))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
@@ -196,20 +196,20 @@ try {
   await step("'follow up again' needs a next date and an action", async () => {
     await page.goto(leadUrl);
     await page.selectOption('select[name="outcome"]', "again");
-    await page.fill('textarea[name="note"]', "E2E called");
+    await page.fill('form:has(input[name="next_action"]) textarea[name="note"]', "E2E called");
     await page.selectOption('select[name="next_preset"]', "7");
-    await page.fill('form:has(textarea[name="note"]) input[name="next_action"]', ""); // the box starts with the lead's current action
-    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
+    await page.fill('form:has(input[name="next_action"]) input[name="next_action"]', ""); // the box starts with the lead's current action
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(input[name="next_action"]) button[type="submit"]')]);
     await waitFor(page, "needs a next date and a next action");
     expect((await bodyText(page)).includes("needs a next date and a next action"), "should demand an action");
   });
   await step("with an action it saves and the stage becomes In conversation", async () => {
     await page.goto(leadUrl);
     await page.selectOption('select[name="outcome"]', "again");
-    await page.fill('textarea[name="note"]', "E2E called");
+    await page.fill('form:has(input[name="next_action"]) textarea[name="note"]', "E2E called");
     await page.selectOption('select[name="next_preset"]', "7");
-    await page.fill('form:has(textarea[name="note"]) input[name="next_action"]', "Send itinerary");
-    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
+    await page.fill('form:has(input[name="next_action"]) input[name="next_action"]', "Send itinerary");
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(input[name="next_action"]) button[type="submit"]')]);
     await page.waitForTimeout(900);
     await page.waitForLoadState("networkidle");
     const t = await bodyText(page);
@@ -218,13 +218,13 @@ try {
   });
   await step("'not interested' needs a reason and then closes the lead with it", async () => {
     await page.selectOption('select[name="outcome"]', "not_interested");
-    await page.fill('textarea[name="note"]', "");
-    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
+    await page.fill('form:has(input[name="next_action"]) textarea[name="note"]', "");
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(input[name="next_action"]) button[type="submit"]')]);
     await waitFor(page, "Say why");
     expect((await bodyText(page)).includes("Say why"), "should demand a reason");
-    await page.fill('form:has(textarea[name="note"]) input[name="outcome_reason"]', "Chose another company");
+    await page.fill('form:has(input[name="next_action"]) input[name="outcome_reason"]', "Chose another company");
     await page.selectOption('select[name="outcome"]', "not_interested");
-    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(textarea[name="note"]) button[type="submit"]')]);
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), page.click('form:has(input[name="next_action"]) button[type="submit"]')]);
     await page.waitForURL(/ok=/, { timeout: 15000 }).catch(() => {});
     await waitFor(page, "Not going ahead");
     const t = await bodyText(page);

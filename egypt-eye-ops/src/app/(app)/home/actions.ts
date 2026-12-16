@@ -48,11 +48,13 @@ export async function saveVisionAction(formData: FormData) {
   const parsed = parseTitleBody(formData, { bodyRequired: false, bodyMax: 2000 });
   if ("error" in parsed) fail(`${HOME}#vision`, parsed.error);
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("ee_vision")
     .update({ title: parsed.title, body: parsed.body, updated_by: staff.userId, updated_at: new Date().toISOString() })
-    .eq("id", 1);
+    .eq("id", 1)
+    .select("id");
   if (error) fail(`${HOME}#vision`, friendlyError(error));
+  if (!data?.length) fail(`${HOME}#vision`, "The vision wasn't saved. You may not have permission, or its record is missing.");
   refresh();
   done(`${HOME}#vision`, "Vision saved.");
 }

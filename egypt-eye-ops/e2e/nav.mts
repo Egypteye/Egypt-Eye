@@ -15,7 +15,7 @@ const E = (n: string) => `e2e-${n}@example.invalid`;
 const ADMIN = E("admin"), RES = E("res"), OPS = E("ops"), MKT = E("mkt"), PHOTO = E("photo"), INSP = E("insp");
 
 const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
+  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
     .split("\n")
     .filter((l) => l.includes("="))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),

@@ -16,7 +16,7 @@ const OUT = "e2e/output";
 mkdirSync(OUT, { recursive: true });
 
 const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
+  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
     .split("\n")
     .filter((l) => l.includes("="))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
@@ -97,10 +97,10 @@ try {
   const page = await ctx.newPage();
 
   console.log("Sign-in and the empty list");
-  await step("reservations person signs in and sees Follow-ups in the menu", async () => {
+  await step("reservations person signs in and sees My Desk (home of the follow-up list) in the menu", async () => {
     await signIn(page, RES, PASS);
     const t = await text(page);
-    expect(t.includes("Follow-ups"), "no Follow-ups in the menu or dashboard");
+    expect(t.includes("My Desk"), "no My Desk in the menu");
   });
   await step("the list starts empty with a clear prompt", async () => {
     await page.goto(`${BASE}/followups`);
@@ -204,9 +204,9 @@ try {
   await step("record a follow-up: last date, next date and history update", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
     historyBefore = await historyCount(page);
-    await page.fill('textarea[name="note"]', "Sent the itinerary on WhatsApp");
-    await page.selectOption('form:has(textarea[name="note"]) select[name="itinerary_status"]', "sent");
-    await page.selectOption('form:has(textarea[name="note"]) select[name="next_preset"]', "7");
+    await page.fill('form:has(input[name="next_action"]) textarea[name="note"]', "Sent the itinerary on WhatsApp");
+    await page.selectOption('form:has(input[name="next_action"]) select[name="itinerary_status"]', "sent");
+    await page.selectOption('form:has(input[name="next_action"]) select[name="next_preset"]', "7");
     await clickAndSettle(page, "text=Save follow-up");
     await waitFor(page, `History (${historyBefore + 1})`);
     const t = await text(page);
@@ -216,8 +216,8 @@ try {
     expect(/Last follow-up\s*(?!None yet)[A-Z][a-z]{2}, \d/.test(dl), `last follow-up not set: ${dl.slice(0, 80)}`);
   });
   await step("a second follow-up keeps the first in the history", async () => {
-    await page.fill('textarea[name="note"]', "No reply yet, will try again");
-    await page.selectOption('form:has(textarea[name="note"]) select[name="next_preset"]', "3");
+    await page.fill('form:has(input[name="next_action"]) textarea[name="note"]', "No reply yet, will try again");
+    await page.selectOption('form:has(input[name="next_action"]) select[name="next_preset"]', "3");
     await clickAndSettle(page, "text=Save follow-up");
     await waitFor(page, `History (${historyBefore + 2})`);
     const t = await text(page);
@@ -226,11 +226,11 @@ try {
   });
   await step("a follow-up cannot be dated in the future", async () => {
     await page.evaluate((d) => {
-      const el = document.querySelector<HTMLInputElement>('form:has(textarea[name="note"]) input[name="done_on"]')!;
+      const el = document.querySelector<HTMLInputElement>('form:has(input[name="next_action"]) input[name="done_on"]')!;
       el.removeAttribute("max");
       el.value = d;
     }, addDays(today, 5));
-    await page.selectOption('form:has(textarea[name="note"]) select[name="next_preset"]', "7");
+    await page.selectOption('form:has(input[name="next_action"]) select[name="next_preset"]', "7");
     await clickAndSettle(page, "text=Save follow-up");
     await waitFor(page, "can't be dated in the future");
     expect((await text(page)).includes("can't be dated in the future"), "not refused");
@@ -324,7 +324,7 @@ try {
   });
   await step("a booked record accepts no more follow-ups", async () => {
     await page.goto(`${BASE}/followups/${leadA}`);
-    expect((await page.locator('textarea[name="note"]').count()) === 0, "follow-up form still offered");
+    expect((await page.locator('form:has(input[name="next_action"]) textarea[name="note"]').count()) === 0, "follow-up form still offered");
   });
   await step("link an existing booking by reference (same client only)", async () => {
     // Bruno has no client yet: use the match-or-create route, then link the booking made above? It belongs to another client, so it must be refused.
