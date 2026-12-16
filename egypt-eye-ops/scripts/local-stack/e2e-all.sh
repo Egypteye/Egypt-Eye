@@ -8,7 +8,7 @@ export BASE_URL="${BASE_URL:-http://127.0.0.1:3100}"
 grep -q "127.0.0.1:54321" "$E2E_ENV_FILE" || { echo "refusing: env file is not the local stack"; exit 2; }
 suites=("$@"); [ ${#suites[@]} -eq 0 ] && suites=($(ls e2e/*.mts | xargs -n1 basename | sed 's/.mts//'))
 for s in "${suites[@]}"; do
-  scripts/local-stack/reset-data.sh
+  [ "${NO_RESET:-}" = "1" ] || scripts/local-stack/reset-data.sh
   out=$(timeout 280 npx tsx "e2e/$s.mts" < /dev/null 2>&1); code=$?
   line=$(echo "$out" | grep -E "[0-9]+ passed" | tail -1)
   echo "$s exit=$code ${line:-no summary}"

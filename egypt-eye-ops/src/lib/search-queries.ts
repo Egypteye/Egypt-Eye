@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatDate } from "./dates";
+import { matchesSearch } from "./customers";
 import type { Department, Role } from "./roles";
 import { taskDepartmentsFor } from "./roles";
 import { searchKindsFor, type SearchKind } from "./search";
@@ -12,6 +13,8 @@ export type SearchHit = { key: string; title: string; detail: string; href: stri
 export type SearchResults = Record<SearchKind, SearchHit[]>;
 
 const LIMIT = 8;
+/** How many of the most recent records the smarter phone/handle matching looks through. */
+const SMART_POOL = 1000;
 
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
@@ -56,12 +59,27 @@ export async function runSearch(db: Db, role: Role, department: Department | nul
           .or(`name.ilike.${like},phone.ilike.${like},email.ilike.${like},instagram.ilike.${like}`)
           .order("updated_at", { ascending: false })
           .limit(LIMIT);
-        out.leads = (data ?? []).map((l: { id: string; name: string; status: string; next_followup_on: string | null }) => ({
-          key: l.id,
-          title: l.name,
-          detail: l.status === "open" && l.next_followup_on ? `open · next follow-up ${formatDate(l.next_followup_on)}` : l.status,
-          href: `/followups/${l.id}`,
-        }));
+        type L = { id: string; name: string; status: string; next_followup_on: string | null };
+        // Also find a number typed another way ("+20 100 123 4567" for "0100 123 4567") or a handle with an @,
+        // the way the customer list does: compared in the app over the recent inquiries this role can see.
+        const { data: recent } = await db
+          .from("ee_leads")
+          .select("id, name, status, next_followup_on, phone, email, instagram")
+          .order("updated_at", { ascending: false })
+          .limit(SMART_POOL);
+        const smart = ((recent ?? []) as (L & { phone: string | null; email: string | null; instagram: string | null })[]).filter((l) =>
+          matchesSearch({ name: l.name, first_name: null, last_name: null, email: l.email, instagram: l.instagram, other_socials: null, phone: l.phone, whatsapp: null }, q),
+        );
+        const seen = new Set<string>();
+        out.leads = [...((data ?? []) as L[]), ...smart]
+          .filter((l) => (seen.has(l.id) ? false : (seen.add(l.id), true)))
+          .slice(0, LIMIT)
+          .map((l) => ({
+            key: l.id,
+            title: l.name,
+            detail: l.status === "open" && l.next_followup_on ? `open · next follow-up ${formatDate(l.next_followup_on)}` : l.status,
+            href: `/followups/${l.id}`,
+          }));
       })(),
     );
   }
@@ -76,12 +94,19 @@ export async function runSearch(db: Db, role: Role, department: Department | nul
           .or(`name.ilike.${like},phone.ilike.${like},email.ilike.${like},instagram.ilike.${like}`)
           .order("updated_at", { ascending: false })
           .limit(LIMIT);
-        out.customers = (data ?? []).map((c: { id: string; name: string; country: string | null; email: string | null }) => ({
-          key: c.id,
-          title: c.name,
-          detail: [c.country, c.email].filter(Boolean).join(" · "),
-          href: `/customers/${c.id}`,
-        }));
+        type C = { id: string; name: string; country: string | null; email: string | null };
+        const { data: recent } = await db
+          .from("ee_clients")
+          .select("id, name, first_name, last_name, country, email, instagram, other_socials, phone, whatsapp")
+          .is("merged_into", null)
+          .order("updated_at", { ascending: false })
+          .limit(SMART_POOL);
+        const smart = ((recent ?? []) as (C & Parameters<typeof matchesSearch>[0])[]).filter((c) => matchesSearch(c, q));
+        const seen = new Set<string>();
+        out.customers = [...((data ?? []) as C[]), ...smart]
+          .filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
+          .slice(0, LIMIT)
+          .map((c) => ({ key: c.id, title: c.name, detail: [c.country, c.email].filter(Boolean).join(" · "), href: `/customers/${c.id}` }));
       })(),
     );
   }
