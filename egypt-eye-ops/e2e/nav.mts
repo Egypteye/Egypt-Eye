@@ -8,18 +8,14 @@
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright-core";
+import { readTestEnv } from "./_env";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const PASS = process.env.E2E_PASSWORD ?? "E2e-Test-Pass-7731";
 const E = (n: string) => `e2e-${n}@example.invalid`;
 const ADMIN = E("admin"), RES = E("res"), OPS = E("ops"), MKT = E("mkt"), PHOTO = E("photo"), INSP = E("insp");
 
-const env = Object.fromEntries(
-  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
-);
+const env = readTestEnv();
 
 let passed = 0;
 const failures: string[] = [];

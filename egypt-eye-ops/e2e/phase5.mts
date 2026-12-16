@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright-core";
+import { readTestEnv } from "./_env";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const PASS = process.env.E2E_PASSWORD ?? "E2e-Test-Pass-7731";
@@ -19,12 +20,7 @@ const PHOTO = "e2e-photo@example.invalid";
 const OUT = "e2e/output";
 mkdirSync(OUT, { recursive: true });
 
-const env = Object.fromEntries(
-  readFileSync(process.env.E2E_ENV_FILE ?? ".env.local", "utf8")
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
-);
+const env = readTestEnv();
 
 let passed = 0;
 const failures: string[] = [];

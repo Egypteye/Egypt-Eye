@@ -28,3 +28,8 @@ create or replace function storage.foldername(name text) returns text[] language
 grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant select on storage.buckets to authenticated;
+
+-- Marker: reset-data.sh refuses to run unless this exists. It is created only by this file, so the
+-- live project (which never ran it) cannot be emptied by that script.
+create table if not exists public.local_stack_marker (created_at timestamptz default now());
+insert into public.local_stack_marker default values;

@@ -5,7 +5,7 @@ set -euo pipefail
 export PGPASSWORD=postgres
 psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
 do $$ declare r record; begin
-  if not exists (select 1 from auth.users where email like 'e2e-%@example.invalid') then
+  if to_regclass('public.local_stack_marker') is null then
     raise exception 'not the local test database';
   end if;
   for r in select tablename from pg_tables where schemaname='public' and tablename like 'ee\_%' and tablename not in ('ee_staff') loop
