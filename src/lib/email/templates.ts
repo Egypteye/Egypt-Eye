@@ -2197,3 +2197,84 @@ export function campaignEnquiryEmail(f: CampaignEnquiryFacts) {
 
   return { subject: `Campaign enquiry — ${f.packageName} (${f.packageDates})`, html, text };
 }
+
+export type EclipsePreorderFacts = {
+  packageName: string;
+  priceNote: string;
+  quantity: number;
+  name: string;
+  email: string;
+  phone: string;
+  arrivalDate: string;
+  airportLabel: string;
+  flightNumber?: string;
+  notes?: string;
+  pageUrl: string;
+};
+
+/**
+ * The staff email for an ECLIPSE READY 2027 pre-order.
+ *
+ * It says plainly that nothing is paid or confirmed. A pre-order is a request
+ * for availability and an airport delivery arrangement, and the team has to
+ * confirm both before the customer is told anything is settled.
+ */
+export function eclipsePreorderEmail(f: EclipsePreorderFacts) {
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 0;color:#6b7d70;font-family:Arial,sans-serif;font-size:13px;">${escapeHtml(
+      label
+    )}</td><td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(value)}</strong></td></tr>`;
+
+  const html = baseLayout({
+    preheader: `Eclipse pre-order: ${f.packageName}, quantity ${f.quantity}.`,
+    bodyHtml: `
+      <p style="margin:0 0 16px;"><strong>A new ECLIPSE READY 2027 pre-order.</strong> Nothing is paid or confirmed. Confirm availability and the airport delivery arrangement with the customer before telling them anything is settled.</p>
+      <table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 20px;">
+        ${row("Product", f.packageName)}
+        ${row("Quantity", String(f.quantity))}
+        ${row("Price", f.priceNote)}
+        ${row("Arrival date in Egypt", f.arrivalDate)}
+        ${row("Arrival airport", f.airportLabel)}
+        ${row("Flight number", f.flightNumber || "Not given")}
+        ${row("Name", f.name)}
+        ${row("Email", f.email)}
+        ${row("WhatsApp / phone", f.phone)}
+      </table>
+      ${
+        f.notes
+          ? `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#6b7d70;">Their note</p><p style="margin:0 0 16px;">${escapeHtml(
+              f.notes
+            )}</p>`
+          : ""
+      }
+      ${ctaButton("Open the eclipse page", f.pageUrl)}
+    `,
+    footerHtml: `Egypt Eye Travel and Tours — ECLIPSE READY 2027 pre-order.`,
+  });
+
+  const text = [
+    "A new ECLIPSE READY 2027 pre-order.",
+    "Nothing is paid or confirmed. Confirm availability and the airport delivery arrangement with the customer before telling them anything is settled.",
+    "",
+    `Product: ${f.packageName}`,
+    `Quantity: ${f.quantity}`,
+    `Price: ${f.priceNote}`,
+    `Arrival date in Egypt: ${f.arrivalDate}`,
+    `Arrival airport: ${f.airportLabel}`,
+    `Flight number: ${f.flightNumber || "Not given"}`,
+    `Name: ${f.name}`,
+    `Email: ${f.email}`,
+    `WhatsApp / phone: ${f.phone}`,
+    f.notes ? `\nTheir note: ${f.notes}` : "",
+    "",
+    f.pageUrl,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    subject: `Eclipse pre-order — ${f.packageName} x${f.quantity} (arrival ${f.arrivalDate})`,
+    html,
+    text,
+  };
+}

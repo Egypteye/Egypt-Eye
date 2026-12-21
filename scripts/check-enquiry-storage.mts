@@ -43,6 +43,7 @@ const LEAD_ROUTES = [
   "flying-dresses-enquiry",
   "transfer-request",
   "shop-visit",
+  "eclipse-preorder",
 ];
 
 for (const name of LEAD_ROUTES) {
