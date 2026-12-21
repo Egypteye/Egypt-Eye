@@ -5,6 +5,7 @@ import { signatureExperiences } from "./signatureExperiences";
 import { nextBlockKey, p, h2, bullets, callout, faq, photo, cta, toursBySlug } from "./storyBlocks";
 import { trendStories } from "./storyBatches";
 import { unsplashUrl, unsplashCredit } from "./unsplash";
+import { eclipseProtectionGuide } from "./eclipseProtectionGuide";
 
 const editorialTeam = authors[0];
 const eclipseEvent = events[0];
@@ -14,6 +15,7 @@ const herEgyptExperience = signatureExperiences.find((e) => e.slug === "her-egyp
 // Stories / blog listing.
 
 export const stories: Story[] = [
+  eclipseProtectionGuide,
   {
     status: "published",
     featured: true,
