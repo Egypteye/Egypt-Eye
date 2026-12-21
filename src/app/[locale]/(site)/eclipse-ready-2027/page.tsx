@@ -31,7 +31,7 @@ const PAGE_URL = `${siteUrl}${PATH}`;
 const TITLE = "Eclipse Ready 2027 | Solar Eclipse Glasses & Protection Kits Egypt";
 const DESCRIPTION =
   "Pre-order solar eclipse glasses and a smartphone solar photography kit for the August 2, 2027 eclipse in Egypt. Special airport delivery available through Egypt Eye Travel & Tours.";
-const HERO_IMAGE = "/photos/destinations/luxor-hatshepsut.jpg";
+const HERO_IMAGE = "/photos/eclipse/family-eclipse-glasses-luxor.webp";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -44,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: TITLE,
       description: DESCRIPTION,
       url: PAGE_URL,
-      images: [{ url: `${siteUrl}${HERO_IMAGE}`, width: 1200, height: 800, alt: "Luxor, Egypt" }],
+      images: [{ url: `${siteUrl}${HERO_IMAGE}`, width: 1448, height: 1086, alt: "A family wearing solar eclipse glasses at a Luxor temple" }],
     },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [`${siteUrl}${HERO_IMAGE}`] },
     alternates: alternatesFor(PATH, locale),
@@ -144,7 +144,7 @@ export default function EclipseReady2027Page() {
       <section className="relative isolate overflow-hidden">
         <Image
           src={HERO_IMAGE}
-          alt="The temples of Luxor at sunset"
+          alt="A family wearing solar eclipse glasses at a Luxor temple"
           fill
           priority
           sizes="100vw"
