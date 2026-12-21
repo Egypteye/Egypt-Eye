@@ -87,8 +87,8 @@ export const ECLIPSE_PRODUCTS: EclipseProduct[] = [
       "Mobile filter attachment",
     ],
     price: { amount: null, note: "Price confirmed when we reply" },
-    image: null,
-    imageAlt: "Complete Eclipse Kit: viewing glasses, smartphone filter and attachment",
+    image: "/photos/eclipse/kit-complete-kit.webp",
+    imageAlt: "Complete Eclipse Kit: solar viewing glasses and a smartphone solar filter",
     certification: { glasses: { ...PENDING }, filter: { ...PENDING } },
   },
   {
@@ -98,8 +98,8 @@ export const ECLIPSE_PRODUCTS: EclipseProduct[] = [
     summary: "Solar eclipse viewing glasses, for watching the eclipse safely.",
     includes: ["Solar eclipse viewing glasses"],
     price: { amount: null, note: "Price confirmed when we reply" },
-    image: null,
-    imageAlt: "Solar eclipse viewing glasses",
+    image: "/photos/eclipse/kit-eye-protection.webp",
+    imageAlt: "Solar eclipse viewing glasses held up in front of a Luxor temple",
     certification: { glasses: { ...PENDING }, filter: null },
   },
 ];
